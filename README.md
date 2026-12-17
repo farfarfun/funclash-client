@@ -1,6 +1,6 @@
 # FunClash Client
 
-The [standalone controller](controller/) adapts the original FunClash 1.2.0 UI, derived from [FlClash](https://github.com/concord-net/FlClash), to the public protocol v2. It builds separately and uses the [MIT License](controller/LICENSE). Third-party components retain their own licenses.
+The [standalone controller](controller/) is a Flutter Web preview for managing FunClash hosts over protocol v2. It builds separately and uses the [MIT License](controller/LICENSE). Third-party components retain their own licenses.
 
 ## Integrated application
 
