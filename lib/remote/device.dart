@@ -1,0 +1,184 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'connect.dart' if (dart.library.io) 'connect_io.dart';
+import 'endpoint.dart';
+import 'protocol.dart';
+
+enum Outcome { success, failed }
+
+class Device extends ChangeNotifier {
+  Device(this.endpoint, {this.local = false});
+
+  final Endpoint endpoint;
+  final bool local;
+  final usage = ValueNotifier<Usage?>(null);
+  final _waiting = <String, Completer<Object?>>{};
+  WebSocketChannel? _channel;
+  int _serial = 0;
+  DeviceStatus? status;
+  Selector? selector;
+  bool nodesUnavailable = false;
+  bool connecting = false;
+  bool processing = false;
+  Outcome? outcome;
+  int? received;
+  bool _disposed = false;
+  int _version = 0;
+
+  bool get online => status != null && _channel != null;
+  bool get busy => connecting || processing;
+
+  Future<void> open() async {
+    if (_disposed || busy || online) return;
+    connecting = true;
+    outcome = null;
+    notifyListeners();
+    try {
+      final channel = connect(endpoint);
+      _channel = channel;
+      final frames = StreamIterator(channel.stream);
+      await channel.ready.timeout(const Duration(seconds: 10));
+      if (_disposed) return;
+      channel.sink.add(
+        jsonEncode({
+          'hello': {'protocol': 2, 'token': endpoint.token},
+        }),
+      );
+      if (!await frames.moveNext().timeout(const Duration(seconds: 10))) {
+        throw StateError('closed');
+      }
+      final hello = decodeFrame(frames.current as String)['welcome'] as Json;
+      if (hello['protocol'] != 2) throw const FormatException();
+      if (_disposed) return;
+      status = DeviceStatus(hello['config']['service'] as Json);
+      _send({'watchTraffic': true});
+      unawaited(_read(channel, frames));
+      unawaited(loadNodes());
+    } catch (_) {
+      _disconnect();
+    } finally {
+      connecting = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _send(Json payload) {
+    final channel = _channel;
+    if (channel == null) throw StateError('offline');
+    channel.sink.add(jsonEncode({'c': 'core', 'p': payload}));
+  }
+
+  Future<void> _read(
+    WebSocketChannel channel,
+    StreamIterator<dynamic> frames,
+  ) async {
+    try {
+      while (await frames.moveNext()) {
+        final text = frames.current as String;
+        final frame = text.length > 32768
+            ? await compute(decodeFrame, text)
+            : decodeFrame(text);
+        if (_disposed || channel != _channel) return;
+        if (frame['c'] != 'core') continue;
+        final payload = frame['p'] as Json;
+        if (payload['traffic'] case final Json stats) {
+          usage.value = readUsage(stats);
+        } else if (payload['service'] case final Json data) {
+          status = DeviceStatus(data);
+          if (!status!.running) usage.value = null;
+          unawaited(loadNodes());
+          notifyListeners();
+        } else if (payload['id'] case final String id) {
+          final request = _waiting.remove(id);
+          if (payload.containsKey('error')) {
+            request?.completeError(StateError('command failed'));
+          } else {
+            request?.complete(payload['result']);
+          }
+        }
+      }
+    } catch (_) {
+      // A broken frame invalidates this session and all its outstanding replies.
+    } finally {
+      if (_channel == channel) _disconnect();
+      await frames.cancel();
+    }
+  }
+
+  Future<Object?> _call(Command command) async {
+    final id = (++_serial).toString();
+    final receiver = Completer<Object?>();
+    _waiting[id] = receiver;
+    try {
+      _send(command.request(id));
+      return await receiver.future.timeout(const Duration(seconds: 135));
+    } finally {
+      _waiting.remove(id);
+    }
+  }
+
+  Future<void> loadNodes() async {
+    final version = ++_version;
+    final view = status;
+    selector = null;
+    nodesUnavailable = false;
+    if (view == null || view.active == null || view.mode == Routing.direct)
+      return;
+    try {
+      final raw = await _call(Command.proxies) as Json;
+      final value = await compute(readSelector, (raw, view.group));
+      if (version == _version) selector = value;
+    } catch (_) {
+      if (version == _version) nodesUnavailable = true;
+    }
+    if (!_disposed && version == _version) notifyListeners();
+  }
+
+  Future<void> run(Command command) async {
+    if (!online || busy || _disposed) return;
+    processing = true;
+    outcome = null;
+    received = null;
+    notifyListeners();
+    try {
+      final result = await _call(command);
+      if (command == Command.restore) received = result as int;
+      outcome = Outcome.success;
+    } catch (_) {
+      outcome = Outcome.failed;
+    } finally {
+      processing = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _disconnect() {
+    ++_version;
+    final channel = _channel;
+    _channel = null;
+    unawaited(channel?.sink.close());
+    for (final call in _waiting.values) {
+      call.completeError(StateError('offline'));
+    }
+    _waiting.clear();
+    status = null;
+    selector = null;
+    if (!_disposed) {
+      usage.value = null;
+      outcome = Outcome.failed;
+      notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _disconnect();
+    usage.dispose();
+    super.dispose();
+  }
+}

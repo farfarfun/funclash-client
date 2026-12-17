@@ -1,0 +1,18 @@
+# FunClash Client
+
+Flutter application and Web panel for managing one or more FunClash hosts. This is a new MIT implementation of the protocol v2 client.
+
+| Directory | Responsibility |
+| --- | --- |
+| `lib/remote` | Parse management links, authenticate each WebSocket and keep requests, state and traffic separate per device |
+| `lib/views` | Manage devices, subscriptions, proxy selection, traffic and WebDAV from a single interface |
+| `lib/core` | Connect to a bundled desktop process or request the Android VPN host over a platform channel |
+| `lib/l10n/arb` | English, Simplified Chinese, Japanese and Russian source catalogs for Flutter localization |
+| `web` | Browser entry point for a static Web deployment |
+| `test` | Endpoint validation, command encoding and concurrent device sessions |
+
+Web clients use the token in the page URL fragment. Native clients also support certificate fingerprints in private management links. Android stores remote links in platform secure storage. Forgetting a host removes the saved link on that controller. Rotate a server token to revoke all existing links.
+
+The Web panel and remote controllers work without a local Rust service. Set the Dart build flag `FUNCLASH_LOCAL=false` for a native controller. Integrated desktop builds expect a sibling `funclash-cli managed` executable. Integrated Android builds expect a `funclash/host` method channel.
+
+The [assembly repository](https://github.com/farfarfun/funclash) supplies platform hosts and packaging. The [development workspace](https://github.com/farfarfun/funclash-dev) pins the component revisions and runs CI. This project has no dependency on previous application sources or history.

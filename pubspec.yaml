@@ -1,0 +1,21 @@
+name: funclash
+description: Multi-device management for FunClash services.
+publish_to: none
+version: 1.2.0+1
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  intl: any
+  crypto: ^3.0.7
+  flutter_secure_storage: ^10.0.0
+  path_provider: ^2.1.6
+  web_socket_channel: ^3.0.3
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  generate: true
