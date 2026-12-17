@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/remote/endpoint.dart';
-import 'package:funclash/remote/protocol.dart';
+import 'package:funclash/remote/panel_service.dart';
 
 void main() {
   test('management secrets stay in the fragment and out of the bridge URL', () {
@@ -17,7 +17,6 @@ void main() {
       target.link,
     );
     expect(Endpoint.sharingAddress(target.link), isNull);
-    expect(Command.pair('phone').request('1')['arguments'], 'phone');
     expect(Endpoint.parse(target.link)?.token, 's3cr3t');
     expect(Endpoint.parse(target.link)?.fingerprint, pin);
     for (final raw in [
@@ -38,32 +37,24 @@ void main() {
   test(
     'independent hosts use separate selectors and synchronization state',
     () {
-      final first = DeviceStatus({
+      final first = PanelService.fromJson({
         'profiles': [
-          {'id': 'n1', 'label': 'Office'},
+          {'id': '1', 'label': 'Office'},
         ],
-        'active': 'n1',
+        'active': '1',
         'startedAt': 1,
         'webDav': {'configured': true, 'auto': true},
         'mode': 'global',
       });
-      final second = DeviceStatus({
+      final second = PanelService.fromJson({
         'profiles': [],
         'mode': 'rule',
         'webDav': {'configured': false},
       });
       expect(first.group, 'GLOBAL');
-      expect(first.running && first.automatic, isTrue);
-      expect(second.running || second.configured, isFalse);
-      expect(Command.choose(first.active!, first.group, 'East').request('8'), {
-        'method': 'panel.selectProxy',
-        'arguments': {'profileId': 'n1', 'group': 'GLOBAL', 'proxy': 'East'},
-        'id': '8',
-      });
-      expect(
-        Command.restore.request('9')['method'],
-        'panel.restoreSubscriptions',
-      );
+      expect(first.running && first.webDav!.auto, isTrue);
+      expect(second.running || second.webDav!.configured, isFalse);
+      expect(first.active, 1);
     },
   );
 }

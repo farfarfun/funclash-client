@@ -1,17 +1,14 @@
-name: Standalone Flutter controller
+name: Flutter client
 on:
   workflow_dispatch:
   push:
-    paths: ['controller/**', '.github/workflows/controller.yaml']
+    branches: [master]
 permissions:
   contents: read
 jobs:
   flutter:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: controller
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -20,24 +17,17 @@ jobs:
         with:
           flutter-version: '3.47.6'
           cache: true
-      - run: flutter pub get
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: controller-lock
-          path: controller/pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - run: dart run intl_utils:generate && dart run build_runner build
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: |
           flutter build web --release --no-web-resources-cdn
           cp LICENSE README.md build/web/
-          git -C .. archive --format=zip --output="$PWD/build/web/source.zip" HEAD:controller
-          diff -u <(git ls-files | sort) <(unzip -Z1 build/web/source.zip | grep -v '/$' | sort)
-          unzip -p build/web/source.zip LICENSE | cmp LICENSE -
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: controller-web
-          path: controller/build/web/
+          name: client-web
+          path: build/web/
           if-no-files-found: error
       - name: Connect to a stock v2 service
         run: |
@@ -50,5 +40,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: controller-previews
-          path: controller/build/screens
+          name: client-previews
+          path: build/screens

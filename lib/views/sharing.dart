@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../common/shape.dart';
 import '../core/local.dart';
-import '../l10n/generated/strings.dart';
+import '../common/common.dart';
+import '../widgets/widgets.dart' show InputDialog;
 import '../remote/device.dart';
 import '../remote/endpoint.dart';
-import '../remote/protocol.dart';
-import 'forms.dart';
 
 class Sharing extends StatefulWidget {
   const Sharing({super.key, required this.host, required this.device});
@@ -21,26 +19,32 @@ class _SharingState extends State<Sharing> {
   bool _busy = false;
 
   Future<void> _toggle(bool enabled) async {
-    final l = Strings.of(context)!;
+    final l = context.appLocalizations;
     setState(() => _busy = true);
     try {
       String? selected;
-      if (!enabled && !await confirm(context, l.lan, [l.stopSharing])) return;
+      if (!enabled &&
+          await dialogs.showMessage(
+                title: l.hostLan,
+                message: TextSpan(text: l.hostStopSharing),
+              ) !=
+              true)
+        return;
       if (enabled) {
         final addresses = await widget.host.addresses();
         if (!mounted) return;
         selected = await showDialog<String>(
           context: context,
           builder: (ctx) => SimpleDialog(
-            shape: AppShape.surface,
-            title: Text(widget.host.hasPanel ? l.lan : l.lanApi),
+            shape: AppShape.xxl,
+            title: Text(widget.host.hasPanel ? l.hostLan : l.hostLanApi),
             children: [
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 24,
                   vertical: 10,
                 ),
-                child: Text(addresses.isEmpty ? l.noLan : l.lanHelp),
+                child: Text(addresses.isEmpty ? l.hostNoLan : l.hostLanHelp),
               ),
               for (final ip in addresses)
                 SimpleDialogOption(
@@ -60,7 +64,7 @@ class _SharingState extends State<Sharing> {
     } catch (_) {
       if (mounted)
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l.shareError)));
+            .showSnackBar(SnackBar(content: Text(l.hostShareError)));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -68,20 +72,20 @@ class _SharingState extends State<Sharing> {
 
   @override
   Widget build(BuildContext context) {
-    final l = Strings.of(context)!;
+    final l = context.appLocalizations;
     final link = widget.host.sharing;
     final target = link == null ? null : Endpoint.sharingAddress(link);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SwitchListTile(
-          title: Text(widget.host.hasPanel ? l.lan : l.lanApi),
+          title: Text(widget.host.hasPanel ? l.hostLan : l.hostLanApi),
           value: link != null,
           onChanged: _busy ? null : _toggle,
         ),
         if (target != null) ...[
           SelectableText(target.name),
-          Text(l.lanHelp),
+          Text(l.hostLanHelp),
           SelectableText('SHA-256   ${target.fingerprint}'),
           if (widget.device.owner)
             Pairing(device: widget.device, address: target),
@@ -91,25 +95,54 @@ class _SharingState extends State<Sharing> {
   }
 }
 
-class Pairing extends StatelessWidget {
+class Pairing extends StatefulWidget {
   const Pairing({super.key, required this.device, required this.address});
   final Device device;
   final Endpoint address;
 
+  @override
+  State<Pairing> createState() => _PairingState();
+}
+
+class _PairingState extends State<Pairing> {
+  bool _busy = false;
+
+  Future<void> _run(Future<void> Function(BuildContext) action) async {
+    setState(() => _busy = true);
+    try {
+      await action(context);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.appLocalizations.error)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _pair(BuildContext context) async {
-    final l = Strings.of(context)!;
-    final fields = await input(context, Entry.pair);
-    if (fields == null || !context.mounted) return;
-    final token = await device.run(Command.pair(fields.first));
-    if (token is! String || !context.mounted) return;
-    final link = address.withToken(token).link;
+    final l = context.appLocalizations;
+    final name = await dialogs.showCommonDialog<String>(
+      child: InputDialog(
+        title: l.hostPair,
+        value: '',
+        labelText: l.hostDeviceName,
+        validator: (text) =>
+            text == null || text.trim().isEmpty ? l.hostDeviceName : null,
+      ),
+    );
+    if (name == null || !context.mounted) return;
+    final token = await widget.device.client.pair(name.trim());
+    if (!context.mounted) return;
+    final link = widget.address.withToken(token).link;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: AppShape.surface,
-        title: Text(fields.first),
+        shape: AppShape.xxl,
+        title: Text(name),
         scrollable: true,
-        content: Text(l.privateLink),
+        content: Text(l.hostPrivateLink),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -121,9 +154,9 @@ class Pairing extends StatelessWidget {
               if (ctx.mounted) Navigator.pop(ctx);
               if (context.mounted)
                 ScaffoldMessenger.of(context)
-                    .showSnackBar(SnackBar(content: Text(l.done)));
+                    .showSnackBar(SnackBar(content: Text(l.hostDone)));
             },
-            child: Text(l.copy),
+            child: Text(l.hostCopy),
           ),
         ],
       ),
@@ -131,20 +164,21 @@ class Pairing extends StatelessWidget {
   }
 
   Future<void> _manage(BuildContext context) async {
-    final l = Strings.of(context)!;
-    final items = await device.run(Command.devices);
-    if (items is! List || !context.mounted) return;
-    final selected = await showDialog<Json>(
+    final l = context.appLocalizations;
+    final items = await widget.device.client.controllers();
+    if (!context.mounted) return;
+    final selected = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => SimpleDialog(
-        shape: AppShape.surface,
-        title: Text(l.controllers),
+        shape: AppShape.xxl,
+        title: Text(l.hostControllers),
         children: [
-          if (items.isEmpty) SimpleDialogOption(child: Text(l.noControllers)),
-          for (final item in items.cast<Json>())
+          if (items.isEmpty)
+            SimpleDialogOption(child: Text(l.hostNoControllers)),
+          for (final item in items)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(ctx, item),
-              child: Text('${item['name']} · ${l.revoke}'),
+              child: Text('${item['name']} · ${l.hostRevoke}'),
             ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -155,24 +189,28 @@ class Pairing extends StatelessWidget {
     );
     if (selected != null &&
         context.mounted &&
-        await confirm(context, l.revoke, [selected['name'] as String]) &&
+        await dialogs.showMessage(
+              title: l.hostRevoke,
+              message: TextSpan(text: selected['name'] as String),
+            ) ==
+            true &&
         context.mounted) {
-      await device.run(Command.revoke(selected['id'] as String));
+      await widget.device.client.revoke(selected['id'] as String);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = Strings.of(context)!;
+    final l = context.appLocalizations;
     return Wrap(
       children: [
         TextButton(
-          onPressed: device.busy ? null : () => _pair(context),
-          child: Text(l.pair),
+          onPressed: _busy ? null : () => _run(_pair),
+          child: Text(l.hostPair),
         ),
         TextButton(
-          onPressed: device.busy ? null : () => _manage(context),
-          child: Text(l.controllers),
+          onPressed: _busy ? null : () => _run(_manage),
+          child: Text(l.hostControllers),
         ),
       ],
     );

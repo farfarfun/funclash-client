@@ -5,12 +5,15 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/remote/device.dart';
 import 'package:funclash/remote/endpoint.dart';
-import 'package:funclash/remote/protocol.dart';
+
+typedef Json = Map<String, dynamic>;
 
 void main() {
   test(
     'two devices keep traffic, errors and command results separate',
     () async {
+      final directory = DeviceDirectory();
+      addTearDown(directory.dispose);
       Future<Device> host(bool accept) async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -55,24 +58,36 @@ void main() {
                     if (accept)
                       'result': 3
                     else
-                      'error': {'code': 'core_error'},
+                      'error': {'code': 'core_error', 'message': 'failed'},
                   },
                 }),
               );
             }
           }
         });
-        final device = Device(endpoint);
-        addTearDown(device.dispose);
-        await device.open();
+        final device = await directory.add(endpoint, focus: false);
+        expect(device.online, isTrue);
         return device;
       }
 
-      final devices = await Future.wait([host(true), host(false)]);
-      await Future.wait(devices.map((d) => d.run(Command.restore)));
-      expect(devices.first.received, 3);
-      expect(devices.last.outcome, Outcome.failed);
-      expect(devices.first.usage.value?.received, 4);
+      final hosts = await Future.wait([host(true), host(false)]);
+      directory.select(hosts.first);
+      expect(directory.active, hosts.first);
+      final traffic = hosts.first.client.traffic.first;
+      hosts.first.client.watchTraffic(true);
+      final first = hosts.first.client.restoreSubscriptions();
+      directory.select(hosts.last);
+      expect(directory.active, hosts.last);
+      await expectLater(
+        hosts.last.client.restoreSubscriptions(),
+        throwsA(anything),
+      );
+      expect(await first, 3);
+      expect((await traffic.timeout(const Duration(seconds: 3))).total.down, 4);
+      expect(hosts.first.online, isTrue);
+      directory.forget(hosts.last);
+      expect(directory.all.single, hosts.first);
+      expect(directory.active, isNull);
     },
   );
 

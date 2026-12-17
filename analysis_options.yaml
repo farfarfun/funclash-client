@@ -1,3 +1,16 @@
+include: tool/lint_options.yaml
+
 analyzer:
   exclude:
-    - controller/**
+    - build/**
+    - lib/l10n/intl/**
+    - lib/**/generated/**
+    - plugins/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+  errors:
+    invalid_annotation_target: ignore

@@ -2,3 +2,6 @@
 build/
 .flutter-plugins-dependencies
 lib/l10n/generated/
+lib/**/generated/
+lib/l10n/intl/
+lib/l10n/l10n.dart
