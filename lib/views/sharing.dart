@@ -74,7 +74,7 @@ class _SharingState extends State<Sharing> {
           value: link != null,
           onChanged: _busy ? null : _toggle,
         ),
-        if (target != null) ...[
+        if (target != null && link != null) ...[
           SelectableText(target.name),
           Text(l.lanHelp),
           SelectableText('SHA-256   ${target.fingerprint}'),
