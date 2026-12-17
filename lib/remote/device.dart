@@ -22,6 +22,11 @@ class Device extends ChangeNotifier {
   DeviceStatus? status;
   Selector? selector;
   bool nodesUnavailable = false;
+  bool owner = false;
+  bool rejected = false;
+  bool fingerprintChanged = false;
+  Timer? _retry;
+  int _attempt = 0;
   bool connecting = false;
   bool processing = false;
   Outcome? outcome;
@@ -34,11 +39,14 @@ class Device extends ChangeNotifier {
 
   Future<void> open() async {
     if (_disposed || busy || online) return;
+    _retry?.cancel();
+    rejected = false;
+    fingerprintChanged = false;
     connecting = true;
     outcome = null;
     notifyListeners();
     try {
-      final channel = connect(endpoint);
+      final channel = connect(endpoint, () => fingerprintChanged = true);
       _channel = channel;
       final frames = StreamIterator(channel.stream);
       await channel.ready.timeout(const Duration(seconds: 10));
@@ -51,10 +59,14 @@ class Device extends ChangeNotifier {
       if (!await frames.moveNext().timeout(const Duration(seconds: 10))) {
         throw StateError('closed');
       }
-      final hello = decodeFrame(frames.current as String)['welcome'] as Json;
+      final greeting = decodeFrame(frames.current as String);
+      rejected = greeting['reject'] != null;
+      final hello = greeting['welcome'] as Json;
       if (hello['protocol'] != 2) throw const FormatException();
       if (_disposed) return;
+      owner = hello['config']['owner'] == true;
       status = DeviceStatus(hello['config']['service'] as Json);
+      _attempt = 0;
       _send({'watchTraffic': true});
       unawaited(_read(channel, frames));
       unawaited(loadNodes());
@@ -138,8 +150,8 @@ class Device extends ChangeNotifier {
     if (!_disposed && version == _version) notifyListeners();
   }
 
-  Future<void> run(Command command) async {
-    if (!online || busy || _disposed) return;
+  Future<Object?> run(Command command) async {
+    if (!online || busy || _disposed) return null;
     processing = true;
     outcome = null;
     received = null;
@@ -148,8 +160,10 @@ class Device extends ChangeNotifier {
       final result = await _call(command);
       if (command == Command.restore) received = result as int;
       outcome = Outcome.success;
+      return result;
     } catch (_) {
       outcome = Outcome.failed;
+      return null;
     } finally {
       processing = false;
       if (!_disposed) notifyListeners();
@@ -160,15 +174,22 @@ class Device extends ChangeNotifier {
     ++_version;
     final channel = _channel;
     _channel = null;
-    unawaited(channel?.sink.close());
+    unawaited(channel?.sink.close().catchError((Object _) {}));
     for (final call in _waiting.values) {
       call.completeError(StateError('offline'));
     }
     _waiting.clear();
     status = null;
+    owner = false;
     selector = null;
     if (!_disposed) {
       usage.value = null;
+      if (!local && !fingerprintChanged && !rejected) {
+        _retry?.cancel();
+        final delay = 1 << _attempt.clamp(0, 5);
+        ++_attempt;
+        _retry = Timer(Duration(seconds: delay), open);
+      }
       outcome = Outcome.failed;
       notifyListeners();
     }
@@ -177,6 +198,7 @@ class Device extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _retry?.cancel();
     _disconnect();
     usage.dispose();
     super.dispose();

@@ -42,7 +42,7 @@ final class DesktopChild {
         shared = null;
         return;
       }
-      if (Endpoint.parse(answer)?.fingerprint == null)
+      if (Endpoint.sharingAddress(answer) == null)
         throw StateError('sharing failed');
       shared = answer;
     } finally {
@@ -53,9 +53,9 @@ final class DesktopChild {
   Future<Endpoint>? _opening;
   bool _closing = false;
 
-  Future<Endpoint> start() => _opening ??= _spawn();
+  Future<Endpoint> start(List<int>? key) => _opening ??= _spawn(key);
 
-  Future<Endpoint> _spawn() async {
+  Future<Endpoint> _spawn(List<int>? key) async {
     try {
       final directory = await getApplicationSupportDirectory();
       final folder = File(Platform.resolvedExecutable).parent.path;
@@ -74,10 +74,15 @@ final class DesktopChild {
         environment: {
           'FUNCLASH_DATA': '${directory.path}/local-service',
           'FUNCLASH_WEB': web,
+          if (key != null) 'FUNCLASH_KEY_STDIN': '1',
           'FUNCLASH_PROXY_PORT': '7890',
         },
       );
       _child = child;
+      if (key != null) {
+        child.stdin.add(key);
+        await child.stdin.flush();
+      }
       unawaited(child.stderr.drain<void>());
       unawaited(
         child.exitCode.then((_) {

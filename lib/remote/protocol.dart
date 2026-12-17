@@ -73,10 +73,20 @@ final class Command {
     'panel.selectProxy',
     {'profileId': profile, 'group': group, 'proxy': member},
   );
-  static Command webDav(String uri, String user, String password) => Command(
-    'panel.setWebDav',
-    {'uri': uri, 'user': user, 'password': password},
-  );
+  static const devices = Command('panel.devices');
+  static Command pair(String label) => Command('panel.pair', label);
+  static Command revoke(String id) => Command('panel.revoke', id);
+  static Command webDav(
+    String uri,
+    String user,
+    String password,
+    String passphrase,
+  ) => Command('panel.setWebDav', {
+    'uri': uri,
+    'user': user,
+    'password': password,
+    'passphrase': passphrase,
+  });
   static Command automatic(bool enable) =>
       Command('panel.setWebDavAuto', enable);
   static const forget = Command('panel.setWebDav');

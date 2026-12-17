@@ -11,6 +11,7 @@ final class Endpoint {
   final Uri address;
   final String token;
   final String? fingerprint;
+  Endpoint withToken(String value) => Endpoint._(address, value, fingerprint);
   String get link => address
       .replace(
         path: '/',
@@ -28,7 +29,10 @@ final class Endpoint {
     path: '/bridge',
   );
 
-  static Endpoint? parse(String input) {
+  static Endpoint? parse(String input) => _parse(input, shared: false);
+  static Endpoint? sharingAddress(String input) => _parse(input, shared: true);
+
+  static Endpoint? _parse(String input, {required bool shared}) {
     try {
       final uri = Uri.parse(input.trim());
       if (!secureAddress(uri) || (uri.path.isNotEmpty && uri.path != '/'))
@@ -39,6 +43,10 @@ final class Endpoint {
       if (pin != null &&
           (uri.scheme != 'https' || !RegExp(r'^[0-9a-f]{64}$').hasMatch(pin)))
         return null;
+      if (shared) {
+        if (token != null || pin == null) return null;
+        return Endpoint._(Uri.parse(uri.origin), '', pin);
+      }
       if (token == null || token.isEmpty) return null;
       return Endpoint._(Uri.parse(uri.origin), token, pin);
     } on FormatException {

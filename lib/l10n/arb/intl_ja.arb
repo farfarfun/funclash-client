@@ -42,7 +42,7 @@
   "password": "パスワード",
   "credentials": "専用の認証情報を次の端末に保存しますか？",
   "backup": "リストを送信",
-  "overwrite": "購読 URL を含む共有リストを上書きしますか？",
+  "overwrite": "暗号化した一覧を上書きしますか？復元には同じパスフレーズが必要です。",
   "restore": "WebDAV から追加",
   "merge": "設定を維持し、不足する購読を追加します。",
   "forget": "認証情報を削除",
@@ -58,5 +58,15 @@
   "unpair": "解除",
   "storageError": "端末情報にアクセスできません。",
   "lanApi": "LAN 管理（API のみ）",
-  "systemProxy": "システムプロキシ（HTTP または SOCKS5）"
+  "systemProxy": "システムプロキシ（HTTP または SOCKS5）",
+  "pair": "管理リンクを作成",
+  "deviceName": "管理端末名（重複不可）",
+  "controllers": "許可済みの端末",
+  "noControllers": "許可済みの端末はありません",
+  "revoke": "アクセスを取り消す",
+  "stopSharing": "共有を停止するとすべての管理リンクが無効になります。",
+  "privateLink": "リンクはここでのみコピーできます。サービスとバックアップの操作を許可する端末にだけ送信してください。",
+  "passphrase": "バックアップ専用のパスフレーズ（12 文字以上）",
+  "denied": "アクセス拒否。端末を再登録してください。",
+  "pinChanged": "証明書が変更されました。確認後に再登録してください。"
 }

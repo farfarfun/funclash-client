@@ -42,7 +42,7 @@
   "password": "密码",
   "credentials": "将凭据保存至以下设备？建议使用专用账号。",
   "backup": "上传清单",
-  "overwrite": "覆盖共享清单？文件包含可直接读取的订阅地址。",
+  "overwrite": "覆盖远端加密清单？恢复时需要相同的备份口令。",
   "restore": "从 WebDAV 添加",
   "merge": "只添加缺少的订阅，保留现有设置。",
   "forget": "移除凭据",
@@ -58,5 +58,15 @@
   "unpair": "移除",
   "storageError": "无法读写已保存的设备。",
   "lanApi": "局域网管理（仅 API）",
-  "systemProxy": "系统代理地址（HTTP 或 SOCKS5）"
+  "systemProxy": "系统代理地址（HTTP 或 SOCKS5）",
+  "pair": "创建管理链接",
+  "deviceName": "控制端名称（不能重复）",
+  "controllers": "已授权设备",
+  "noControllers": "尚未授权任何设备",
+  "revoke": "撤销授权",
+  "stopSharing": "关闭共享会撤销全部控制端的授权。",
+  "privateLink": "链接只在此处提供一次。仅发送给这台设备，持有链接的人可操作本机服务和备份。",
+  "passphrase": "独立备份口令（至少 12 个字符）",
+  "denied": "授权失效，请重新添加设备",
+  "pinChanged": "证书已变更，请核实后重新添加"
 }

@@ -42,7 +42,7 @@
   "password": "Password",
   "credentials": "Store these credentials on the listed devices? Use a dedicated account.",
   "backup": "Upload list",
-  "overwrite": "Replace the shared list? The file contains readable subscription URLs.",
+  "overwrite": "Replace the encrypted list? Restoring it requires the same passphrase.",
   "restore": "Add from WebDAV",
   "merge": "Add missing subscriptions and keep existing settings.",
   "forget": "Remove credentials",
@@ -58,5 +58,15 @@
   "unpair": "Forget",
   "storageError": "Cannot access saved devices.",
   "lanApi": "LAN control (API only)",
-  "systemProxy": "System proxy (HTTP or SOCKS5)"
+  "systemProxy": "System proxy (HTTP or SOCKS5)",
+  "pair": "Create link",
+  "deviceName": "Unique controller name",
+  "controllers": "Authorized devices",
+  "noControllers": "No authorized devices",
+  "revoke": "Revoke access",
+  "stopSharing": "Turning off sharing revokes all controller links.",
+  "privateLink": "Copy this link now. Send it only to this device. It gives access to the service and backups.",
+  "passphrase": "Separate backup passphrase (12+ characters)",
+  "denied": "Access denied. Add the device again.",
+  "pinChanged": "Certificate changed. Verify before adding again."
 }

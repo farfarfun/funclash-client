@@ -10,6 +10,14 @@ void main() {
     )!;
     expect(target.socket.toString(), 'wss://192.168.1.2:8818/bridge');
     expect(target.fingerprint, pin);
+    final share = 'https://192.168.1.2:8818/#sha256=$pin';
+    expect(Endpoint.parse(share), isNull);
+    expect(
+      Endpoint.sharingAddress(share)!.withToken('s3cr3t').link,
+      target.link,
+    );
+    expect(Endpoint.sharingAddress(target.link), isNull);
+    expect(Command.pair('phone').request('1')['arguments'], 'phone');
     expect(Endpoint.parse(target.link)?.token, 's3cr3t');
     expect(Endpoint.parse(target.link)?.fingerprint, pin);
     for (final raw in [

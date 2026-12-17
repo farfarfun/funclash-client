@@ -6,15 +6,19 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'endpoint.dart';
 
-WebSocketChannel connect(Endpoint target) {
+WebSocketChannel connect(Endpoint target, void Function() onMismatch) {
   HttpClient? client;
   if (target.fingerprint case final pin?) {
     client = HttpClient(context: SecurityContext(withTrustedRoots: false));
     client.findProxy = (_) => 'DIRECT';
-    client.badCertificateCallback = (cert, host, port) =>
-        host == target.address.host &&
-        port == target.address.port &&
-        sha256.convert(cert.der).toString() == pin;
+    client.badCertificateCallback = (cert, host, port) {
+      final matches =
+          host == target.address.host &&
+          port == target.address.port &&
+          sha256.convert(cert.der).toString() == pin;
+      if (!matches) onMismatch();
+      return matches;
+    };
   }
   return IOWebSocketChannel.connect(
     target.socket,

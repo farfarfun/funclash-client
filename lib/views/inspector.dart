@@ -6,6 +6,7 @@ import '../l10n/generated/strings.dart';
 import '../remote/device.dart';
 import '../remote/protocol.dart';
 import 'forms.dart';
+import 'sharing.dart';
 
 class Inspector extends StatefulWidget {
   const Inspector({
@@ -136,6 +137,10 @@ class _InspectorState extends State<Inspector> {
                 ],
               ),
           ]),
+          if (!device.local && device.owner)
+            _area(l.controllers, [
+              Pairing(device: device, address: device.endpoint),
+            ]),
           _area(l.subscriptions, [
             for (final sub in state.profiles)
               ListTile(

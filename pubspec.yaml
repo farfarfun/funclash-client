@@ -1,7 +1,7 @@
 name: funclash
 description: Multi-device management for FunClash services.
 publish_to: none
-version: 2.0.0+2000000
+version: 2.1.0+2010000
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:

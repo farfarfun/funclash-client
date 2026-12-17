@@ -34,7 +34,8 @@ class _DashboardState extends State<Dashboard> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_local());
       });
-    } else if (_host.canSave) {
+    }
+    if (_host.canSave) {
       unawaited(_loadSaved());
     }
     if (kIsWeb) {
@@ -157,7 +158,7 @@ class _DashboardState extends State<Dashboard> {
     if (values == null || !mounted) return;
     await _batch(
       targets,
-      Command.webDav(values[0], values[1], values[2]),
+      Command.webDav(values[0], values[1], values[2], values[3]),
       l.setup,
       warning: l.credentials,
     );
@@ -205,6 +206,10 @@ class _DashboardState extends State<Dashboard> {
           [
             if (device.connecting)
               l.connecting
+            else if (device.fingerprintChanged)
+              l.pinChanged
+            else if (device.rejected)
+              l.denied
             else if (!device.online)
               l.offline
             else if (status!.running)
@@ -263,7 +268,7 @@ class _DashboardState extends State<Dashboard> {
         for (final d in _devices.values) _tile(d),
         if (_host.desktop &&
             (_devices['local']?.online == true || _host.sharing != null))
-          Sharing(host: _host),
+          Sharing(host: _host, device: _devices['local']!),
         if (selected.isNotEmpty) ...[
           const SizedBox(height: 12),
           Text('${l.selected} · ${selected.length}'),
@@ -321,7 +326,8 @@ class _DashboardState extends State<Dashboard> {
           )
         : Center(
             child: TextButton(
-              onPressed: focused.busy
+              onPressed:
+                  focused.busy || focused.fingerprintChanged || focused.rejected
                   ? null
                   : focused.local
                   ? _local

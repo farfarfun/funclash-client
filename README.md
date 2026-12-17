@@ -11,7 +11,7 @@ Flutter application and Web panel for managing one or more FunClash hosts. This 
 | `web` | Browser entry point for a static Web deployment |
 | `test` | Endpoint validation, command encoding and concurrent device sessions |
 
-Web clients use the token in the page URL fragment. Native clients also support certificate fingerprints in private management links. Android stores remote links in platform secure storage. Forgetting a host removes the saved link on that controller. Rotate a server token to revoke all existing links.
+Web clients use the token in the page URL fragment. Native clients also support certificate fingerprints in private management links. Android and macOS keep remote links and local service keys in secure storage. Forgetting removes a saved link on that controller. Owners issue and revoke individual links. Timeouts retry with exponential backoff up to 32 seconds. Rejection and a changed certificate stop retries. Verify the replacement fingerprint before adding the new link.
 
 The Web panel and remote controllers work without a local Rust service. Set the Dart build flag `FUNCLASH_LOCAL=false` for a native controller. Integrated desktop builds expect a sibling `funclash-cli managed` executable. Integrated Android builds expect a `funclash/host` method channel.
 
