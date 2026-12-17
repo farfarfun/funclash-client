@@ -1,5 +1,5 @@
 name: funclash
-description: Standalone GPLv3 Flutter controller for the FunClash v2 protocol.
+description: Standalone Flutter controller for the FunClash v2 protocol.
 publish_to: 'none'
 version: 2.2.0+2020000
 environment:

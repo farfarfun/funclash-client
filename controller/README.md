@@ -1,8 +1,10 @@
 # FunClash Controller
 
 This standalone Flutter controller is based on the FunClash 1.2.0 source snapshot at
-`1016934b2954fae146374f971d1d5c4501c09715`, derived from [FlClash](https://github.com/chen08209/FlClash).
-It retains the [GNU GPL v3](LICENSE). Changes by farfarfun on 2026-12-17 adapt the original Flutter pages to the public FunClash protocol v2.
+`1016934b2954fae146374f971d1d5c4501c09715`, derived from [FlClash](https://github.com/concord-net/FlClash).
+Changes by farfarfun on 2026-12-17 adapt the original Flutter pages to the public FunClash protocol v2.
+
+This version of the controller uses the [MIT License](LICENSE). Include the copyright and permission notices in all copies or substantial portions of the controller. Earlier versions retain their original terms. Third-party code, fonts and icons remain subject to their own licenses and notices.
 
 The controller connects to a separately installed host at `/bridge`. It contains no FunRoute library, native build hooks or embedded proxy process. The host owns subscriptions, routing, credentials and VPN permissions.
 
@@ -27,4 +29,4 @@ flutter test
 flutter build web --release --no-web-resources-cdn
 ```
 
-Distribute the license, notices and corresponding source with the built client. Prior revisions retain their own license terms. The build uses no access to the private engine repository. The browser test launches an independently downloaded public Linux service in a temporary directory.
+The build uses no access to the private engine repository. The browser test launches an independently downloaded public Linux service in a temporary directory.

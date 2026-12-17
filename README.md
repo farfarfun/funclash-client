@@ -1,6 +1,6 @@
 # FunClash Client
 
-The [standalone controller](controller/) adapts the original FunClash 1.2.0 UI, derived from FlClash, to the public protocol v2. The controller directory is licensed under [GPLv3](controller/LICENSE) and builds separately.
+The [standalone controller](controller/) adapts the original FunClash 1.2.0 UI, derived from [FlClash](https://github.com/concord-net/FlClash), to the public protocol v2. It builds separately and uses the [MIT License](controller/LICENSE). Third-party components retain their own licenses.
 
 ## Integrated application
 

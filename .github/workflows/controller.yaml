@@ -1,4 +1,4 @@
-name: Standalone GPL controller
+name: Standalone Flutter controller
 on:
   workflow_dispatch:
   push:
