@@ -32,7 +32,7 @@ class ProfilesCard extends ConsumerWidget {
       child: CommonCard(
         radius: DashboardWidgetMetrics.radiusOf(context),
         onPressed: switch (profile) {
-          null => () => showAddProfilePage(context),
+          null => showAddProfilePage,
           _ =>
             () => ref
                 .read(currentPageLabelProvider.notifier)

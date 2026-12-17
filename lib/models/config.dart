@@ -116,9 +116,13 @@ const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.runTime,
   DashboardWidget.connections,
   DashboardWidget.outboundMode,
+  DashboardWidget.profiles,
   DashboardWidget.trafficUsage,
   DashboardWidget.intranetIp,
-  DashboardWidget.profiles,
+];
+
+const availableDashboardWidgets = [
+  ...defaultDashboardWidgets,
   DashboardWidget.proxyGroups,
   DashboardWidget.requests,
   DashboardWidget.dnsQueries,

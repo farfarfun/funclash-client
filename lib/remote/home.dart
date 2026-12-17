@@ -82,7 +82,10 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
 
   @override
   Widget build(BuildContext context) {
-    if (_service == null) return const RemotePanelView();
+    if (_service == null &&
+        (!devices.host.supported || _device?.local == false)) {
+      return const RemotePanelView();
+    }
     return HomePage(key: ObjectKey(_device));
   }
 }

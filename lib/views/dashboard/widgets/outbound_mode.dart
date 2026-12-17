@@ -24,6 +24,7 @@ class OutboundMode extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ready = ref.watch(initProvider);
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
@@ -40,9 +41,8 @@ class OutboundMode extends ConsumerWidget {
         ),
         child: CommonCard(
           radius: radius,
-          infoPadding: DashboardWidgetMetrics.paddingOf(
-            context,
-          ).copyWith(bottom: 0),
+          infoPadding: DashboardWidgetMetrics.paddingOf(context)
+              .copyWith(bottom: 0),
           onPressed: () {},
           skipTraversal: true,
           info: Info(
@@ -56,7 +56,9 @@ class OutboundMode extends ConsumerWidget {
               inset: inset,
               pillInset: pillInset,
               onSelect: (item) {
-                ref.read(setupActionProvider.notifier).changeMode(item);
+                if (ready) {
+                  ref.read(setupActionProvider.notifier).changeMode(item);
+                }
               },
             ),
           ),
@@ -251,9 +253,8 @@ class _ModeRow extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyMedium!.copyWith(color: foreground),
+                  style: Theme.of(context).textTheme.bodyMedium!
+                      .copyWith(color: foreground),
                 ),
               ),
             ],

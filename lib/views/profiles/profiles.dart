@@ -6,12 +6,14 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
+import 'package:funclash/remote/device.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
+import 'edit.dart';
 
 const _infoGap = 4.0;
 const _usageHeight = 4.0;
@@ -111,7 +113,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               ? null
               : IconButtonData(
                   glyph: AppGlyphs.addCircle,
-                  onPressed: () => showAddProfilePage(context),
+                  onPressed: showAddProfilePage,
                   tooltip: appLocalizations.addProfile,
                 ),
           iconActions: _buildActions(state.profiles),
@@ -124,7 +126,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               illustration: NullStatusIllustration.profile,
               action: ElasticButton(
                 child: FilledButton.tonalIcon(
-                  onPressed: () => showAddProfilePage(context),
+                  onPressed: showAddProfilePage,
                   icon: const GlyphIcon(AppGlyphs.addCircle, fill: 1),
                   label: Text(appLocalizations.addProfile),
                 ),
@@ -357,7 +359,16 @@ class ProfileItem extends ConsumerWidget {
 
   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
+    final client = panelCoreClient;
     return [
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.edit,
+        label: appLocalizations.edit,
+        onPressed: () => showExtend<void>(
+          context,
+          builder: (_) => EditProfileView(profile: profile, client: client),
+        ),
+      ),
       CommonPopupMenuItem(
         glyph: AppGlyphs.sync,
         label: appLocalizations.sync,

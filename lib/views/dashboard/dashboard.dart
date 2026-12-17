@@ -39,7 +39,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   void _syncAddedWidgets(List<DashboardWidget> dashboardWidgets) {
     bool onThisPlatform(DashboardWidget item) =>
-        defaultDashboardWidgets.contains(item);
+        availableDashboardWidgets.contains(item);
     final shown = dashboardWidgets
         .where(onThisPlatform)
         .map((item) => item.widget)
@@ -68,7 +68,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   List<Widget> _buildActions(bool isEdit) {
     return [
-      if (!isEdit && coreLib == null) const CoreStatusButton(),
+      if (!isEdit && (coreLib == null || devices.active?.online != true))
+        const CoreStatusButton(),
       if (isEdit)
         ValueListenableBuilder(
           valueListenable: _addedWidgetsNotifier,
@@ -164,7 +165,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     final spacing = cardSpacing;
     final children = [
       ...dashboardState.dashboardWidgets
-          .where((item) => defaultDashboardWidgets.contains(item))
+          .where((item) => availableDashboardWidgets.contains(item))
           .map((item) => item.widget),
     ];
     return _buildIsEdit(

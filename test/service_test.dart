@@ -19,6 +19,11 @@ void main() {
         {
           'id': '1777777777001',
           'label': 'Office',
+          'settings': {
+            'airportUrl': 'https://example.org',
+            'autoUpdate': false,
+            'intervalMinutes': 90,
+          },
           'picks': {'Proxy': 'Tokyo'},
           'quota': {'total': 100, 'download': 75},
         },
@@ -27,6 +32,9 @@ void main() {
     final profile = service.profiles.single;
     expect(profile.id, service.active);
     expect(profile.url, isEmpty);
+    expect(profile.airportUrl, 'https://example.org');
+    expect(profile.autoUpdate, isFalse);
+    expect(profile.autoUpdateDuration.inMinutes, 90);
     expect(profile.selectedMap['Proxy'], 'Tokyo');
     expect(profile.subscriptionInfo!.download, 75);
     expect(service.running, isTrue);

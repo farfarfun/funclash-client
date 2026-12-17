@@ -6,47 +6,73 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-void showAddProfilePage(BuildContext origin) {
-  final context = globalState.navigatorKey.currentState!.context;
-  showExtend(
+Future<void> showAddProfilePage() async {
+  if (devices.active?.online != true && devices.host.supported) {
+    if (devices.starting) return;
+    await devices.startLocal();
+    if (devices.active?.local != true || devices.active?.online != true) {
+      dialogs.showNotifier(
+        currentAppLocalizations.hostLocalError,
+        level: MessageLevel.error,
+      );
+      return;
+    }
+  }
+  final context = globalState.navigatorKey.currentState?.context;
+  if (context == null) return;
+  await showExtend<void>(
     context,
     builder: (context) => CommonScaffold(
       title: context.appLocalizations.addProfile,
-      body: AddProfileView(context: context, origin: origin),
+      body: const AddProfileView(),
     ),
   );
 }
 
-class AddProfileView extends ConsumerWidget {
-  final BuildContext context;
+class AddProfileView extends StatelessWidget {
+  const AddProfileView({super.key});
 
-  /// Where a page the add page leads to opens: the desktop sheet is on the root.
-  final BuildContext origin;
-
-  const AddProfileView({
-    super.key,
-    required this.context,
-    required this.origin,
-  });
-
-  Future<void> _toAdd() async {
+  Future<void> _toAdd(BuildContext context) async {
     final l = context.appLocalizations;
-    final source = await dialogs.showNamedUrlInput(
+    final client = panelCoreClient;
+    final sources = await dialogs.showNamedUrlsInput(
       title: l.importFromLink,
-      urlValidator: (url) => url?.isUrl == true ? null : l.urlTip(l.link),
+      urlLabel: l.link,
+      batchTip: l.batchLinkInputTip,
+      urlValidator: (url) =>
+          url?.isSubscriptionUrl == true ? null : l.urlTip(l.link),
     );
-    if (source == null || !context.mounted) return;
-    final ok = await globalState.loadingRun(() async {
-      await panelCoreClient.importSubscription(source.url, source.label);
-      return true;
-    }, tag: LoadingTag.profiles);
-    if (ok == true && context.mounted) Navigator.pop(context);
+    if (sources == null ||
+        sources.isEmpty ||
+        !context.mounted ||
+        client != panelCoreClient) {
+      return;
+    }
+    if (sources.length == 1) {
+      final source = sources.single;
+      final ok = await globalState.loadingRun(() async {
+        await client.importSubscription(source.url, source.label);
+        return true;
+      }, tag: LoadingTag.profiles);
+      if (ok != true) return;
+    } else {
+      await globalState.batchRun(
+        sources,
+        (source) => client.importSubscription(source.url, source.label),
+        label: (source) =>
+            source.label.isEmpty ? Uri.parse(source.url).host : source.label,
+        concurrency: 1,
+        tag: LoadingTag.profiles,
+      );
+    }
+    if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     return ListView(
       padding: EdgeInsets.only(top: context.contentTopPadding, bottom: 16),
@@ -55,7 +81,7 @@ class AddProfileView extends ConsumerWidget {
           leading: const GlyphIcon(AppGlyphs.cloudDownload),
           title: Text(appLocalizations.link),
           subtitle: Text(appLocalizations.linkDesc),
-          onTap: () => _toAdd(),
+          onTap: () => _toAdd(context),
         ),
       ],
     );

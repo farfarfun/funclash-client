@@ -86,7 +86,8 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     final targets = _selected.toList();
     final source = await dialogs.showNamedUrlInput(
       title: l.importFromLink,
-      urlValidator: (url) => url?.isUrl == true ? null : l.urlTip(l.link),
+      urlValidator: (url) =>
+          url?.isSubscriptionUrl == true ? null : l.urlTip(l.link),
     );
     if (!mounted || source == null) return;
     await _confirm(targets, l.importFromLink, (client) async {
@@ -534,7 +535,8 @@ class _ControlsState extends State<_Controls> {
     final l = context.appLocalizations;
     final source = await dialogs.showNamedUrlInput(
       title: '${l.importFromLink} · ${widget.address}',
-      urlValidator: (url) => url?.isUrl == true ? null : l.urlTip(l.link),
+      urlValidator: (url) =>
+          url?.isSubscriptionUrl == true ? null : l.urlTip(l.link),
     );
     if (source == null || !mounted) return;
     await widget.run(

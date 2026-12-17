@@ -10,6 +10,7 @@ import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config/general.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
 
@@ -51,6 +52,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           forceFull: true,
         ),
         const _BackupItem(),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.settings),
+          title: Text(context.appLocalizations.general),
+          widget: const GeneralView(),
+        ),
       ],
     );
   }

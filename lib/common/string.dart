@@ -8,6 +8,13 @@ import 'package:funclash/enum/enum.dart';
 import 'dart:math';
 
 extension StringExtension on String {
+  bool get isSubscriptionUrl {
+    final uri = trim().webUri;
+    return uri != null &&
+        uri.userInfo.isEmpty &&
+        (uri.isScheme('http') || uri.isScheme('https'));
+  }
+
   bool get isUrl => webUri != null;
 
   Uri? get webUri {
@@ -30,9 +37,9 @@ extension StringExtension on String {
   }
 
   dynamic get splitByMultipleSeparators {
-    final parts = split(
-      RegExp(r'[, ;]+'),
-    ).where((part) => part.isNotEmpty).toList();
+    final parts = split(RegExp(r'[, ;]+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
 
     return parts.length > 1 ? parts : this;
   }

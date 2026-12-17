@@ -28,7 +28,11 @@ final class PanelService {
             id: int.parse(profile['id'] as String),
             label: profile['label'] as String,
             type: ProfileType.url,
-            autoUpdateDuration: Duration.zero,
+            airportUrl: profile['settings']?['airportUrl'] as String? ?? '',
+            autoUpdate: profile['settings']?['autoUpdate'] as bool? ?? true,
+            autoUpdateDuration: Duration(
+              minutes: profile['settings']?['intervalMinutes'] as int? ?? 1440,
+            ),
             selectedMap: Map<String, String>.from(
               profile['picks'] as Map? ?? {},
             ),
