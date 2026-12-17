@@ -144,14 +144,12 @@ class _EditProfileViewState extends State<EditProfileView> {
       body: Form(
         key: _formKey,
         child: Builder(
-          builder: (context) => ListView.separated(
+          builder: (context) => SingleChildScrollView(
             padding: EdgeInsets.only(
               top: context.contentTopPadding,
               bottom: BottomInsetScope.of(context) + 16,
             ),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 24),
-            itemBuilder: (_, index) => items[index],
+            child: Column(spacing: 24, children: items),
           ),
         ),
       ),

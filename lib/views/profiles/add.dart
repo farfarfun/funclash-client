@@ -20,7 +20,7 @@ Future<void> showAddProfilePage() async {
     }
   }
   final context = globalState.navigatorKey.currentState?.context;
-  if (context == null) return;
+  if (context == null || !context.mounted) return;
   await showExtend<void>(
     context,
     builder: (context) => CommonScaffold(
