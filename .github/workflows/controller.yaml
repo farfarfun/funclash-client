@@ -1,0 +1,39 @@
+name: Standalone GPL controller
+on:
+  workflow_dispatch:
+  push:
+    paths: ['controller/**', '.github/workflows/controller.yaml']
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: controller
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.47.6'
+          cache: true
+      - run: flutter pub get
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: controller-lock
+          path: controller/pubspec.lock
+      - run: dart run intl_utils:generate && dart run build_runner build
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: |
+          flutter build web --release --no-web-resources-cdn
+          cp LICENSE README.md build/web/
+          git archive --format=zip --output=build/web/source.zip HEAD:controller
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: controller-web
+          path: controller/build/web/
+          if-no-files-found: error

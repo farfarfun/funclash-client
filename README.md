@@ -1,6 +1,10 @@
 # FunClash Client
 
-Flutter application and Web panel for managing one or more FunClash hosts. This is a new MIT implementation of the protocol v2 client.
+The [standalone controller](controller/) adapts the original FunClash 1.2.0 UI, derived from FlClash, to the public protocol v2. The controller directory is licensed under [GPLv3](controller/LICENSE) and builds separately.
+
+## Integrated application
+
+The root Flutter package uses the [MIT License](LICENSE). It provides the integrated application and Web panel for managing one or more FunClash hosts.
 
 | Directory | Responsibility |
 | --- | --- |
@@ -15,4 +19,4 @@ Web clients use the token in the page URL fragment. Native clients also support 
 
 The Web panel and remote controllers work without a local Rust service. Set the Dart build flag `FUNCLASH_LOCAL=false` for a native controller. Integrated desktop builds expect a sibling `funclash-cli managed` executable. Integrated Android builds expect a `funclash/host` method channel.
 
-The [assembly repository](https://github.com/farfarfun/funclash) supplies platform hosts and packaging. The [development workspace](https://github.com/farfarfun/funclash-dev) pins the component revisions and runs CI. This project has no dependency on previous application sources or history.
+The [assembly repository](https://github.com/farfarfun/funclash) supplies platform hosts and packaging. The [development workspace](https://github.com/farfarfun/funclash-dev) pins the component revisions and runs CI. The integrated package does not import the standalone controller.

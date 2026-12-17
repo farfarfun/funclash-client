@@ -1,0 +1,110 @@
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:funclash/common/common.dart';
+import 'package:funclash/common/tray.dart';
+import 'package:funclash/common/window.dart';
+import 'package:funclash/enum/enum.dart';
+import 'package:funclash/l10n/l10n.dart';
+import 'package:funclash/models/models.dart';
+import 'package:funclash/providers/providers.dart';
+import 'package:funclash/state.dart';
+import 'package:funclash/views/navigation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_color_utilities/palettes/tonal_palette.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+class Bootstrap {
+  static Bootstrap? _instance;
+
+  Bootstrap._internal();
+
+  factory Bootstrap() {
+    _instance ??= Bootstrap._internal();
+    return _instance!;
+  }
+
+  Future<ProviderContainer> init(int version) async {
+    globalState.appEnv = 'stable';
+    windowPort = window;
+    trayPort = appTray;
+    navigationPort = navigation;
+    return _initData(version, await _initDynamicColor());
+  }
+
+  Future<DynamicColorSeeds> _initDynamicColor() async {
+    TonalPalette? primaryPalette;
+    Color? accentColor;
+    try {
+      primaryPalette = await _getSystemPrimaryPalette();
+    } catch (error) {
+      commonPrint.log(
+        'Failed to get core palette: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
+    try {
+      accentColor = await DynamicColorPlugin.getAccentColor();
+    } catch (error) {
+      commonPrint.log(
+        'Failed to get accent color: $error',
+        logLevel: LogLevel.warning,
+      );
+    }
+    return (
+      lightSeed: primaryPalette != null ? Color(primaryPalette.get(40)) : null,
+      darkSeed: primaryPalette != null ? Color(primaryPalette.get(80)) : null,
+      accentColor: accentColor ?? const Color(defaultPrimaryColor),
+    );
+  }
+
+  Future<TonalPalette?> _getSystemPrimaryPalette() async {
+    final raw = await DynamicColorPlugin.channel.invokeMethod<List<dynamic>>(
+      DynamicColorPlugin.methodName,
+    );
+    if (raw == null || raw.length < TonalPalette.commonSize) {
+      return null;
+    }
+    return TonalPalette.fromList(
+      raw.sublist(0, TonalPalette.commonSize).cast<int>(),
+    );
+  }
+
+  Future<ProviderContainer> _initData(
+    int version,
+    DynamicColorSeeds dynamicColor,
+  ) async {
+    globalState.packageInfo = await PackageInfo.fromPlatform();
+    final config = Config.realFromJson(null);
+    await AppLocalizations.load(
+      getLocaleForString(config.appSettingProps.locale) ??
+          WidgetsBinding.instance.platformDispatcher.locale,
+    );
+    final appState = AppState(
+      brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
+      version: version,
+      viewSize: Size.zero,
+      requests: FixedList(maxRequestsLength),
+      logs: FixedList(maxLogsLength),
+      traffics: FixedList(trafficSampleLength),
+      totalTraffic: const Traffic(),
+      systemUiOverlayStyle: const SystemUiOverlayStyle(),
+    );
+    final appStateOverrides = buildAppStateOverrides(appState);
+    final configOverrides = buildConfigOverrides(config);
+    final container = ProviderContainer(
+      overrides: [...appStateOverrides, ...configOverrides],
+    );
+    globalState.container = container;
+    container
+        .read(dynamicColorProvider.notifier)
+        .seed(
+          lightSeed: dynamicColor.lightSeed,
+          darkSeed: dynamicColor.darkSeed,
+          accentColor: dynamicColor.accentColor,
+        );
+    return container;
+  }
+}
+
+final bootstrap = Bootstrap();

@@ -1,0 +1,63 @@
+import 'package:funclash/enum/enum.dart';
+
+import 'package:funclash/models/profile.dart';
+
+typedef RemoteProfile = Profile;
+
+final class PanelWebDav {
+  PanelWebDav.fromJson(Map<String, dynamic> data)
+    : configured = data['configured'] == true,
+      auto = data['auto'] == true,
+      failed = data['failed'] == true,
+      lastSync = switch (data['lastSync']) {
+        final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
+        _ => null,
+      };
+
+  final bool configured;
+  final bool auto;
+  final bool failed;
+  final DateTime? lastSync;
+}
+
+final class PanelService {
+  PanelService.fromJson(Map<String, dynamic> data)
+    : profiles = [
+        for (final profile in data['profiles'] as List)
+          Profile(
+            id: int.parse(profile['id'] as String),
+            label: profile['label'] as String,
+            type: ProfileType.url,
+            autoUpdateDuration: Duration.zero,
+            selectedMap: Map<String, String>.from(
+              profile['picks'] as Map? ?? {},
+            ),
+            lastUpdateDate: profile['updated'] == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(
+                    profile['updated'] as int,
+                  ),
+            subscriptionInfo: profile['quota'] is Map<String, dynamic>
+                ? SubscriptionInfo.fromJson(
+                    profile['quota'] as Map<String, dynamic>,
+                  )
+                : null,
+          ),
+      ],
+      active = int.tryParse(data['active'] as String? ?? ''),
+      webDav = switch (data['webDav']) {
+        final Map<String, dynamic> dav => PanelWebDav.fromJson(dav),
+        _ => null,
+      },
+      mode = Mode.values.byName(data['mode'] as String),
+      startedAt = data['startedAt'] as int?;
+
+  final List<RemoteProfile> profiles;
+  final int? active;
+  final PanelWebDav? webDav;
+  final Mode mode;
+  final int? startedAt;
+  bool get running => startedAt != null;
+
+  String get group => mode == Mode.global ? 'GLOBAL' : 'Proxy';
+}
