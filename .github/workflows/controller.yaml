@@ -31,7 +31,9 @@ jobs:
       - run: |
           flutter build web --release --no-web-resources-cdn
           cp LICENSE README.md build/web/
-          git archive --format=zip --output=build/web/source.zip HEAD:controller
+          git -C .. archive --format=zip --output="$PWD/build/web/source.zip" HEAD:controller
+          diff -u <(git ls-files | sort) <(unzip -Z1 build/web/source.zip | grep -v '/$' | sort)
+          unzip -p build/web/source.zip LICENSE | cmp LICENSE -
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: controller-web
