@@ -99,10 +99,14 @@ final class Device extends ChangeNotifier {
 }
 
 final class DeviceDirectory extends ChangeNotifier {
-  final host = LocalHost();
+  DeviceDirectory({LocalHost? host}) : host = host ?? LocalHost();
+
+  final LocalHost host;
   final _items = <String, Device>{};
   Iterable<Device> get all => _items.values;
-  Device? active;
+  Device? operator [](String? name) => _items[name];
+  Device? _active;
+  Device? get active => _active;
   bool starting = false;
   bool storageError = false;
   bool localError = false;
@@ -145,7 +149,7 @@ final class DeviceDirectory extends ChangeNotifier {
       await add(
         endpoint,
         local: true,
-        restored: previous != active && active?.online == true,
+        focus: previous == active || active?.online != true,
       );
       localError = _items[endpoint.name]?.online != true;
     } catch (_) {
@@ -172,19 +176,19 @@ final class DeviceDirectory extends ChangeNotifier {
       for (final other in all.where((d) => d.local).toList()) {
         _remove(other);
       }
-    } else if (existing != null) {
-      _remove(existing);
     }
+    if (existing != null && !existing.local) _remove(existing);
+    final previous = active;
     final device = Device(endpoint, local: local);
     _items[endpoint.name] = device;
     device.addListener(notifyListeners);
-    if (active == null && !restored && focus) active = device;
+    if (active == null && !restored && focus) _active = device;
     if (!local && !restored) _save();
     await device.open();
     if (!_disposed &&
         _items[endpoint.name] == device &&
         device.online &&
-        (focus && !restored || active == null)) {
+        (focus && !restored && previous == active || active == null)) {
       select(device);
     }
     return device;
@@ -192,13 +196,13 @@ final class DeviceDirectory extends ChangeNotifier {
 
   void select(Device device) {
     if (_items[device.endpoint.name] != device || !device.online) return;
-    active = device;
+    _active = device;
     notifyListeners();
   }
 
   void _remove(Device device) {
     _items.remove(device.endpoint.name);
-    if (active == device) active = null;
+    if (active == device) _active = null;
     device.dispose();
   }
 
@@ -233,7 +237,7 @@ final class DeviceDirectory extends ChangeNotifier {
       device.dispose();
     }
     _items.clear();
-    active = null;
+    _active = null;
     unawaited(host.close());
     super.dispose();
   }

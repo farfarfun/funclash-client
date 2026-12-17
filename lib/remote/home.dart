@@ -43,7 +43,10 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
     _device = device;
     _service = service;
     final setup = ref.read(setupActionProvider.notifier);
-    if (changed) setup.resetHost();
+    if (changed) {
+      setup.resetHost();
+      ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
+    }
     if (changed ||
         service == null ||
         ref.read(currentProfileIdProvider) != service.active) {

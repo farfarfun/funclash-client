@@ -25,9 +25,6 @@ class RemotePanelView extends StatefulWidget {
 }
 
 class _RemotePanelViewState extends State<RemotePanelView> {
-  Map<String, PanelCoreClient> get _hosts => {
-    for (final device in devices.all) device.endpoint.name: device.client,
-  };
   final _selected = <String>{};
   final _pending = <String>{};
   final _results = <String, String>{};
@@ -42,10 +39,10 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   }
 
   void _refresh() {
-    final hosts = _hosts;
     setState(() {
-      _selected.removeWhere((key) => hosts[key]?.isLinked != true);
-      if (!hosts.containsKey(_current)) _current = hosts.keys.firstOrNull;
+      _selected.removeWhere((key) => devices[key]?.online != true);
+      if (devices[_current] == null)
+        _current = devices.all.firstOrNull?.endpoint.name;
     });
   }
 
@@ -102,13 +99,13 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     Future<void> Function(PanelCoreClient client) action, {
     String? error,
   }) async {
-    final client = _hosts[address];
+    final client = devices[address]?.client;
     if (client == null || !client.isLinked || !_pending.add(address)) return;
     setState(() => _results.remove(address));
     try {
       await action(client);
     } catch (_) {
-      if (mounted && _hosts[address] == client) {
+      if (mounted && devices[address]?.client == client) {
         _results[address] = error ?? context.appLocalizations.error;
       }
     } finally {
@@ -135,7 +132,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
       for (final address in targets)
         _run(address, (client) async {
           final result = await action(client);
-          if (result != null && mounted && _hosts[address] == client) {
+          if (result != null && mounted && devices[address]?.client == client) {
             _results[address] = result;
           }
         }, error: error),
@@ -299,6 +296,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: StreamBuilder(
+          key: ObjectKey(device),
           stream: client.traffic,
           builder: (_, sample) => Text(
             [
@@ -344,9 +342,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
     final address = _current;
-    final device = devices.all
-        .where((d) => d.endpoint.name == address)
-        .firstOrNull;
+    final device = devices[address];
     final client = device?.client;
     if (widget.backups) {
       final service = client?.service;
@@ -375,7 +371,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         ),
       );
     }
-    final selectedDav = _selected.map((key) => _hosts[key]?.service?.webDav);
+    final selectedDav = _selected.map(
+      (key) => devices[key]?.client.service?.webDav,
+    );
     return CommonScaffold(
       title: l.hostDevices,
       isLoading: _connecting || devices.starting,
@@ -393,8 +391,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 48),
             children: [
-              if (devices.host.supported &&
-                  !devices.all.any((d) => d.local && d.online))
+              if (devices.host.supported && !devices.all.any((d) => d.local))
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.cpu),
                   title: Text(l.hostLocal),
@@ -403,7 +400,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                 ),
               if (devices.storageError)
                 ListItem(title: Text(l.hostStorageError)),
-              if (_hosts.isEmpty)
+              if (devices.all.isEmpty)
                 ListItem(
                   title: Text(l.hostAdd),
                   subtitle: const Text('https://nas.example/#token=…'),
@@ -420,7 +417,11 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                 if (device.local && devices.host.desktop)
                   Sharing(host: devices.host, device: device)
                 else if (!device.local && device.owner)
-                  Pairing(device: device, address: device.endpoint),
+                  Pairing(
+                    key: ObjectKey(device),
+                    device: device,
+                    address: device.endpoint,
+                  ),
               ],
               if (_selected.isNotEmpty)
                 Wrap(

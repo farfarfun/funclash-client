@@ -3,16 +3,37 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash/core/local.dart';
 import 'package:funclash/remote/device.dart';
 import 'package:funclash/remote/endpoint.dart';
 
 typedef Json = Map<String, dynamic>;
 
+class _Local extends LocalHost {
+  late Endpoint endpoint;
+  final savedLinks = <String>[];
+
+  @override
+  bool get supported => true;
+  @override
+  bool get canSave => true;
+  @override
+  Future<Endpoint> start() async => endpoint;
+
+  @override
+  Future<void> save(List<Endpoint> devices) async {
+    savedLinks
+      ..clear()
+      ..addAll(devices.map((device) => device.link));
+  }
+}
+
 void main() {
   test(
     'two devices keep traffic, errors and command results separate',
     () async {
-      final directory = DeviceDirectory();
+      final local = _Local();
+      final directory = DeviceDirectory(host: local);
       addTearDown(directory.dispose);
       Future<Device> host(bool accept) async {
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -65,12 +86,20 @@ void main() {
             }
           }
         });
-        final device = await directory.add(endpoint, focus: false);
+        if (accept) {
+          local.endpoint = endpoint;
+          await directory.startLocal();
+        } else {
+          await directory.add(endpoint, focus: false);
+        }
+        final device = directory[endpoint.name]!;
         expect(device.online, isTrue);
         return device;
       }
 
       final hosts = await Future.wait([host(true), host(false)]);
+      expect(hosts.first.local, isTrue);
+      expect(local.savedLinks, [hosts.last.endpoint.link]);
       directory.select(hosts.first);
       expect(directory.active, hosts.first);
       final traffic = hosts.first.client.traffic.first;
@@ -87,6 +116,8 @@ void main() {
       expect(hosts.first.online, isTrue);
       directory.forget(hosts.last);
       expect(directory.all.single, hosts.first);
+      await Future<void>.delayed(Duration.zero);
+      expect(local.savedLinks, isEmpty);
       expect(directory.active, isNull);
     },
   );

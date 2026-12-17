@@ -1,4 +1,5 @@
 import 'package:funclash/models/config.dart';
+import 'package:funclash/remote/device.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/core.dart';
 import 'package:funclash/enum/enum.dart';
@@ -159,6 +160,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   @override
   Widget build(BuildContext context) {
     final dashboardState = ref.watch(dashboardStateProvider);
+    final active = devices.active;
     final spacing = cardSpacing;
     final children = [
       ...dashboardState.dashboardWidgets
@@ -167,7 +169,11 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     ];
     return _buildIsEdit(
       (isEdit) => CommonScaffold(
-        title: context.appLocalizations.dashboard,
+        title:
+            active != null &&
+                (devices.all.length > 1 || !active.local && !system.isWeb)
+            ? '${context.appLocalizations.dashboard} · ${active.local ? context.appLocalizations.hostLocal : active.endpoint.address.authority}'
+            : context.appLocalizations.dashboard,
         actions: _buildActions(isEdit),
         body: Builder(
           builder: (context) {

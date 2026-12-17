@@ -89,12 +89,14 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void changeProxyDebounce(String groupName, String proxyName) {
+    final host = panelCoreClient;
     final profileId = ref.read(currentProfileIdProvider);
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
     ) async {
-      if (profileId != ref.read(currentProfileIdProvider)) {
+      if (host != panelCoreClient ||
+          profileId != ref.read(currentProfileIdProvider)) {
         return;
       }
       await changeProxy(groupName: groupName, proxyName: proxyName);
