@@ -64,6 +64,14 @@ class SetupAction extends _$SetupAction {
   }
 
   void followHost(int? startedAt) {
+    if (startedAt == null) {
+      ref.read(trafficsProvider.notifier).value = FixedList(
+        trafficSampleLength,
+      );
+      ref.read(totalTrafficProvider.notifier).value = const Traffic();
+      ref.read(requestCountProvider.notifier).value = 0;
+      ref.read(dnsQueryCountProvider.notifier).value = 0;
+    }
     _startTime = startedAt == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(startedAt);

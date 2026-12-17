@@ -20,7 +20,7 @@ jobs:
         with:
           flutter-version: '3.47.6'
           cache: true
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: controller-lock

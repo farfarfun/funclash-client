@@ -1,6 +1,5 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
-import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -76,44 +75,7 @@ class TrackerInfoItem extends ConsumerWidget {
       trackerInfo.metadata.network.toUpperCase(),
       style: const TextStyle(fontWeight: FontWeight.w500),
     );
-    if (!isLive) {
-      return RecordHeader(
-        trailing: action,
-        children: [RecordTimestamp(trackerInfo.start.showFull), network],
-      );
-    }
-    final color = context.colorScheme.onSurfaceVariant;
-    WidgetSpan arrow(Glyph glyph) => WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
-      child: GlyphIcon(glyph, size: 12, color: color),
-    );
-    return RecordHeader(
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                arrow(AppGlyphs.arrowUp),
-                TextSpan(
-                  text: ' ${(trackerInfo.uploadSpeed ?? 0).traffic.show}/s   ',
-                ),
-                arrow(AppGlyphs.arrowDown),
-                TextSpan(
-                  text: ' ${(trackerInfo.downloadSpeed ?? 0).traffic.show}/s',
-                ),
-              ],
-            ),
-          ),
-          ?action,
-        ],
-      ),
-      children: [
-        Text(trackerInfo.start.getLastUpdateTimeDesc(context, compact: true)),
-        network,
-      ],
-    );
+    return RecordHeader(trailing: action, children: [network]);
   }
 }
 
@@ -243,14 +205,12 @@ class TrackerInfoDetailView extends StatelessWidget {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
     return ListView(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-      ).copyWith(bottom: 20, top: context.contentTopPadding),
+      padding: const EdgeInsets.symmetric(horizontal: 16)
+          .copyWith(bottom: 20, top: context.contentTopPadding),
       children: [
         generateSectionV3(
           title: appLocalizations.basicInfo,
           items: _buildRows([
-            (appLocalizations.creationTime, trackerInfo.start.showFull),
             (appLocalizations.networkType, metadata.network),
             (appLocalizations.process, trackerInfo.progressText),
             (appLocalizations.rule, _ruleText(trackerInfo)),

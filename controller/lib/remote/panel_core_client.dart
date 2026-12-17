@@ -4,7 +4,8 @@ import 'package:funclash/core/desktop/model.dart';
 import 'package:funclash/core/event.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/core/method.dart';
-import 'package:funclash/models/models.dart' show DAVProps, Delay;
+import 'package:funclash/models/models.dart'
+    show DAVProps, Delay, TrackerInfo, Metadata, DnsQuery;
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_service.dart';
 import 'package:funclash/remote/panel_session.dart';
@@ -37,6 +38,44 @@ final class PanelCoreClient extends CoreHandlerInterface {
         'panel.activity',
         page,
       ))!.cast<Map<String, dynamic>>();
+
+  // Protocol 2.2 does not expose event times or persistent connection IDs.
+  static final _unknownTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  Future<List<TrackerInfo>> connections(String page) async {
+    final rows = await activity(page);
+    return [
+      for (final (index, row) in rows.indexed)
+        TrackerInfo(
+          id: '$index',
+          metadata: Metadata(
+            host: row['host'] as String? ?? '',
+            destinationPort: row['port']?.toString() ?? '',
+            network: row['type'] as String? ?? '',
+          ),
+          start: _unknownTime,
+          rule: '',
+          rulePayload: '',
+          chains: [if (row['route'] case final String route) route],
+          upload: row['up'] as int? ?? 0,
+          download: row['down'] as int? ?? 0,
+        ),
+    ];
+  }
+
+  Future<List<DnsQuery>> dnsQueries() async => [
+    for (final row in await activity('dns'))
+      DnsQuery(
+        domain: row['host'] as String? ?? '',
+        type: row['type'] as String? ?? '',
+        time: _unknownTime,
+        rcode: row['route'] as String? ?? '',
+        delay: (row['delay'] as num?)?.round() ?? 0,
+      ),
+  ];
+
+  @override
+  Future<List<TrackerInfo>> getConnections() => connections('live');
 
   @override
   Future<int> getConnectionCount() async => live;
@@ -162,6 +201,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
     if (_session != null && _service != null) _services.add(null);
     _session = null;
     _service = null;
+    live = requests = dns = 0;
     await _frames?.cancel();
     _frames = null;
     _failPending();
@@ -244,6 +284,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
     if (_service != null) {
       if (frame.payload case {'service': final Map<String, dynamic> data}) {
         _service = PanelService.fromJson(data);
+        if (!_service!.running) live = requests = dns = 0;
         _services.add(_service);
         return;
       }

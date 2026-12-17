@@ -102,45 +102,32 @@ class ProxiesAction extends _$ProxiesAction {
     }, args: [groupName, proxyName]);
   }
 
+  int _revision = 0;
+
   Future<void> updateGroups() async {
+    final revision = ++_revision;
+    final service = panelCoreClient.service;
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null || !panelCoreClient.isLinked) return;
     try {
-      ref.read(groupsProvider.notifier).value = await retry(
-        task: () async {
-          final sortType = ref.read(
-            proxiesStyleSettingProvider.select((state) => state.sortType),
-          );
-          final delayMap = ref.read(delayDataSourceProvider);
-          final testUrl = ref.read(
-            appSettingProvider.select((state) => state.testUrl),
-          );
-          final selectedMap = ref.read(
-            currentProfileProvider.select((state) => state?.selectedMap ?? {}),
-          );
-          try {
-            return await _core.getProxiesGroups(
-              selectedMap: selectedMap,
-              sortType: sortType,
-              delayMap: delayMap,
-              defaultTestUrl: testUrl,
-            );
-          } catch (e) {
-            commonPrint.log(
-              'updateGroups error: $e',
-              logLevel: coreFailureLogLevel(e),
-            );
-            return [];
-          }
-        },
-        retryIf: (res) => res.isEmpty,
+      final groups = await _core.getProxiesGroups(
+        selectedMap: profile.selectedMap,
+        sortType: ref.read(proxiesStyleSettingProvider).sortType,
+        delayMap: ref.read(delayDataSourceProvider),
+        defaultTestUrl: ref.read(appSettingProvider).testUrl,
       );
-    } catch (e) {
-      // The Core failure path already runs inside the retry task above; a
-      // throw here only means ref.read hit a disposed container or the
-      // groupsProvider write itself failed.
-      commonPrint.log(
-        'updateGroups failed: $e',
-        logLevel: coreFailureLogLevel(e),
-      );
+      if (ref.mounted &&
+          revision == _revision &&
+          identical(panelCoreClient.service, service)) {
+        ref.read(groupsProvider.notifier).value = groups;
+      }
+    } catch (error) {
+      if (ref.mounted && revision == _revision && panelCoreClient.isLinked) {
+        dialogs.showNotifier(
+          currentAppLocalizations.error,
+          level: MessageLevel.error,
+        );
+      }
     }
   }
 

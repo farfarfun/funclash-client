@@ -44,10 +44,11 @@ def seed(token, port):
 def preview(browser, token, width, height):
     page = browser.new_page(viewport={"width": width, "height": height}, locale="en-US",
                             color_scheme="light" if width > 600 else "dark")
-    errors, requests = [], []
+    errors, requests, responses = [], [], []
     page.on("pageerror", lambda e: (errors.append(e.name), print(e.name, e.message.replace(token, "***")[:300])))
     page.on("console", lambda m: print(m.type, m.text.replace(token, "***")[:400]))
     page.on("websocket", lambda socket: socket.on("framesent", lambda msg: requests.append(json.loads(msg).get("p", {}))))
+    page.on("websocket", lambda socket: socket.on("framereceived", lambda msg: responses.append(json.loads(msg).get("p", {}))))
     page.goto("http://127.0.0.1:8818/#token=" + token)
     for _ in range(50):
         page.wait_for_timeout(300)
@@ -62,9 +63,21 @@ def preview(browser, token, width, height):
     for name, x, y in actions:
         page.mouse.click(x, y)
         page.wait_for_timeout(800)
+        if name == "proxies":
+            page.mouse.click(520, 163)
+            page.wait_for_timeout(900)
+        if name == "profiles" and width == 1280:
+            page.mouse.click(700, 111)
+            page.wait_for_timeout(900)
         page.screenshot(path=output / f"{width}-{name}.png")
     print(width, [m.get("method") or "watch" for m in requests][:24])
     assert not errors, errors
+    assert not any("error" in payload for payload in responses)
+    if width == 1280:
+        assert any(m.get("method") == "panel.activity" for m in requests)
+        states = [r["service"] for r in responses if "service" in r]
+        assert any(s["profiles"][0]["picks"].get("Proxy") == "Tokyo 02" for s in states)
+        assert any(s["active"] == s["profiles"][1]["id"] for s in states)
     assert any(m.get("watchTraffic") for m in requests)
     assert any(m.get("method") == "getProxies" for m in requests)
     page.close()

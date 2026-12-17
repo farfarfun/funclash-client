@@ -91,10 +91,11 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
       setup.clearProfileHistory();
       ref.read(groupsProvider.notifier).value = [];
     }
+    ref.read(initProvider.notifier).value = service != null;
     ref.read(coreStatusProvider.notifier).value = service == null
         ? CoreStatus.disconnected
         : CoreStatus.connected;
-    ref.read(profilesProvider.notifier).reorder(service?.profiles ?? []);
+    ref.read(profilesProvider.notifier).sync(service?.profiles ?? []);
     ref.read(currentProfileIdProvider.notifier).value = service?.active;
     ref.read(localIpProvider.notifier).value = _page?.host;
     if (service != null) {

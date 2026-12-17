@@ -154,6 +154,19 @@ class Profiles extends _$Profiles {
   @override
   List<Profile> build() => const [];
 
+  void sync(List<Profile> profiles) {
+    final byId = {for (final profile in profiles) profile.id: profile};
+    state = [
+      for (final current in state)
+        if (byId.remove(current.id) case final profile?)
+          profile.copyWith(
+            currentGroupName: current.currentGroupName,
+            unfoldSet: current.unfoldSet,
+          ),
+      ...byId.values,
+    ];
+  }
+
   void reorder(List<Profile> profiles) => state = List.unmodifiable(profiles);
 
   void put(Profile profile) {
