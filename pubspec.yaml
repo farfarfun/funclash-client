@@ -1,7 +1,7 @@
 name: funclash
 description: Multi-device management for FunClash services.
 publish_to: none
-version: 2.1.0+2010000
+version: 2.2.0+2020000
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:
@@ -11,6 +11,7 @@ dependencies:
     sdk: flutter
   intl: any
   crypto: ^3.0.7
+  cupertino_icons: ^1.0.8
   flutter_secure_storage: ^10.0.0
   path_provider: ^2.1.6
   web_socket_channel: ^3.0.3
@@ -18,4 +19,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
 flutter:
+  assets:
+    - web/icons/Icon-192.png
   generate: true
