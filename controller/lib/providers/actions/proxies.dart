@@ -38,8 +38,6 @@ class ProxiesAction extends _$ProxiesAction {
 
   Timer? _delayFlushTimer;
 
-  final Map<String, String> _pendingSelectedRollback = {};
-
   @override
   void build() {
     ref.onDispose(() => _delayFlushTimer?.cancel());
@@ -97,7 +95,6 @@ class ProxiesAction extends _$ProxiesAction {
       String proxyName,
     ) async {
       if (profileId != ref.read(currentProfileIdProvider)) {
-        _pendingSelectedRollback.remove(groupName);
         return;
       }
       await changeProxy(groupName: groupName, proxyName: proxyName);
@@ -184,69 +181,6 @@ class ProxiesAction extends _$ProxiesAction {
       );
     }
     return ok == true;
-  }
-
-  Future<String> updateProvider(
-    ExternalProvider provider, {
-    bool showLoading = false,
-  }) async {
-    final operation = showLoading
-        ? ref
-              .read(updatingKeysProvider.notifier)
-              .start(provider.updatingKey, scope: UpdatingScope.core)
-        : null;
-    try {
-      final clashProvidersAction = ref.read(
-        clashProvidersActionProvider.notifier,
-      );
-      final ruleSet = await clashProvidersAction.remoteProviderOf(provider);
-      if (ruleSet != null && !await clashProvidersAction.syncRemote(ruleSet)) {
-        return '';
-      }
-      final message = await _core.updateExternalProvider(
-        providerName: provider.name,
-      );
-      if (message.isNotEmpty) return message;
-      ref
-          .read(providersProvider.notifier)
-          .setProvider(await _core.getExternalProvider(provider.name));
-      return '';
-    } finally {
-      if (operation != null) {
-        ref
-            .read(updatingKeysProvider.notifier)
-            .stop(provider.updatingKey, operation);
-      }
-    }
-  }
-
-  Future<String> sideLoadExternalProvider(
-    ExternalProvider provider,
-    String data, {
-    bool showLoading = false,
-  }) async {
-    final operation = showLoading
-        ? ref
-              .read(updatingKeysProvider.notifier)
-              .start(provider.updatingKey, scope: UpdatingScope.core)
-        : null;
-    try {
-      final message = await _core.sideLoadExternalProvider(
-        providerName: provider.name,
-        data: data,
-      );
-      if (message.isNotEmpty) return message;
-      ref
-          .read(providersProvider.notifier)
-          .setProvider(await _core.getExternalProvider(provider.name));
-      return '';
-    } finally {
-      if (operation != null) {
-        ref
-            .read(updatingKeysProvider.notifier)
-            .stop(provider.updatingKey, operation);
-      }
-    }
   }
 
   Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) {

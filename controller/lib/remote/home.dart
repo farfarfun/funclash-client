@@ -72,11 +72,12 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
       ).link(requireService: true);
       if (result is! PanelLinked) throw StateError('rejected');
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         dialogs.showNotifier(
           context.appLocalizations.disconnected,
           level: MessageLevel.error,
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

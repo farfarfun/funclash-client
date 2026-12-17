@@ -6,7 +6,6 @@ import 'package:funclash/manager/status_manager.dart';
 import 'package:funclash/manager/theme_manager.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
-import 'package:funclash/widgets/focus.dart';
 import 'package:funclash/widgets/keyboard_inset_hold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;

@@ -2,6 +2,7 @@ import 'package:funclash/remote/panel_core_client.dart';
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
+import 'package:funclash/enum/enum.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +41,7 @@ class AddProfileView extends ConsumerWidget {
     final ok = await globalState.loadingRun(() async {
       await panelCoreClient.importSubscription(source.url, source.label);
       return true;
-    });
+    }, tag: LoadingTag.profiles);
     if (ok == true && context.mounted) Navigator.pop(context);
   }
 

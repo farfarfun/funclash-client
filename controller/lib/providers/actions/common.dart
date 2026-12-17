@@ -2,9 +2,6 @@ part of '../action.dart';
 
 @Riverpod(keepAlive: true)
 class CommonAction extends _$CommonAction {
-  CoreController get _core => ref.read(coreHandlerProvider);
-  bool _isUpdatingTraffic = false;
-
   @override
   void build() {}
 
@@ -20,43 +17,6 @@ class CommonAction extends _$CommonAction {
             ),
       ),
     );
-  }
-
-  void updateSpeedStatistics() {
-    ref
-        .read(appSettingProvider.notifier)
-        .update((state) => state.copyWith(showTrayTitle: !state.showTrayTitle));
-  }
-
-  void updateMode() {
-    ref.read(patchClashConfigProvider.notifier).update((state) {
-      final index = Mode.values.indexWhere((item) => item == state.mode);
-      if (index == -1) return state;
-      final nextIndex = index + 1 > Mode.values.length - 1 ? 0 : index + 1;
-      return state.copyWith(mode: Mode.values[nextIndex]);
-    });
-  }
-
-  Future<void> updateTraffic() async {
-    if (_isUpdatingTraffic) {
-      return;
-    }
-    _isUpdatingTraffic = true;
-    try {
-      final onlyStatisticsProxy = ref.read(
-        appSettingProvider.select((state) => state.onlyStatisticsProxy),
-      );
-      final sample = await _core.getTrafficSnapshot(onlyStatisticsProxy);
-      if (!ref.mounted) return;
-      recordTraffic(sample);
-    } catch (error) {
-      commonPrint.log(
-        'updateTraffic error: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
-    } finally {
-      _isUpdatingTraffic = false;
-    }
   }
 
   void recordTraffic(TrafficSnapshot sample) {

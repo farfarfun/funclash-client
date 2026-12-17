@@ -14,7 +14,7 @@ class CoreController {
   static CoreController? _instance;
   late CoreHandlerInterface _interface;
 
-  CoreController._internal() : _interface = coreService!;
+  CoreController._internal() : _interface = coreService;
 
   @visibleForTesting
   CoreController.test(this._interface) {

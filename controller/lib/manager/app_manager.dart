@@ -4,7 +4,6 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/views/dashboard/widgets/start_button.dart';
 import 'package:funclash/widgets/animated_visibility.dart';
-import 'package:funclash/widgets/icon.dart';
 import 'package:funclash/widgets/sidebar.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

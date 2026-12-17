@@ -37,3 +37,16 @@ jobs:
           name: controller-web
           path: controller/build/web/
           if-no-files-found: error
+      - name: Connect to a stock v2 service
+        run: |
+          curl -fsSL --retry 3 https://github.com/farfarfun/funclash/releases/download/v2.2.0/FunClash-2.2.0-linux-lite-x64.tar.gz -o "$RUNNER_TEMP/host.tar.gz"
+          echo "16b94634ca7b3598d53a0696f86a7bff40b9b1c185d3a78a4b61df0848b39571  $RUNNER_TEMP/host.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/host"
+          tar -xf "$RUNNER_TEMP/host.tar.gz" -C "$RUNNER_TEMP/host"
+          python3 -m pip install playwright websockets
+          timeout 90 python3 -u test/browser.py "$(find "$RUNNER_TEMP/host" -name funclash-cli -type f -print -quit)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: controller-previews
+          path: controller/build/screens
