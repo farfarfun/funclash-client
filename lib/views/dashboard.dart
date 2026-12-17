@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../common/shape.dart';
+import 'chrome.dart';
 import '../core/local.dart';
-import '../l10n/generated/strings.dart';
+import 'overview.dart';
+import 'nodes.dart';
+import 'activity.dart';
+import 'profiles.dart';
 import '../remote/device.dart';
 import '../remote/endpoint.dart';
 import '../remote/protocol.dart';
@@ -14,7 +17,17 @@ import 'inspector.dart';
 import 'sharing.dart';
 
 class Dashboard extends StatefulWidget {
-  const Dashboard({super.key});
+  const Dashboard({
+    super.key,
+    required this.mode,
+    required this.changeMode,
+    required this.locale,
+    required this.changeLocale,
+  });
+  final ThemeMode mode;
+  final Locale? locale;
+  final ValueChanged<ThemeMode> changeMode;
+  final ValueChanged<Locale?> changeLocale;
 
   @override
   State<Dashboard> createState() => _DashboardState();
@@ -25,6 +38,14 @@ class _DashboardState extends State<Dashboard> {
   final _devices = <String, Device>{};
   final _selected = <Device>{};
   Device? _focus;
+  Section _section = Section.dashboard;
+  bool? _compact;
+  String _activity = 'live';
+  void _go(Section page, [String activity = 'live']) => setState(() {
+    _section = page;
+    _activity = activity;
+    _selected.clear();
+  });
   bool _launching = false;
 
   @override
@@ -53,7 +74,8 @@ class _DashboardState extends State<Dashboard> {
       final saved = await _host.saved();
       if (!mounted) return;
       for (final endpoint in saved) {
-        if (!_devices.containsKey(endpoint.name)) _attach(endpoint);
+        if (!_devices.containsKey(endpoint.name))
+          _attach(endpoint, focus: _focus == null);
       }
     } catch (_) {
       _storageError();
@@ -83,17 +105,23 @@ class _DashboardState extends State<Dashboard> {
     if (!device.local && _host.canSave) unawaited(_persist());
   }
 
-  void _attach(Endpoint endpoint, {bool local = false}) {
+  void _attach(Endpoint endpoint, {bool local = false, bool focus = true}) {
     final key = local ? 'local' : endpoint.name;
     final existing = _devices[key];
     if (existing != null && (existing.online || existing.busy)) {
-      setState(() => _focus = existing);
+      setState(() {
+        _focus = existing;
+        _section = Section.dashboard;
+      });
       return;
     }
     if (existing != null) _forget(existing);
     final device = Device(endpoint, local: local);
     _devices[key] = device;
-    _focus = device;
+    if (focus) {
+      _focus = device;
+      _section = Section.dashboard;
+    }
     device.addListener(_changed);
     unawaited(device.open());
   }
@@ -183,7 +211,20 @@ class _DashboardState extends State<Dashboard> {
       child: ListTile(
         selected: active,
         shape: AppShape.control,
-        onTap: () => setState(() => _focus = device),
+        onTap: () {
+          _focus = device;
+          _go(Section.dashboard);
+          if (!device.online &&
+              !device.busy &&
+              !device.fingerprintChanged &&
+              !device.rejected) {
+            if (device.local) {
+              _local();
+            } else {
+              device.open();
+            }
+          }
+        },
         leading: Checkbox(
           value: _selected.contains(device),
           onChanged: device.busy || !device.online
@@ -238,10 +279,8 @@ class _DashboardState extends State<Dashboard> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _deviceList(BuildContext context) {
     final l = Strings.of(context)!;
-    final focused = _focus;
     final selected = _selected.toList();
     final ready = selected.every((d) => d.online && !d.busy);
     final list = Column(
@@ -314,62 +353,377 @@ class _DashboardState extends State<Dashboard> {
         ],
       ],
     );
-    final details = focused == null || selected.isNotEmpty
-        ? const SizedBox.shrink()
-        : focused.online
-        ? Inspector(
-            key: ObjectKey(focused),
-            device: focused,
-            setup: () => _setup([focused]),
-            restore: () =>
-                _batch([focused], Command.restore, l.restore, warning: l.merge),
-          )
-        : Center(
-            child: TextButton(
-              onPressed:
-                  focused.busy || focused.fingerprintChanged || focused.rejected
-                  ? null
-                  : focused.local
-                  ? _local
-                  : focused.open,
-              child: Text(l.reconnect),
-            ),
-          );
-    const inset = EdgeInsets.all(18);
-    return Scaffold(
-      appBar: AppBar(title: const Text('FunClash')),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1280),
-            child: LayoutBuilder(
-              builder: (_, size) {
-                if (size.maxWidth < 900)
-                  return ListView(
-                    padding: inset,
-                    children: [list, const SizedBox(height: 16), details],
-                  );
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    return PanelPage(
+      title: l.devices,
+      child: SingleChildScrollView(child: list),
+    );
+  }
+
+  Future<void> _toggle() async {
+    final device = _focus;
+    if (device == null || !device.online) {
+      if (_host.supported && (device == null || device.local)) {
+        await _local();
+      } else if (device != null &&
+          !device.rejected &&
+          !device.fingerprintChanged) {
+        await device.open();
+      } else {
+        await _add();
+      }
+      return;
+    }
+    if (device.status!.active == null) {
+      _go(Section.profiles);
+      return;
+    }
+    await device.run(Command.running(!device.status!.running));
+  }
+
+  Widget _page(BuildContext context) {
+    final l = Strings.of(context)!;
+    final device = _focus;
+    if (_section == Section.devices) return _deviceList(context);
+    if (_section == Section.tools) {
+      return ToolsPage(
+        device: device,
+        host: _host,
+        mode: widget.mode,
+        locale: widget.locale,
+        changeMode: widget.changeMode,
+        changeLocale: widget.changeLocale,
+        go: _go,
+        setup: () => _setup([device!]),
+        restore: () =>
+            _batch([device!], Command.restore, l.restore, warning: l.merge),
+      );
+    }
+    if (device == null || !device.online) {
+      final pending = _launching || device?.connecting == true;
+      return PanelPage(
+        title: _section.label(l),
+        child: Center(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.asset('web/icons/Icon-192.png', height: 104, width: 104),
+                const SizedBox(height: 14),
+                const Text(
+                  'FunClash',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  pending
+                      ? l.connecting
+                      : device?.rejected == true
+                      ? l.denied
+                      : device?.fingerprintChanged == true
+                      ? l.pinChanged
+                      : device == null
+                      ? l.welcome
+                      : l.offline,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
                   children: [
-                    SizedBox(
-                      width: 370,
-                      child: SingleChildScrollView(padding: inset, child: list),
-                    ),
-                    const VerticalDivider(width: 1),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: inset,
-                        child: details,
+                    if (_host.supported)
+                      FilledButton(
+                        onPressed: pending ? null : _local,
+                        child: Text(l.local),
                       ),
-                    ),
+                    if (device != null &&
+                        !device.local &&
+                        !device.rejected &&
+                        !device.fingerprintChanged)
+                      FilledButton(
+                        onPressed: pending ? null : device.open,
+                        child: Text(l.reconnect),
+                      ),
+                    FilledButton.tonal(onPressed: _add, child: Text(l.add)),
+                    if (_devices.isNotEmpty)
+                      TextButton(
+                        onPressed: () => _go(Section.devices),
+                        child: Text(l.devices),
+                      ),
                   ],
-                );
-              },
+                ),
+              ],
             ),
           ),
         ),
+      );
+    }
+    return KeyedSubtree(
+      key: ObjectKey(device),
+      child: switch (_section) {
+        Section.dashboard => Overview(
+          device: device,
+          host: _host,
+          go: _go,
+          toggle: _toggle,
+        ),
+        Section.proxies => Nodes(
+          device: device,
+          add: () => _go(Section.profiles),
+        ),
+        Section.profiles => Profiles(device: device),
+        Section.connections => Activity(device: device, initial: _activity),
+        _ => _deviceList(context),
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Strings.of(context)!;
+    final colors = Theme.of(context).colorScheme;
+    final width = MediaQuery.sizeOf(context).width;
+    final phone = width < 700;
+    final compact = width < 820 || (_compact ?? width < 960);
+    final device = _focus;
+    final started = device?.status?.started;
+    final title = started != null ? l.stop : l.start;
+    final canTap = !(device?.busy ?? false) && !_launching;
+    final play = Tooltip(
+      message: title,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          shape: phone ? AppShape.pill : AppShape.small,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsets.symmetric(horizontal: phone ? 0 : 12),
+        ),
+        onPressed: canTap ? _toggle : null,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            GlyphIcon(
+              started == null ? AppGlyphs.play : AppGlyphs.pause,
+              size: 20,
+            ),
+            if (!phone && !compact) ...[
+              const SizedBox(width: 14),
+              Expanded(child: started == null ? Text(title) : RunTime(started)),
+            ],
+          ],
+        ),
+      ),
+    );
+    final tabs = [
+      Section.dashboard,
+      Section.proxies,
+      Section.profiles,
+      if (!phone) Section.connections,
+      Section.tools,
+    ];
+    Widget tab(Section item) {
+      final active =
+          item == _section ||
+          (item == Section.tools &&
+              (_section == Section.devices ||
+                  (phone && _section == Section.connections)));
+      final color = active ? colors.primary : colors.onSurface;
+      final icon = GlyphIcon(
+        item.icon,
+        selected: active,
+        color: color,
+        size: phone ? 21 : 20,
+      );
+      final label = Text(
+        item.label(l),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: color,
+          fontSize: phone ? 11 : 14,
+          fontWeight: active ? FontWeight.w700 : FontWeight.w400,
+        ),
+      );
+      final shape = phone ? AppShape.pill : AppShape.small;
+      return Semantics(
+        selected: active,
+        button: true,
+        child: Tooltip(
+          message: item.label(l),
+          excludeFromSemantics: !compact || phone,
+          child: Material(
+            color: active ? colors.secondaryContainer : Colors.transparent,
+            shape: shape,
+            child: InkWell(
+              customBorder: shape,
+              onTap: () => _go(item),
+              child: phone
+                  ? Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        icon,
+                        const SizedBox(height: 2),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: FittedBox(fit: BoxFit.scaleDown, child: label),
+                        ),
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        SizedBox(
+                          width: 4,
+                          height: 16,
+                          child: active
+                              ? Material(color: color, shape: AppShape.pill)
+                              : null,
+                        ),
+                        SizedBox(
+                          width: compact ? 44 : 36,
+                          child: Center(child: icon),
+                        ),
+                        if (!compact) ...[
+                          const SizedBox(width: 4),
+                          Expanded(child: label),
+                        ],
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: _page(context),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: phone
+            ? Column(
+                children: [
+                  Expanded(child: content),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 470),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Material(
+                                elevation: 3,
+                                color: colors.surfaceContainerLow,
+                                shadowColor: Colors.black26,
+                                shape: AppShape.pill,
+                                child: SizedBox(
+                                  height: 62,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Row(
+                                      children: [
+                                        for (final item in tabs)
+                                          Expanded(child: tab(item)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            SizedBox.square(dimension: 60, child: play),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : Row(
+                children: [
+                  SizedBox(
+                    width: compact ? 60 : 220,
+                    child: ColoredBox(
+                      color: colors.surfaceContainerLow,
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Column(
+                          children: [
+                            SizedBox(
+                              height: 48,
+                              child: Row(
+                                mainAxisAlignment: compact
+                                    ? MainAxisAlignment.center
+                                    : MainAxisAlignment.start,
+                                children: [
+                                  IconButton(
+                                    onPressed: width < 820
+                                        ? null
+                                        : () => setState(
+                                            () => _compact = !compact,
+                                          ),
+                                    tooltip: l.switchNav,
+                                    icon: const GlyphIcon(AppGlyphs.sidebar),
+                                  ),
+                                  if (!compact)
+                                    const Text(
+                                      'FunClash',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Expanded(
+                              child: ListView(
+                                children: [
+                                  for (final item in tabs)
+                                    Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: SizedBox(
+                                        height: 40,
+                                        child: tab(item),
+                                      ),
+                                    ),
+                                  if (_devices.length > 1 ||
+                                      _section == Section.devices)
+                                    SizedBox(
+                                      height: 40,
+                                      child: tab(Section.devices),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            if (device != null && !device.local && !compact)
+                              TextButton(
+                                onPressed: () => _go(Section.devices),
+                                child: Text(
+                                  device.endpoint.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            SizedBox(height: 40, child: play),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: colors.outlineVariant,
+                  ),
+                  Expanded(child: content),
+                ],
+              ),
       ),
     );
   }

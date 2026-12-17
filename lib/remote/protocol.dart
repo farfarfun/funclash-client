@@ -1,9 +1,13 @@
 import 'dart:convert';
 
 typedef Json = Map<String, dynamic>;
-typedef Subscription = ({String id, String label});
+typedef Subscription = ({String id, String label, int? updated, Json? quota});
 typedef Usage = ({int up, int down, int sent, int received});
-typedef Selector = ({List<String> names, String? current});
+typedef Selector = ({
+  List<String> names,
+  String? current,
+  Map<String, String> types,
+});
 
 enum Routing { rule, global, direct }
 
@@ -11,10 +15,15 @@ final class DeviceStatus {
   DeviceStatus(Json value)
     : active = value['active'] as String?,
       mode = Routing.values.byName(value['mode'] as String),
-      running = value['startedAt'] != null,
+      started = value['startedAt'] as int?,
       profiles = List.unmodifiable([
         for (final item in value['profiles'] as List)
-          (id: item['id'] as String, label: item['label'] as String),
+          (
+            id: item['id'] as String,
+            label: item['label'] as String,
+            updated: item['updated'] as int?,
+            quota: item['quota'] as Json?,
+          ),
       ]),
       davAvailable = value['webDav'] != null,
       configured = value['webDav']?['configured'] == true,
@@ -27,7 +36,8 @@ final class DeviceStatus {
 
   final String? active;
   final Routing mode;
-  final bool running;
+  final int? started;
+  bool get running => started != null;
   final List<Subscription> profiles;
   final bool davAvailable;
   final bool configured;
@@ -44,6 +54,10 @@ Selector readSelector((Json, String) input) {
   return (
     names: List<String>.from(data['all'] as List),
     current: data['now'] as String?,
+    types: {
+      for (final name in data['all'] as List)
+        name as String: response['proxies'][name]?['type'] as String? ?? '',
+    },
   );
 }
 
@@ -73,6 +87,9 @@ final class Command {
     'panel.selectProxy',
     {'profileId': profile, 'group': group, 'proxy': member},
   );
+  static Command activity(String page) => Command('panel.activity', page);
+  static Command delays(String profile, List<String> names) =>
+      Command('panel.delays', {'profileId': profile, 'nodes': names});
   static const devices = Command('panel.devices');
   static Command pair(String label) => Command('panel.pair', label);
   static Command revoke(String id) => Command('panel.revoke', id);

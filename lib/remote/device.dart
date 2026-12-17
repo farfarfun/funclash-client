@@ -15,6 +15,12 @@ class Device extends ChangeNotifier {
 
   final Endpoint endpoint;
   final bool local;
+  final samples = <int>[];
+  final delays = <String, int?>{};
+  int requests = 0;
+  int dns = 0;
+  int live = 0;
+  bool probing = false;
   final usage = ValueNotifier<Usage?>(null);
   final _waiting = <String, Completer<Object?>>{};
   WebSocketChannel? _channel;
@@ -98,10 +104,16 @@ class Device extends ChangeNotifier {
         if (frame['c'] != 'core') continue;
         final payload = frame['p'] as Json;
         if (payload['traffic'] case final Json stats) {
-          usage.value = readUsage(stats);
+          final sample = readUsage(stats);
+          if (samples.length == 60) samples.removeAt(0);
+          samples.add(sample.down);
+          requests = stats['requests'] as int? ?? 0;
+          dns = stats['dns'] as int? ?? 0;
+          live = stats['live'] as int? ?? 0;
+          usage.value = sample;
         } else if (payload['service'] case final Json data) {
           status = DeviceStatus(data);
-          if (!status!.running) usage.value = null;
+          if (!status!.running) _clearTraffic();
           unawaited(loadNodes());
           notifyListeners();
         } else if (payload['id'] case final String id) {
@@ -137,6 +149,7 @@ class Device extends ChangeNotifier {
     final version = ++_version;
     final view = status;
     selector = null;
+    delays.clear();
     nodesUnavailable = false;
     if (view == null || view.active == null || view.mode == Routing.direct)
       return;
@@ -148,6 +161,45 @@ class Device extends ChangeNotifier {
       if (version == _version) nodesUnavailable = true;
     }
     if (!_disposed && version == _version) notifyListeners();
+  }
+
+  void _clearTraffic() {
+    samples.clear();
+    requests = dns = live = 0;
+    usage.value = null;
+  }
+
+  Future<List<Json>> activity(String page) async {
+    final rows = await _call(Command.activity(page)) as List;
+    return rows.cast<Json>();
+  }
+
+  Future<void> probe(List<String> names) async {
+    final profile = status?.active;
+    if (!online || probing || profile == null) return;
+    final version = _version;
+    probing = true;
+    notifyListeners();
+    try {
+      for (
+        var start = 0;
+        start < names.length && version == _version;
+        start += 6
+      ) {
+        final chunk = names.skip(start).take(6).toList();
+        final result = await _call(Command.delays(profile, chunk)) as Json;
+        if (version != _version) return;
+        for (final name in chunk) {
+          delays[name] = result[name] as int?;
+        }
+        notifyListeners();
+      }
+    } catch (_) {
+      if (version == _version) outcome = Outcome.failed;
+    } finally {
+      probing = false;
+      if (!_disposed) notifyListeners();
+    }
   }
 
   Future<Object?> run(Command command) async {
@@ -183,7 +235,7 @@ class Device extends ChangeNotifier {
     owner = false;
     selector = null;
     if (!_disposed) {
-      usage.value = null;
+      _clearTraffic();
       if (!local && !fingerprintChanged && !rejected) {
         _retry?.cancel();
         final delay = 1 << _attempt.clamp(0, 5);
