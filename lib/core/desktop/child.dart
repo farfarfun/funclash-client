@@ -31,8 +31,9 @@ final class DesktopChild {
   Future<void> share(String? address) async {
     final process = _child;
     final lines = _lines;
-    if (process == null || lines == null || _changing)
+    if (process == null || lines == null || _changing) {
       throw StateError('unavailable');
+    }
     _changing = true;
     try {
       process.stdin.writeln(address ?? 'off');
@@ -42,8 +43,9 @@ final class DesktopChild {
         shared = null;
         return;
       }
-      if (Endpoint.sharingAddress(answer) == null)
+      if (Endpoint.sharingAddress(answer) == null) {
         throw StateError('sharing failed');
+      }
       shared = answer;
     } finally {
       _changing = false;
@@ -99,12 +101,16 @@ final class DesktopChild {
         child.stdout.transform(utf8.decoder).transform(const LineSplitter()),
       );
       _lines = lines;
-      if (!await lines.moveNext().timeout(const Duration(seconds: 25)))
+      if (!await lines.moveNext().timeout(const Duration(seconds: 25))) {
         throw StateError('offline');
+      }
       final link = lines.current;
       final endpoint = Endpoint.parse(link);
-      if (endpoint == null || endpoint.address.host != '127.0.0.1' || _closing)
+      if (endpoint == null ||
+          endpoint.address.host != '127.0.0.1' ||
+          _closing) {
         throw const FormatException();
+      }
       return endpoint;
     } catch (_) {
       await _stop();

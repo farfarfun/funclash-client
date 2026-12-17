@@ -28,8 +28,9 @@ class _SharingState extends State<Sharing> {
                 title: l.hostLan,
                 message: TextSpan(text: l.hostStopSharing),
               ) !=
-              true)
+              true) {
         return;
+      }
       if (enabled) {
         final addresses = await widget.host.addresses();
         if (!mounted) return;
@@ -62,9 +63,10 @@ class _SharingState extends State<Sharing> {
       }
       await widget.host.share(selected);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l.hostShareError)));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -112,10 +114,11 @@ class _PairingState extends State<Pairing> {
     try {
       await action(context);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.appLocalizations.error)));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -152,9 +155,10 @@ class _PairingState extends State<Pairing> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: link));
               if (ctx.mounted) Navigator.pop(ctx);
-              if (context.mounted)
+              if (context.mounted) {
                 ScaffoldMessenger.of(context)
                     .showSnackBar(SnackBar(content: Text(l.hostDone)));
+              }
             },
             child: Text(l.hostCopy),
           ),

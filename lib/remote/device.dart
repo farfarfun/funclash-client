@@ -43,8 +43,9 @@ final class Device extends ChangeNotifier {
         rejected ||
         fingerprintChanged ||
         online ||
-        _retry?.isActive == true)
+        _retry?.isActive == true) {
       return;
+    }
     final seconds = 1 << _attempt.clamp(0, 5);
     ++_attempt;
     _retry = Timer(Duration(seconds: seconds), open);

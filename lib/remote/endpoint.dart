@@ -35,14 +35,16 @@ final class Endpoint {
   static Endpoint? _parse(String input, {required bool shared}) {
     try {
       final uri = Uri.parse(input.trim());
-      if (!secureAddress(uri) || (uri.path.isNotEmpty && uri.path != '/'))
+      if (!secureAddress(uri) || (uri.path.isNotEmpty && uri.path != '/')) {
         return null;
+      }
       final parts = Uri.splitQueryString(uri.fragment);
       final token = parts['token'];
       final pin = parts['sha256'];
       if (pin != null &&
-          (uri.scheme != 'https' || !RegExp(r'^[0-9a-f]{64}$').hasMatch(pin)))
+          (uri.scheme != 'https' || !RegExp(r'^[0-9a-f]{64}$').hasMatch(pin))) {
         return null;
+      }
       if (shared) {
         if (token != null || pin == null) return null;
         return Endpoint._(Uri.parse(uri.origin), '', pin);

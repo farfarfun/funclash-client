@@ -41,8 +41,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   void _refresh() {
     setState(() {
       _selected.removeWhere((key) => devices[key]?.online != true);
-      if (devices[_current] == null)
+      if (devices[_current] == null) {
         _current = devices.all.firstOrNull?.endpoint.name;
+      }
     });
   }
 

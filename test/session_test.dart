@@ -44,46 +44,50 @@ void main() {
         server.listen((request) async {
           expect(request.headers.value('origin'), endpoint.name);
           final socket = await WebSocketTransformer.upgrade(request);
-          await for (final text in socket) {
-            final frame = jsonDecode(text as String) as Json;
-            if (frame.containsKey('hello')) {
-              expect(frame['hello'], {'protocol': 2, 'token': 'test'});
-              socket.add(
-                jsonEncode({
-                  'welcome': {
-                    'protocol': 2,
-                    'config': {
-                      'service': {'mode': 'rule', 'profiles': []},
+          try {
+            await for (final text in socket) {
+              final frame = jsonDecode(text as String) as Json;
+              if (frame.containsKey('hello')) {
+                expect(frame['hello'], {'protocol': 2, 'token': 'test'});
+                socket.add(
+                  jsonEncode({
+                    'welcome': {
+                      'protocol': 2,
+                      'config': {
+                        'service': {'mode': 'rule', 'profiles': []},
+                      },
                     },
-                  },
-                }),
-              );
-            } else if (frame['p']['watchTraffic'] == true) {
-              socket.add(
-                jsonEncode({
-                  'c': 'core',
-                  'p': {
-                    'traffic': {
-                      'rate': {'up': 1, 'down': 2},
-                      'total': {'up': 3, 'down': 4},
+                  }),
+                );
+              } else if (frame['p']['watchTraffic'] == true) {
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'traffic': {
+                        'rate': {'up': 1, 'down': 2},
+                        'total': {'up': 3, 'down': 4},
+                      },
                     },
-                  },
-                }),
-              );
-            } else {
-              socket.add(
-                jsonEncode({
-                  'c': 'core',
-                  'p': {
-                    'id': frame['p']['id'],
-                    if (accept)
-                      'result': 3
-                    else
-                      'error': {'code': 'core_error', 'message': 'failed'},
-                  },
-                }),
-              );
+                  }),
+                );
+              } else {
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'id': frame['p']['id'],
+                      if (accept)
+                        'result': 3
+                      else
+                        'error': {'code': 'core_error', 'message': 'failed'},
+                    },
+                  }),
+                );
+              }
             }
+          } finally {
+            await socket.close();
           }
         });
         if (accept) {
@@ -132,8 +136,9 @@ void main() {
     server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
       await for (final text in socket) {
-        if (!(jsonDecode(text as String) as Json).containsKey('hello'))
+        if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
           continue;
+        }
         calls++;
         if (calls == 2) {
           socket.add(
