@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/tray.dart';
@@ -75,7 +79,31 @@ class Bootstrap {
     DynamicColorSeeds dynamicColor,
   ) async {
     globalState.packageInfo = await PackageInfo.fromPlatform();
-    final config = Config.realFromJson(null);
+    final settings = SharedPreferencesAsync();
+    const key = 'funclash.controller.appearance';
+    var config = Config.realFromJson(null);
+    try {
+      final saved = await settings.getString(key);
+      if (saved != null) {
+        final json = jsonDecode(saved) as Map<String, dynamic>;
+        config = config.copyWith(
+          themeProps: ThemeProps.safeFromJson(
+            json['theme'] as Map<String, dynamic>?,
+          ),
+          appSettingProps: AppSettingProps.safeFromJson(
+            json['layout'] as Map<String, dynamic>?,
+          ),
+          proxiesStyleProps: ProxiesStyleProps.fromJson(
+            json['proxies'] as Map<String, dynamic>?,
+          ),
+        );
+      }
+    } catch (_) {
+      commonPrint.log(
+        'Controller preferences unavailable',
+        logLevel: LogLevel.warning,
+      );
+    }
     await AppLocalizations.load(
       getLocaleForString(config.appSettingProps.locale) ??
           WidgetsBinding.instance.platformDispatcher.locale,
@@ -96,6 +124,26 @@ class Bootstrap {
       overrides: [...appStateOverrides, ...configOverrides],
     );
     globalState.container = container;
+    final writes = SerialTaskScheduler();
+    void save() {
+      final value = jsonEncode({
+        'theme': container.read(themeSettingProvider),
+        'layout': container.read(appSettingProvider),
+        'proxies': container.read(proxiesStyleSettingProvider),
+      });
+      unawaited(
+        writes.run(() => settings.setString(key, value)).catchError((Object _) {
+          commonPrint.log(
+            'Cannot save controller preferences',
+            logLevel: LogLevel.warning,
+          );
+        }),
+      );
+    }
+
+    container.listen(themeSettingProvider, (_, _) => save());
+    container.listen(appSettingProvider, (_, _) => save());
+    container.listen(proxiesStyleSettingProvider, (_, _) => save());
     container
         .read(dynamicColorProvider.notifier)
         .seed(

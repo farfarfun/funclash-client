@@ -15,9 +15,9 @@ import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RemotePanelView extends StatefulWidget {
-  const RemotePanelView({super.key, this.initial = const {}});
+  const RemotePanelView({super.key, this.backups = false});
 
-  final Map<String, PanelCoreClient> initial;
+  final bool backups;
 
   @override
   State<RemotePanelView> createState() => _RemotePanelViewState();
@@ -35,9 +35,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   @override
   void initState() {
     super.initState();
-    widget.initial.forEach(_attach);
-    if (panelCoreClient.isLinked &&
-        !widget.initial.containsKey(panelCoreClient.origin)) {
+    if (panelCoreClient.isLinked) {
       _attach(panelCoreClient.origin, panelCoreClient);
     }
   }
@@ -45,7 +43,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   void _attach(String address, PanelCoreClient client) {
     _hosts[address] = client;
     _current = address;
-    client.watchTraffic(true);
+    if (client != panelCoreClient) client.watchTraffic(true);
     _subscriptions[address] = client.services.listen((service) {
       if (!mounted || _hosts[address] != client) return;
       setState(() {
@@ -343,6 +341,33 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     final l = context.appLocalizations;
     final address = _current;
     final client = _hosts[address];
+    if (widget.backups) {
+      final service = client?.service;
+      final dav = service?.webDav;
+      return CommonScaffold(
+        title: l.backupAndRestore,
+        isLoading: _pending.isNotEmpty,
+        body: ListView(
+          padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 36),
+          children: [
+            if (dav != null && address != null)
+              generateSectionV3(
+                title: address,
+                items: [
+                  AbsorbPointer(
+                    absorbing: _pending.isNotEmpty,
+                    child: _webDav(address, dav, service!.profiles.isNotEmpty),
+                  ),
+                  if (_results[address] case final result?)
+                    ListItem(title: Text(result)),
+                ],
+              )
+            else
+              ListItem(title: Text(l.disconnected)),
+          ],
+        ),
+      );
+    }
     final selectedDav = _selected.map((key) => _hosts[key]?.service?.webDav);
     return CommonScaffold(
       title: l.remotePanel,

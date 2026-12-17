@@ -156,8 +156,8 @@ class _BackupItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.cloudSync),
       title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
-      widget: const RemotePanelView(),
+      subtitle: Text(context.appLocalizations.webDavSubscriptions),
+      widget: const RemotePanelView(backups: true),
     );
   }
 }

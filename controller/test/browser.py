@@ -59,7 +59,8 @@ def preview(browser, token, width, height):
     output.mkdir(exist_ok=True)
     page.screenshot(path=output / f"{width}-dashboard.png")
     actions = [("proxies", 106, 124), ("profiles", 106, 168), ("connections", 106, 212),
-               ("tools", 106, 255), ("theme", 400, 213)] if width > 600 else [("profiles", 191, 799)]
+               ("tools", 106, 255), ("backups", 400, 330), ("back", 258, 28),
+               ("remote", 400, 269), ("back", 258, 28), ("theme", 400, 213)] if width > 600 else [("profiles", 191, 799)]
     for name, x, y in actions:
         page.mouse.click(x, y)
         page.wait_for_timeout(800)
@@ -69,7 +70,22 @@ def preview(browser, token, width, height):
         if name == "profiles" and width == 1280:
             page.mouse.click(700, 111)
             page.wait_for_timeout(900)
-        page.screenshot(path=output / f"{width}-{name}.png")
+        if name != "back":
+            page.screenshot(path=output / f"{width}-{name}.png")
+    if width == 1280:
+        page.mouse.click(500, 536)
+        page.wait_for_timeout(1000)
+        prefs = page.evaluate("() => Object.entries(localStorage).filter(([k])=>k.includes('appearance'))")
+        assert prefs and "dark" in prefs[0][1] and token not in prefs[0][1]
+        prior = len(requests)
+        page.reload()
+        for _ in range(40):
+            page.wait_for_timeout(300)
+            if any(m.get("method") == "getProxies" for m in requests[prior:]):
+                break
+        assert any(m.get("method") == "getProxies" for m in requests[prior:])
+        page.wait_for_timeout(800)
+        page.screenshot(path=output / "1280-reload.png")
     print(width, [m.get("method") or "watch" for m in requests][:24])
     assert not errors, errors
     assert not any("error" in payload for payload in responses)
