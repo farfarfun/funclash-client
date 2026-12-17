@@ -66,7 +66,7 @@ class _RunTimeState extends State<RunTime> {
   Widget build(BuildContext context) {
     final duration = Duration(
       milliseconds: (DateTime.now().millisecondsSinceEpoch - widget.started)
-          .clamp(0, 1 << 50),
+          .clamp(0, 8640000000000000),
     );
     return Text(
       [

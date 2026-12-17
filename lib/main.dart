@@ -24,6 +24,7 @@ class _FunClashState extends State<FunClash> {
           seedColor: const Color(0xff803873),
           brightness: brightness,
         ).copyWith(
+          onPrimary: dark ? const Color(0xff4c1643) : Colors.white,
           surface: dark ? const Color(0xff161315) : const Color(0xfffff7f9),
           surfaceContainerLowest: dark ? const Color(0xff231f21) : Colors.white,
           surfaceContainerLow: dark
