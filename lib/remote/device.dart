@@ -117,6 +117,8 @@ final class DeviceDirectory extends ChangeNotifier {
   bool localError = false;
   bool _disposed = false;
   Future<void> _saving = Future.value();
+  bool _restored = false;
+  List<Endpoint>? _pendingSave;
 
   Future<void> initialize() async {
     if (kIsWeb) {
@@ -125,21 +127,35 @@ final class DeviceDirectory extends ChangeNotifier {
       return;
     }
     if (supportsLocal && host.desktop) unawaited(startLocal());
-    if (!host.canSave) return;
-    try {
-      final saved = await host.saved();
-      if (_disposed) return;
-      for (final endpoint in saved) {
-        if (!_items.containsKey(endpoint.name)) {
-          unawaited(add(endpoint, restored: true));
+    await syncStorage();
+  }
+
+  Future<void> syncStorage() {
+    if (!host.canSave || _disposed) return Future.value();
+    return _saving = _saving.then((_) async {
+      try {
+        if (!_restored) {
+          final saved = await host.saved();
+          if (_disposed) return;
+          for (final endpoint in saved) {
+            if (!_items.containsKey(endpoint.name)) {
+              unawaited(add(endpoint, restored: true));
+            }
+          }
+          _restored = true;
+          if (_pendingSave != null) _pendingSave = _remoteEndpoints;
         }
-      }
-    } catch (_) {
-      if (!_disposed) {
+        final pending = _pendingSave;
+        if (pending != null) {
+          await host.save(pending);
+          if (identical(pending, _pendingSave)) _pendingSave = null;
+        }
+        storageError = false;
+      } catch (_) {
         storageError = true;
-        notifyListeners();
       }
-    }
+      if (!_disposed) notifyListeners();
+    });
   }
 
   Future<void> startLocal() async {
@@ -218,21 +234,15 @@ final class DeviceDirectory extends ChangeNotifier {
     notifyListeners();
   }
 
+  List<Endpoint> get _remoteEndpoints => [
+    for (final item in all)
+      if (!item.local) item.endpoint,
+  ];
+
   void _save() {
     if (!host.canSave) return;
-    final endpoints = [
-      for (final item in all)
-        if (!item.local) item.endpoint,
-    ];
-    _saving = _saving.then((_) async {
-      try {
-        await host.save(endpoints);
-        storageError = false;
-      } catch (_) {
-        storageError = true;
-      }
-      if (!_disposed) notifyListeners();
-    });
+    _pendingSave = _remoteEndpoints;
+    unawaited(syncStorage());
   }
 
   @override

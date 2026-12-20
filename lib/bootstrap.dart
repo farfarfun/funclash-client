@@ -106,10 +106,12 @@ class Bootstrap {
         logLevel: LogLevel.warning,
       );
     }
-    await AppLocalizations.load(
-      getLocaleForString(config.appSettingProps.locale) ??
-          WidgetsBinding.instance.platformDispatcher.locale,
-    );
+    if (!devices.embedded) {
+      await AppLocalizations.load(
+        getLocaleForString(config.appSettingProps.locale) ??
+            WidgetsBinding.instance.platformDispatcher.locale,
+      );
+    }
     final appState = AppState(
       brightness: WidgetsBinding.instance.platformDispatcher.platformBrightness,
       version: version,

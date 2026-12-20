@@ -403,7 +403,13 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                   onTap: devices.starting ? null : devices.startLocal,
                 ),
               if (devices.storageError)
-                ListItem(title: Text(l.hostStorageError)),
+                ListItem(
+                  title: Text(l.hostStorageError),
+                  trailing: TextButton(
+                    onPressed: devices.syncStorage,
+                    child: Text(l.retry),
+                  ),
+                ),
               if (devices.all.isEmpty)
                 ListItem(
                   title: Text(l.hostAdd),

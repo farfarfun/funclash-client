@@ -3,9 +3,15 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'application.dart';
 import 'bootstrap.dart';
+import 'l10n/l10n.dart';
+import 'manager/locale_manager.dart';
+import 'manager/status_manager.dart';
+import 'manager/theme_manager.dart';
 import 'remote/device.dart';
+import 'remote/home.dart';
+import 'state.dart';
+import 'widgets/keyboard_inset_hold.dart';
 
 /// The native application owns the directory across visits to the remote panel.
 final class ControllerSession {
@@ -50,7 +56,33 @@ class EmbeddedController extends StatelessWidget {
         }
         return UncontrolledProviderScope(
           container: container,
-          child: const Application(),
+          child: Localizations.override(
+            context: context,
+            delegates: const [AppLocalizations.delegate],
+            child: LocaleManager(
+              child: StatusManager(
+                child: ThemeManager(
+                  inheritAppearance: true,
+                  child: NavigatorPopHandler<Object?>(
+                    onPopWithResult: (_) {
+                      unawaited(
+                        globalState.navigatorKey.currentState?.maybePop(),
+                      );
+                    },
+                    child: Navigator(
+                      key: globalState.navigatorKey,
+                      onGenerateRoute: (settings) => MaterialPageRoute<void>(
+                        settings: settings,
+                        builder: (_) => const KeyboardInsetHold(
+                          child: ServiceHome(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         );
       },
     );

@@ -4,6 +4,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
+import 'package:funclash/remote/device.dart';
 import 'package:funclash/views/about.dart';
 import 'package:funclash/views/remote_panel.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -42,8 +43,8 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSectionV3(
       title: context.appLocalizations.settings,
       items: [
-        const _LocaleItem(),
-        const _ThemeItem(),
+        if (!devices.embedded) const _LocaleItem(),
+        if (!devices.embedded) const _ThemeItem(),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.devices),
           title: Text(context.appLocalizations.hostDevices),

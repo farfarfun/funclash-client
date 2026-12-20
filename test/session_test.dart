@@ -12,6 +12,13 @@ typedef Json = Map<String, dynamic>;
 class _Local extends LocalHost {
   late Endpoint endpoint;
   final savedLinks = <String>[];
+  bool locked = false;
+
+  @override
+  Future<List<Endpoint>> saved() async {
+    if (locked) throw StateError('locked');
+    return savedLinks.map((link) => Endpoint.parse(link)!).toList();
+  }
 
   @override
   bool get supported => true;
@@ -37,6 +44,29 @@ void main() {
     expect(directory.supportsLocal, isFalse);
     expect(directory.localError, isFalse);
     expect(directory.all, isEmpty);
+  });
+
+  test('a locked device store is merged before the next write', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) => request.response.close());
+    final first = Endpoint.parse('http://localhost:${server.port}/#token=a')!;
+    final second = Endpoint.parse('http://127.0.0.1:${server.port}/#token=b')!;
+    final host = _Local()
+      ..savedLinks.add(first.link)
+      ..locked = true;
+    final directory = DeviceDirectory(host: host, embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    await directory.add(second);
+    await directory.syncStorage();
+    expect(directory.storageError, isTrue);
+    expect(host.savedLinks, [first.link]);
+    host.locked = false;
+    await directory.syncStorage();
+    expect(directory.storageError, isFalse);
+    expect(host.savedLinks, unorderedEquals([first.link, second.link]));
+    expect(directory.active?.endpoint, second);
   });
 
   test(
