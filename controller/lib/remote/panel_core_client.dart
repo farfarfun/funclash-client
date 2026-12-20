@@ -212,11 +212,25 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<void> setMode(String mode) => _call<Object?>('panel.setMode', mode);
 
   final Map<String, Completer<Object?>> _pending = {};
-  final _traffic = StreamController<TrafficSnapshot>.broadcast();
+  bool _visible = true;
+  bool _watching = false;
+  late final _traffic = StreamController<TrafficSnapshot>.broadcast(
+    onListen: _syncTraffic,
+    onCancel: _syncTraffic,
+  );
   Stream<TrafficSnapshot> get traffic => _traffic.stream;
 
-  void watchTraffic(bool enabled) {
-    _session?.send(PanelFrame(PanelChannel.core, {'watchTraffic': enabled}));
+  void setVisible(bool visible) {
+    _visible = visible;
+    _syncTraffic();
+  }
+
+  void _syncTraffic() {
+    final session = _session;
+    final enabled = _visible && _traffic.hasListener;
+    if (session == null || session.isClosed || enabled == _watching) return;
+    _watching = enabled;
+    session.send(PanelFrame(PanelChannel.core, {'watchTraffic': enabled}));
   }
 
   final _refreshes = StreamController<void>.broadcast();
@@ -271,6 +285,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
     await unbind();
     if (_closed || session.isClosed) throw _disconnected;
     _session = session;
+    _syncTraffic();
     _service = service;
     _services.add(service);
     _frames = session.frames
@@ -287,6 +302,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<void> unbind() async {
     if (_session != null && _service != null) _services.add(null);
     _session = null;
+    _watching = false;
     _service = null;
     live = requests = dns = 0;
     await _frames?.cancel();

@@ -156,6 +156,48 @@ void main() {
     expect(host.savedLinks, [old.link]);
   });
 
+  test('only visible consumers subscribe and resume once per host', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final events = StreamController<String>();
+    final changes = StreamIterator(events.stream);
+    addTearDown(changes.cancel);
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      await for (final text in socket) {
+        final data = jsonDecode(text as String) as Json;
+        if (data.containsKey('hello')) {
+          socket.add(_welcome);
+        } else if (data['p']['watchTraffic'] case final bool value) {
+          events.add('${request.headers.host}:$value');
+        }
+      }
+    });
+    final directory = DeviceDirectory(host: _Local(), embedded: true);
+    addTearDown(directory.dispose);
+    Future<Device> connect(String host) => directory.add(
+      Endpoint.parse('http://$host:${server.port}/#token=fixture')!,
+    );
+    Future<void> expectWatch(bool enabled) async {
+      expect(await changes.moveNext().timeout(const Duration(seconds: 3)), isTrue);
+      expect(changes.current, '127.0.0.1:$enabled');
+    }
+    final other = await connect('localhost');
+    final active = await connect('127.0.0.1');
+    final first = active.client.traffic.listen((_) {});
+    final second = active.client.traffic.listen((_) {});
+    await expectWatch(true);
+    await first.cancel();
+    directory.setVisible(false);
+    await expectWatch(false);
+    expect(other.online && active.online, isTrue);
+    directory.setVisible(true);
+    directory.setVisible(true);
+    await expectWatch(true);
+    await second.cancel();
+    await expectWatch(false);
+  });
+
   test(
     'two devices keep traffic, errors and command results separate',
     () async {
@@ -273,7 +315,6 @@ void main() {
       directory.select(hosts.first);
       expect(directory.active, hosts.first);
       final traffic = hosts.first.client.traffic.first;
-      hosts.first.client.watchTraffic(true);
       final first = hosts.first.client.restoreSubscriptions();
       directory.select(hosts.last);
       expect(directory.active, hosts.last);
