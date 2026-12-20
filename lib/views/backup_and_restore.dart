@@ -8,6 +8,7 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/action.dart';
 import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/config.dart';
+import 'package:funclash/providers/core.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/navigation_dock.dart';
 import 'package:funclash/widgets/dialog.dart';
@@ -127,6 +128,36 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
       );
       return savedPath != null;
     });
+  }
+
+  Future<void> _importSubscriptions() async {
+    final path = (await picker.pickerFile())?.path;
+    if (path == null || !mounted) return;
+    final l = context.appLocalizations;
+    String rows(String label, List<int> indices) =>
+        '$label (${indices.length})  ${indices.take(20).map((i) => '#$i').join(', ')}'
+        '${indices.length > 20 ? ' …' : ''}';
+    await _run(
+      title: l.migrateSubscriptions,
+      successMessage: l.restoreSuccess,
+      task: () => ref.read(backupActionProvider.notifier).importSubscriptions(
+        path,
+        validate: ref.read(coreHandlerProvider).validateConfig,
+        confirm: (preview) async {
+          if (!mounted) return false;
+          return await dialogs.showMessage(
+            title: l.migrateSubscriptions,
+            message: TextSpan(text: [
+              l.migrationScope,
+              rows(l.migrationAdded, preview.added),
+              rows(l.migrationConflicts, preview.conflicts),
+              rows(l.migrationSkipped, preview.skipped),
+            ].join('\n\n')),
+            cancelable: preview.added.isNotEmpty,
+          ) == true;
+        },
+      ),
+    );
   }
 
   Future<void> _restoreOnLocal() async {
@@ -260,6 +291,10 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
                   _backupOnLocal();
                 },
                 title: Text(appLocalizations.backup),
+              ),
+              ListItem(
+                title: Text(appLocalizations.migrateSubscriptions),
+                onTap: isLoading ? null : _importSubscriptions,
               ),
               ListItem(
                 onTap: () {

@@ -88,6 +88,69 @@ void main() {
       return keptPath;
     }
 
+    test('subscription migration is additive, reversible and repeatable', () async {
+      final action = actionOf(buildContainer());
+      final profile = Profile.normal(
+        id: 801,
+        label: 'Fixture',
+        url: 'https://example.invalid/fixture',
+      );
+      await testDatabase.profilesDao.putAll([
+        profile.toCompanion(0),
+        _profile(802, 'Local').toCompanion(1),
+      ]);
+      final file = File(await appPath.getProfilePath('801'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('proxies: []');
+      addTearDown(() {
+        if (file.existsSync()) file.deleteSync();
+      });
+      final path = await backupToKept(action);
+      await testDatabase.delete(testDatabase.profiles).go();
+      file.deleteSync();
+      await testDatabase.profilesDao.putAll([_profile(803, 'Keep').toCompanion(0)]);
+
+      Future<bool> migrate({bool accept = true, String error = ''}) =>
+          action.importSubscriptions(
+            path,
+            confirm: (preview) async {
+              expect(preview.added, [1]);
+              expect(preview.skipped, [2]);
+              return accept;
+            },
+            validate: (_) async => error,
+          );
+      expect(await migrate(accept: false), isFalse);
+      await expectLater(migrate(error: 'bad'), throwsA(isA<MessageException>()));
+      expect(file.existsSync(), isFalse);
+      await testDatabase.customStatement(
+        'CREATE TRIGGER refuse_profiles BEFORE INSERT ON profiles '
+        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+      );
+      await expectLater(migrate(), throwsA(anything));
+      expect(file.existsSync(), isFalse);
+      expect(await testDatabase.profilesDao.ids().get(), [803]);
+      await testDatabase.customStatement('DROP TRIGGER refuse_profiles');
+      expect(await migrate(), isTrue);
+      expect(file.readAsStringSync(), 'proxies: []');
+      expect((await testDatabase.profilesDao.get(801))!.autoUpdate, isFalse);
+      file.writeAsStringSync('keep');
+      expect(await action.importSubscriptions(
+        path,
+        confirm: (preview) async {
+          expect(preview.conflicts, [1]);
+          expect(preview.added, isEmpty);
+          return true;
+        },
+        validate: (_) async => fail('duplicate must be skipped'),
+      ), isFalse);
+      expect(file.readAsStringSync(), 'keep');
+      expect(await testDatabase.profilesDao.ids().get(), unorderedEquals([801, 803]));
+      File(path).writeAsStringSync('broken');
+      await expectLater(migrate(), throwsA(isA<MessageException>()));
+      expect(workDirs(), isEmpty);
+    });
+
     test('restores the rows, files and settings a backup carries', () async {
       await testDatabase.profilesDao.putAll([
         _profile(1, 'Backed up').toCompanion(0),
