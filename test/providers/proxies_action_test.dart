@@ -719,6 +719,21 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
+    test('profile replacement drops delayed results for identically named nodes', () async {
+      final release = Completer<Delay?>();
+      when(() => core.asyncTestDelay(_testUrl, any())).thenAnswer(
+        (_) => release.future,
+      );
+      final container = _delayContainer(buildContainer);
+      final run = actionOf(container).delayTest(const [_proxy]);
+      expect(container.read(pendingDelayTestsProvider), isNotEmpty);
+      container.read(currentProfileIdProvider.notifier).value = 2;
+      expect(container.read(pendingDelayTestsProvider), isEmpty);
+      release.complete(const Delay(name: 'HK-01', url: _testUrl, value: 10));
+      await run;
+      expect(container.read(delayDataSourceProvider), isEmpty);
+    });
+
     test('drops every spinner when the Core goes away mid-run', () async {
       final release = Completer<Delay?>();
       when(
@@ -836,18 +851,20 @@ void main() {
       await tester.pump(Duration.zero);
     });
 
-    test('returns the core message without storing a provider', () async {
+    test('provider refresh failure keeps the previous result', () async {
       when(
         () => core.updateExternalProvider('geo'),
       ).thenAnswer((_) async => 'update failed');
       final container = buildContainer();
 
+      final previous = _provider('geo', count: 17);
+      container.read(providersProvider.notifier).value = [previous];
       final message = await actionOf(
         container,
       ).updateProvider(_provider('geo'), showLoading: true);
 
       expect(message, 'update failed');
-      expect(container.read(providersProvider), isEmpty);
+      expect(container.read(providersProvider), [previous]);
       expect(container.read(isUpdatingProvider('provider_geo')), isFalse);
       verifyNever(() => core.getExternalProvider(any()));
     });

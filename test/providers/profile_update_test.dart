@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
@@ -63,6 +65,7 @@ void main() {
   late ProviderContainer container;
 
   setUpAll(() {
+    await AppLocalizations.load(const Locale('en'));
     directory = Directory.systemTemp.createTempSync('profile-update-');
     previousPaths = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _Paths(directory.path);
@@ -120,6 +123,29 @@ void main() {
     request.response.headers.set('subscription-userinfo', 'total=1024');
     request.response.write(body);
     await request.response.close();
+  }
+
+  for (final failure in ['empty', 'invalid', 'timeout']) {
+    test('a $failure response keeps the last usable subscription', () async {
+      final original = File(await profile.path);
+      await original.parent.create(recursive: true);
+      await original.writeAsString('rules: ["MATCH,DIRECT"]');
+      if (failure == 'invalid') {
+        when(() => core.validateConfig(any())).thenAnswer((_) async => 'invalid');
+      }
+      final pending = expectLater(
+        action().updateProfile(profile),
+        throwsA(isA<Exception>()),
+      );
+      final request = await nextRequest();
+      if (failure != 'timeout') {
+        await answer(request, failure == 'empty' ? '' : 'proxies: [');
+      }
+      await pending;
+      expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
+      expect(container.read(profilesProvider).single, profile);
+      expect((container.read(setupActionProvider.notifier) as _Setup).applies, 0);
+    }, timeout: const Timeout(Duration(seconds: 45)));
   }
 
   test(

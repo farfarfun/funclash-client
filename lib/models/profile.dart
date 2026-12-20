@@ -154,6 +154,10 @@ extension ProfileExtension on Profile {
     CommitProfile? commit,
   }) async {
     final response = await request.getFileResponseForUrl(url);
+    final bytes = decompressUnlabeled(response.data ?? Uint8List(0));
+    if (bytes.isEmpty) {
+      throw MessageException(currentAppLocalizations.contentNotEmpty);
+    }
     final disposition = response.headers.value('content-disposition');
     final userinfo = response.headers.value('subscription-userinfo');
     return copyWith(
@@ -162,11 +166,7 @@ extension ProfileExtension on Profile {
         defaultLabel,
       ]),
       subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(
-      decompressUnlabeled(response.data ?? Uint8List(0)),
-      validate: validate,
-      commit: commit,
-    );
+    ).saveFile(bytes, validate: validate, commit: commit);
   }
 
   Future<Profile> saveFile(

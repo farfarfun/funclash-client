@@ -109,6 +109,16 @@ void main() {
   });
 
   group('GroupsExt', () {
+    test('a removed manual node falls back to the current core choice', () {
+      const group = Group(
+        name: 'Manual',
+        type: GroupType.Selector,
+        now: 'Remaining',
+        all: [Proxy(name: 'Remaining', type: 'ss')],
+      );
+      expect(group.getCurrentSelectedName('Removed'), 'Remaining');
+    });
+
     test('finds group by name and resolves current selection', () {
       const groups = [
         Group(name: 'Auto', type: GroupType.URLTest, now: 'Proxy A'),
