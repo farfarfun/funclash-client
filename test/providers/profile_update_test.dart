@@ -64,7 +64,7 @@ void main() {
   late _Core core;
   late ProviderContainer container;
 
-  setUpAll(() {
+  setUpAll(() async {
     await AppLocalizations.load(const Locale('en'));
     directory = Directory.systemTemp.createTempSync('profile-update-');
     previousPaths = PathProviderPlatform.instance;
