@@ -272,6 +272,8 @@ jobs:
           hdiutil create -volname "FunClash" -srcfolder "$RUNNER_TEMP/image" -fs HFS+ -format UDZO "dist/$NAME.dmg"
           hdiutil verify "dist/$NAME.dmg"
       - name: Smoke test a separate safe mode build after packaging
+        env:
+          SMOKE_RUNNER: ${{ runner.environment }}
         if: inputs.platform == 'release' && matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
         working-directory: apps/funclash-client
         run: |

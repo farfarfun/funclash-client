@@ -24,7 +24,7 @@ def launch(executable):
                     app.kill()
 
 
-if os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('RUNNER_ENVIRONMENT') != 'github-hosted':
+if os.getenv('GITHUB_ACTIONS') != 'true' or os.getenv('SMOKE_RUNNER') != 'github-hosted':
     raise SystemExit('Disposable GitHub runner required')
 with tempfile.TemporaryDirectory() as temp:
     root = Path(temp)
