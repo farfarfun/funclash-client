@@ -96,6 +96,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   Future<void> _importSelected() async {
     final l = context.appLocalizations;
     final targets = _selected.toList();
+    final batch = DeviceBatch(devices, targets);
     final source = await dialogs.showNamedUrlInput(
       title: l.importFromLink,
       urlValidator: (url) =>
@@ -105,7 +106,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     await _confirm(targets, l.importFromLink, (client) async {
       await client.importSubscription(source.url, source.label);
       return l.hostDone;
-    });
+    }, batch: batch);
   }
 
   Future<void> _run(
@@ -115,11 +116,12 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   }) async {
     final client = devices[address]?.client;
     if (client == null || !client.isLinked || !_pending.add(address)) return;
+    final valid = client.sessionGuard();
     setState(() => _results.remove(address));
     try {
       await action(client);
     } catch (_) {
-      if (mounted && devices[address]?.client == client) {
+      if (mounted && valid() && devices[address]?.client == client) {
         _results[address] = error ?? context.appLocalizations.error;
       }
     } finally {
@@ -133,25 +135,40 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     Future<String?> Function(PanelCoreClient) action, {
     String? tip,
     String? error,
+    DeviceBatch? batch,
   }) async {
-    if (await dialogs.showMessage(
-              title: title,
-              message: TextSpan(text: [?tip, ...targets].join('\n')),
-            ) !=
-            true ||
-        !mounted) {
-      return;
+    final l = context.appLocalizations;
+    final commands = batch ?? DeviceBatch(devices, targets);
+    var retry = false;
+    while (mounted && commands.remaining.isNotEmpty) {
+      if (await dialogs.showMessage(
+            title: retry ? l.hostRetryFailed : title,
+            confirmText: retry ? l.retry : null,
+            message: TextSpan(
+              text: [if (retry) title, ?tip, ...commands.remaining].join('\n'),
+            ),
+          ) != true || !mounted) {
+        return;
+      }
+      setState(() {
+        for (final address in commands.remaining) {
+          _results.remove(address);
+        }
+      });
+      await commands.run(
+        action,
+        pending: _pending,
+        done: l.hostDone,
+        skipped: l.hostSkipped,
+        error: error ?? l.error,
+        report: (address, result) {
+          if (mounted) setState(() => _results[address] = result);
+        },
+      );
+      if (!mounted) return;
+      setState(() => _selected.removeAll(targets));
+      retry = true;
     }
-    await Future.wait([
-      for (final address in targets)
-        _run(address, (client) async {
-          final result = await action(client);
-          if (result != null && mounted && devices[address]?.client == client) {
-            _results[address] = result;
-          }
-        }, error: error),
-    ]);
-    if (mounted) setState(() => _selected.removeAll(targets));
   }
 
   Future<void> _batch(bool running) {
@@ -175,6 +192,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
       );
       return;
     }
+    final batch = DeviceBatch(devices, targets);
     final dav = await dialogs.showCommonDialog<BackupCredentials>(
       child: const WebDAVFormDialog.remote(),
     );
@@ -186,6 +204,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         await client.setWebDav(dav.dav, dav.passphrase);
         return '${l.webDavSubscriptions} · ${l.enabled}';
       },
+      batch: batch,
       tip: l.webDavSaveTip,
       error: l.webDavFailed,
     );

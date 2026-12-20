@@ -226,6 +226,7 @@ void main() {
                         'service': {
                           'mode': 'rule',
                           'profiles': [],
+                          'supportsProviders': accept,
                           'supportsAddedRules': accept,
                           'supportsDnsOverrides': accept,
                         },
@@ -315,6 +316,8 @@ void main() {
       directory.select(hosts.first);
       expect(directory.active, hosts.first);
       final traffic = hosts.first.client.traffic.first;
+      final firstSession = hosts.first.client.sessionGuard();
+      final secondSession = hosts.last.client.sessionGuard();
       final first = hosts.first.client.restoreSubscriptions();
       directory.select(hosts.last);
       expect(directory.active, hosts.last);
@@ -323,6 +326,9 @@ void main() {
         throwsA(anything),
       );
       expect(await first, 3);
+      expect(firstSession(), isTrue);
+      expect(hosts.first.client.service!.supportsProviders, isTrue);
+      expect(hosts.last.client.service!.supportsProviders, isFalse);
       expect(hosts.first.client.service!.supportsAddedRules, isTrue);
       expect(hosts.last.client.service!.supportsAddedRules, isFalse);
       expect(hosts.first.client.service!.supportsDnsOverrides, isTrue);
@@ -339,10 +345,41 @@ void main() {
       ]);
       expect((await traffic.timeout(const Duration(seconds: 3))).total.down, 4);
       expect(hosts.first.online, isTrue);
+      final addresses = hosts.map((d) => d.endpoint.name).toList();
+      final batch = DeviceBatch(directory, [...addresses, 'offline']);
+      final results = <String, String>{};
+      final attempts = <String>[];
+      Future<void> runBatch() => batch.run(
+        (client) async {
+          attempts.add(client == hosts.first.client ? 'first' : 'second');
+          await client.restoreSubscriptions();
+          return null;
+        },
+        pending: <String>{},
+        report: (address, result) => results[address] = result,
+        done: 'done',
+        error: 'failed',
+        skipped: 'skipped',
+      );
+      await runBatch();
+      expect(results, {
+        addresses.first: 'done',
+        addresses.last: 'failed',
+        'offline': 'skipped',
+      });
+      expect(batch.remaining, [addresses.last]);
+      await runBatch();
+      expect(attempts, ['first', 'second', 'second']);
       directory.forget(hosts.last);
+      await runBatch();
+      expect(batch.remaining, isEmpty);
+      expect(results[addresses.last], 'skipped');
+      expect(attempts, hasLength(3));
       expect(directory.all.single, hosts.first);
       await Future<void>.delayed(Duration.zero);
       expect(local.savedLinks, isEmpty);
+      expect(secondSession(), isFalse);
+      expect(firstSession(), isTrue);
       expect(directory.active, isNull);
     },
   );

@@ -279,6 +279,11 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   bool get isLinked => _session != null;
 
+  bool Function() sessionGuard() {
+    final session = _session;
+    return () => session != null && identical(session, _session);
+  }
+
   int get pendingCount => _pending.length;
 
   Future<void> bind(PanelSession session, {PanelService? service}) async {

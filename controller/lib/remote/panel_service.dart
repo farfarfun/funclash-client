@@ -53,6 +53,7 @@ final class PanelService {
         final Map<String, dynamic> dav => PanelWebDav.fromJson(dav),
         _ => null,
       },
+      supportsProviders = data['supportsProviders'] == true,
       providerProfiles = {
         if (data['supportsProviders'] == true)
           for (final profile in data['profiles'] as List)
@@ -69,6 +70,7 @@ final class PanelService {
   final PanelWebDav? webDav;
   final Mode mode;
   final bool supportsAddedRules;
+  final bool supportsProviders;
   final Set<int> providerProfiles;
   final bool supportsDnsOverrides;
   final int? startedAt;
