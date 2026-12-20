@@ -99,6 +99,12 @@ void main() {
         profile.toCompanion(0),
         _profile(802, 'Local').toCompanion(1),
       ]);
+      for (final id in ['802', '803']) {
+        final fixture = File(await appPath.getProfilePath(id))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('proxies: []');
+        addTearDown(() => fixture.deleteSync());
+      }
       final file = File(await appPath.getProfilePath('801'))
         ..createSync(recursive: true)
         ..writeAsStringSync('proxies: []');
