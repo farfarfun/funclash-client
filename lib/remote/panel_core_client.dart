@@ -4,8 +4,6 @@ import 'package:funclash/core/desktop/model.dart';
 import 'package:funclash/core/event.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/core/method.dart';
-import 'package:funclash/models/models.dart'
-    show DAVProps, Delay, TrackerInfo, Metadata, DnsQuery, ExternalProvider;
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_service.dart';
 import 'package:funclash/remote/panel_session.dart';
@@ -28,186 +26,14 @@ final class PanelCoreClient extends CoreHandlerInterface {
   final _services = StreamController<PanelService?>.broadcast();
   Stream<PanelService?> get services => _services.stream;
 
-  String origin = '';
-  int live = 0;
-  int requests = 0;
-  int dns = 0;
-
-  Future<List<Map<String, dynamic>>> activity(String page) async =>
-      (await _call<List<dynamic>>(
-        'panel.activity',
-        page,
-      ))!.cast<Map<String, dynamic>>();
-
-  // Protocol v2 does not expose event times or persistent connection IDs.
-  static final _unknownTime = DateTime.fromMillisecondsSinceEpoch(0);
-
-  Future<List<TrackerInfo>> connections(String page) async {
-    final rows = await activity(page);
-    return [
-      for (final (index, row) in rows.indexed)
-        TrackerInfo(
-          id: '$index',
-          metadata: Metadata(
-            host: row['host'] as String? ?? '',
-            destinationPort: row['port']?.toString() ?? '',
-            network: row['type'] as String? ?? '',
-          ),
-          start: _unknownTime,
-          rule: '',
-          rulePayload: '',
-          chains: [if (row['route'] case final String route) route],
-          upload: row['up'] as int? ?? 0,
-          download: row['down'] as int? ?? 0,
-        ),
-    ];
-  }
-
-  Future<List<DnsQuery>> dnsQueries() async => [
-    for (final row in await activity('dns'))
-      DnsQuery(
-        domain: row['host'] as String? ?? '',
-        type: row['type'] as String? ?? '',
-        time: _unknownTime,
-        rcode: row['route'] as String? ?? '',
-        delay: (row['delay'] as num?)?.round() ?? 0,
-      ),
-  ];
-
-  @override
-  Future<List<TrackerInfo>> getConnections() => connections('live');
-
-  @override
-  Future<int> getConnectionCount() async => live;
-
-  @override
-  Future<Delay?> asyncTestDelay(String url, String proxyName) async {
-    final id = service?.active;
-    if (id == null) return null;
-    final map = await _call<Map<String, dynamic>>('panel.delays', {
-      'profileId': id.toString(),
-      'nodes': [proxyName],
-    });
-    return Delay(
-      name: proxyName,
-      url: url,
-      value: map?[proxyName] as int? ?? -1,
-    );
-  }
-
   Future<void> importSubscription(String url, String label) =>
       _call<Object?>('panel.importSubscription', {'url': url, 'label': label});
-
-  Future<void> editSubscription(RemoteProfile profile) =>
-      _call<Object?>('panel.editSubscription', {
-        'id': profile.id.toString(),
-        'label': profile.label,
-        if (profile.url.isNotEmpty) 'url': profile.url,
-        'settings': {
-          'airportUrl': profile.airportUrl,
-          'autoUpdate': profile.autoUpdate,
-          'intervalMinutes': profile.autoUpdateDuration.inMinutes,
-        },
-      });
-
-  Future<List<ExternalProvider>> providers(int id) async {
-    final rows = (await _call<List<dynamic>>(
-      'panel.getProviders',
-      id.toString(),
-    ))!;
-    return [
-      for (final row in rows)
-        ExternalProvider(
-          name: row['name'] as String,
-          type: row['type'] as String,
-          count: row['count'] as int,
-          updateAt: DateTime.fromMillisecondsSinceEpoch(row['updated'] as int),
-          vehicleType: 'HTTP',
-        ),
-    ];
-  }
-
-  Future<void> refreshProvider(int id, ExternalProvider provider) =>
-      _call<Object?>('panel.updateProvider', {
-        'profileId': id.toString(),
-        'name': provider.name,
-        'type': provider.type,
-        'updated': provider.updateAt.millisecondsSinceEpoch,
-      });
-
-  Future<({int revision, Map<String, dynamic> dns})> dnsOverrides(
-    int id,
-  ) async {
-    final data = (await _call<Map<String, dynamic>>(
-      'panel.getDnsOverrides',
-      id.toString(),
-    ))!;
-    return (
-      revision: data['revision'] as int,
-      dns: data['dns'] as Map<String, dynamic>,
-    );
-  }
-
-  Future<void> setDnsOverrides(
-    int id,
-    int revision,
-    Map<String, Object?> dns,
-  ) => _call<Object?>('panel.setDnsOverrides', {
-    'profileId': id.toString(),
-    'revision': revision,
-    'dns': dns,
-  });
-
-  Future<({int revision, List<String> rules})> addedRules(int id) async {
-    final data = (await _call<Map<String, dynamic>>(
-      'panel.getAddedRules',
-      id.toString(),
-    ))!;
-    return (
-      revision: data['revision'] as int,
-      rules: (data['rules'] as List).cast<String>(),
-    );
-  }
-
-  Future<void> setAddedRules(int id, int revision, List<String> rules) =>
-      _call<Object?>('panel.setAddedRules', {
-        'profileId': id.toString(),
-        'revision': revision,
-        'rules': rules,
-      });
 
   Future<void> updateSubscription(int id) =>
       _call<Object?>('panel.updateSubscription', id.toString());
 
   Future<void> deleteSubscription(int id) =>
       _call<Object?>('panel.deleteSubscription', id.toString());
-
-  Future<void> setWebDav(DAVProps? dav, [String? passphrase]) => _call<Object?>(
-    'panel.setWebDav',
-    dav == null
-        ? null
-        : {
-            'uri': dav.uri,
-            'user': dav.user,
-            'password': dav.password,
-            'passphrase': passphrase,
-          },
-  );
-
-  Future<void> setWebDavAuto(bool enabled) =>
-      _call<Object?>('panel.setWebDavAuto', enabled);
-
-  Future<int> backupSubscriptions() async => (await _call<int>(
-    'panel.backupSubscriptions',
-    null,
-    const Duration(seconds: 90),
-  ))!;
-
-  Future<int> restoreSubscriptions() async => (await _call<int>(
-    'panel.restoreSubscriptions',
-    null,
-    const Duration(seconds: 135),
-  ))!;
 
   Future<void> setMode(String mode) => _call<Object?>('panel.setMode', mode);
 
@@ -226,15 +52,8 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   Stream<int?> get startTimes => _startTimes.stream;
 
-  Future<String> pair(String name) async =>
-      (await _call<String>('panel.pair', name))!;
-
-  Future<List<Map<String, dynamic>>> controllers() async =>
-      (await _call<List<dynamic>>(
-        'panel.devices',
-      ))!.cast<Map<String, dynamic>>();
-
-  Future<void> revoke(String id) => _call<Object?>('panel.revoke', id);
+  Future<int> nextProfileId() async =>
+      (await _call<int>('panel.nextProfileId'))!;
 
   Future<void> activateProfile(int id) =>
       _call<Object?>('panel.activateProfile', id.toString());
@@ -258,7 +77,6 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<bool> restartHostCore() async =>
       await _call<bool>('panel.restartCore') ?? false;
 
-  bool _closed = false;
   PanelSession? _session;
   StreamSubscription<PanelFrame>? _frames;
   int _nextId = 0;
@@ -269,26 +87,16 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   Future<void> bind(PanelSession session, {PanelService? service}) async {
     await unbind();
-    if (_closed || session.isClosed) throw _disconnected;
     _session = session;
     _service = service;
-    _services.add(service);
     _frames = session.frames
         .where((frame) => frame.channel == PanelChannel.core)
         .listen(_receive, onDone: () => unawaited(unbind()));
   }
 
-  Future<void> disconnect() async {
-    final session = _session;
-    await unbind();
-    await session?.close();
-  }
-
   Future<void> unbind() async {
     if (_session != null && _service != null) _services.add(null);
     _session = null;
-    _service = null;
-    live = requests = dns = 0;
     await _frames?.cancel();
     _frames = null;
     _failPending();
@@ -301,11 +109,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
     Duration? timeout,
   }) => _call<T>(method.name, arguments);
 
-  Future<T?> _call<T>(
-    String method, [
-    Object? arguments,
-    Duration timeout = const Duration(seconds: 45),
-  ]) async {
+  Future<T?> _call<T>(String method, [Object? arguments]) async {
     final session = _session;
     if (session == null) {
       throw _disconnected;
@@ -322,7 +126,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
       );
       return await (_service == null
               ? completer.future
-              : completer.future.timeout(timeout))
+              : completer.future.timeout(const Duration(seconds: 45)))
           as T?;
     } finally {
       _pending.remove(id);
@@ -340,8 +144,9 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   @override
   Future<CoreLifecycleResult> close() async {
-    _closed = true;
-    await disconnect();
+    final session = _session;
+    await unbind();
+    await session?.close();
     await _services.close();
     await _startTimes.close();
     await _refreshes.close();
@@ -351,9 +156,6 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   void _receive(PanelFrame frame) {
     if (frame.payload case {'traffic': final Map<String, dynamic> sample}) {
-      live = sample['live'] as int? ?? 0;
-      requests = sample['requests'] as int? ?? 0;
-      dns = sample['dns'] as int? ?? 0;
       _traffic.add(trafficSnapshotFromJson(sample));
       return;
     }
@@ -370,7 +172,6 @@ final class PanelCoreClient extends CoreHandlerInterface {
     if (_service != null) {
       if (frame.payload case {'service': final Map<String, dynamic> data}) {
         _service = PanelService.fromJson(data);
-        if (!_service!.running) live = requests = dns = 0;
         _services.add(_service);
         return;
       }
@@ -415,3 +216,5 @@ final class PanelCoreClient extends CoreHandlerInterface {
     }
   }
 }
+
+final panelCoreClient = PanelCoreClient();

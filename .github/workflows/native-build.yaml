@@ -9,7 +9,7 @@ on:
       platform:
         description: Build target
         type: choice
-        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release]
+        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release, locks]
         default: checks
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$WORKSPACE"
           test "$(git rev-parse HEAD:apps/funclash-client)" = "$GITHUB_SHA"
-          git submodule update --init apps/funclash apps/funclash-client apps/funclash-api
+          git submodule update --init apps/funclash-client apps/funclash-api
       - name: Fetch the pinned engine for packaging
         if: matrix.target != 'checks'
         env:
@@ -117,19 +117,43 @@ jobs:
               xcodebuild -version
               ;;
           esac
-      - name: Assemble the 1.2.0 native application with the embedded controller
+      - name: Refresh dependency locks
+        if: matrix.target == 'locks'
+        working-directory: apps/funclash-client
         run: |
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            python tools/native_client.py
-          else
-            python3 tools/native_client.py
+          flutter pub get
+          cargo metadata --manifest-path core/Cargo.toml --format-version=1 > /dev/null 2>"$RUNNER_TEMP/native.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.target == 'locks'
+        with:
+          name: native-locks
+          path: |
+            apps/funclash-client/pubspec.lock
+            apps/funclash-client/core/Cargo.lock
+          retention-days: 1
+          if-no-files-found: error
+      - name: Generate the embedded controller
+        if: matrix.target != 'locks'
+        working-directory: apps/funclash-client/controller
+        run: |
+          flutter pub get --enforce-lockfile
+          dart run intl_utils:generate
+          dart run build_runner build
+      - name: Check the native sources
+        if: matrix.target != 'locks'
+        working-directory: apps/funclash-client
+        run: |
+          if [[ "$TARGET" == macos-x64 ]]; then
+            yq -i '.hooks.user_defines.setup.macos_arch = "amd64"' pubspec.yaml
           fi
-          cd .run/native
+          flutter pub get --enforce-lockfile
+          dart run intl_utils:generate
+          dart run build_runner build
           flutter analyze --no-pub --no-fatal-infos
           if [[ "$TARGET" == checks ]]; then exit 0; fi
           mkdir -p dist
-          cp LICENSE dist/FunClash-LICENSE
-          cp ../../apps/funclash-client/LICENSE dist/Controller-LICENSE
+          cp COPYING dist/FunClash-LICENSE
+          cp controller/LICENSE dist/Controller-LICENSE
           cp ../../apps/funroute/LICENSE dist/FunRoute-LICENSE
           IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"
           test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../Cargo.toml)"
@@ -144,7 +168,7 @@ jobs:
           echo "NAME=$name" >> "$GITHUB_ENV"
       - name: Check the native controller session and local UI
         if: matrix.target == 'checks'
-        working-directory: .run/native
+        working-directory: apps/funclash-client
         run: |
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
           flutter test --no-pub --reporter expanded --dart-define="APP_ENV=$APP_ENV" --dart-define=SNAPSHOTS=true \
@@ -155,14 +179,14 @@ jobs:
             test/views/{dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
             test/features/{rule_dialog,rule_preset}_test.dart test/widgets/core_status_button_test.dart
       - name: Build the matching native Web panel
-        if: matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
-        working-directory: .run/native
+        if: matrix.target != 'checks' && matrix.target != 'locks' && !startsWith(matrix.target, 'android-')
+        working-directory: apps/funclash-client
         run: |
           dart tool/build_panel.dart > "$RUNNER_TEMP/panel.log" 2>&1
           unzip -tq assets/panel/panel.zip
       - name: Compile the native app with the selected channel
-        if: matrix.target != 'checks'
-        working-directory: .run/native
+        if: matrix.target != 'checks' && matrix.target != 'locks'
+        working-directory: apps/funclash-client
         run: |
           if [[ "$TARGET" == macos-x64 ]]; then
             plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
@@ -177,7 +201,7 @@ jobs:
           flutter build "$@" --release --dart-define="APP_ENV=$APP_ENV" > "$RUNNER_TEMP/native.log" 2>&1
       - name: Check the Android APK
         if: startsWith(matrix.target, 'android-')
-        working-directory: .run/native
+        working-directory: apps/funclash-client
         run: |
           package=com.farfarfun.funclash.dev
           if [[ "$NATIVE_RELEASE" == true ]]; then
@@ -199,7 +223,7 @@ jobs:
           grep -Fx lib/$ABI/libapp.so "$RUNNER_TEMP/files"
       - name: Check the Linux desktop bundle
         if: startsWith(matrix.target, 'linux-')
-        working-directory: .run/native
+        working-directory: apps/funclash-client
         run: |
           bundle=build/linux/${TARGET#linux-}/release/bundle
           for program in FunClash FunClashCore FunClashHelperService; do
@@ -211,7 +235,7 @@ jobs:
           tar -tzf "dist/$NAME.tar.gz" > /dev/null
       - name: Check the Windows desktop bundle
         if: matrix.target == 'windows-x64'
-        working-directory: .run/native
+        working-directory: apps/funclash-client
         run: |
           bundle=build/windows/x64/runner/Release
           for program in FunClash FunClashCore FunClashHelperService; do
@@ -222,7 +246,7 @@ jobs:
           unzip -tq "dist/$NAME.zip"
       - name: Check the macOS application
         if: startsWith(matrix.target, 'macos-')
-        working-directory: .run/native
+        working-directory: apps/funclash-client
         run: |
           arch=arm64
           if [[ "$TARGET" == macos-x64 ]]; then
@@ -246,8 +270,8 @@ jobs:
         if: always() && matrix.target != 'checks'
         run: rm -rf apps/funroute "$RUNNER_TEMP/native.log" "$RUNNER_TEMP/panel.log"
       - name: Check the archive before public upload
-        if: matrix.target != 'checks'
-        working-directory: .run/native/dist
+        if: matrix.target != 'checks' && matrix.target != 'locks'
+        working-directory: apps/funclash-client/dist
         run: |
           shopt -s nullglob
           if [[ "$RUNNER_OS" == Windows ]]; then
@@ -256,8 +280,8 @@ jobs:
             python3 ../../../tools/check_bundle.py *.zip *.tar.gz *.apk
           fi
       - name: Record provenance and checksums
-        if: matrix.target != 'checks'
-        working-directory: .run/native/dist
+        if: matrix.target != 'checks' && matrix.target != 'locks'
+        working-directory: apps/funclash-client/dist
         run: |
           git -C ../../.. ls-tree HEAD apps/ > commits.txt
           echo "$WORKSPACE funclash-dev" >> commits.txt
@@ -269,17 +293,17 @@ jobs:
             sha256sum -c SHA256SUMS
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: matrix.target != 'checks'
+        if: matrix.target != 'checks' && matrix.target != 'locks'
         with:
           name: ${{ env.NAME }}
           path: |
-            .run/native/dist/FunClash-*.apk
-            .run/native/dist/FunClash-*.tar.gz
-            .run/native/dist/FunClash-*.zip
-            .run/native/dist/FunClash-*.dmg
-            .run/native/dist/*-LICENSE
-            .run/native/dist/commits.txt
-            .run/native/dist/SHA256SUMS
+            apps/funclash-client/dist/FunClash-*.apk
+            apps/funclash-client/dist/FunClash-*.tar.gz
+            apps/funclash-client/dist/FunClash-*.zip
+            apps/funclash-client/dist/FunClash-*.dmg
+            apps/funclash-client/dist/*-LICENSE
+            apps/funclash-client/dist/commits.txt
+            apps/funclash-client/dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 1
 

@@ -2,7 +2,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/features/features.dart';
 import 'package:funclash/models/models.dart';
-import 'package:funclash/remote/device.dart';
+import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,10 +17,7 @@ class RequestsView extends ConsumerStatefulWidget {
 }
 
 class _RequestsViewState extends ConsumerState<RequestsView>
-    with
-        WidgetsBindingObserver,
-        ActivePollingMixin<RequestsView>,
-        RouteMotionHoldMixin<RequestsView> {
+    with RouteMotionHoldMixin<RequestsView> {
   final _listController = TrackerInfoListController();
   late final ScrollController _scrollController;
   late final _physics = FollowEndScrollPhysics(
@@ -33,19 +30,13 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     _scrollController =
         widget.scrollController ??
         sheetScrollController(context, initialScrollOffset: double.maxFinite);
-  }
-
-  List<TrackerInfo> _latest = const [];
-
-  @override
-  Duration get pollInterval => const Duration(seconds: 2);
-
-  @override
-  Future<void> poll(PollGuard isCurrent) async {
-    final result = await panelCoreClient.connections('requests');
-    if (!isCurrent()) return;
-    _latest = result.reversed.toList();
-    updateWhenRouteSettled(() => _listController.setTrackerInfos(_latest));
+    _listController.setTrackerInfos(ref.read(requestsProvider).list);
+    ref.listenManual(requestsProvider.select((state) => state.revision), (
+      _,
+      _,
+    ) {
+      updateRequestsThrottler();
+    });
   }
 
   @override
@@ -55,6 +46,17 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       _scrollController.dispose();
     }
     super.dispose();
+  }
+
+  void updateRequestsThrottler() {
+    throttler.call(FunctionTag.requests, () {
+      if (!mounted) {
+        return;
+      }
+      updateWhenRouteSettled(
+        () => _listController.setTrackerInfos(ref.read(requestsProvider).list),
+      );
+    }, duration: renderThrottleDuration);
   }
 
   @override
@@ -81,7 +83,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
                 controller: _scrollController,
                 hintBuilder: (fraction) {
                   final index = (fraction * (requests.length - 1)).round();
-                  return requests[index].metadata.host;
+                  return requests[index].start.showFull;
                 },
                 child: ScrollToEndBox(
                   controller: _scrollController,
@@ -90,7 +92,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
                     _listController.setAutoScrollToEnd(false);
                   },
                   onResumeToEnd: () {
-                    _listController.resumeAutoScrollToEnd(_latest);
+                    _listController.resumeAutoScrollToEnd(
+                      ref.read(requestsProvider).list,
+                    );
                   },
                   child: TrackerInfoList(
                     reverse: true,

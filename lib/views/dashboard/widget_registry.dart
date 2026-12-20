@@ -20,10 +20,40 @@ extension DashboardWidgetView on DashboardWidget {
       crossAxisCellCount: 4,
       child: TrafficUsage(),
     ),
+    DashboardWidget.networkDetection => const GridItem(
+      key: ValueKey(DashboardWidget.networkDetection),
+      crossAxisCellCount: 4,
+      child: NetworkDetection(),
+    ),
+    DashboardWidget.tunButton => const GridItem(
+      key: ValueKey(DashboardWidget.tunButton),
+      crossAxisCellCount: 4,
+      child: TUNButton(),
+    ),
+    DashboardWidget.vpnButton => const GridItem(
+      key: ValueKey(DashboardWidget.vpnButton),
+      crossAxisCellCount: 4,
+      child: VpnButton(),
+    ),
+    DashboardWidget.systemProxyButton => const GridItem(
+      key: ValueKey(DashboardWidget.systemProxyButton),
+      crossAxisCellCount: 4,
+      child: SystemProxyButton(),
+    ),
     DashboardWidget.intranetIp => const GridItem(
       key: ValueKey(DashboardWidget.intranetIp),
       crossAxisCellCount: 4,
       child: IntranetIP(),
+    ),
+    DashboardWidget.memoryInfo => const GridItem(
+      key: ValueKey(DashboardWidget.memoryInfo),
+      crossAxisCellCount: 4,
+      child: MemoryInfo(),
+    ),
+    DashboardWidget.serviceStatus => const GridItem(
+      key: ValueKey(DashboardWidget.serviceStatus),
+      crossAxisCellCount: 8,
+      child: ServiceStatusCard(),
     ),
     DashboardWidget.dnsQueries => const GridItem(
       key: ValueKey(DashboardWidget.dnsQueries),
@@ -55,7 +85,6 @@ extension DashboardWidgetView on DashboardWidget {
       crossAxisCellCount: 4,
       child: ProfilesCard(),
     ),
-    _ => throw UnsupportedError(name),
   };
 }
 

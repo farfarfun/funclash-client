@@ -44,7 +44,7 @@ class ThemeSetting extends _$ThemeSetting with AutoDisposeNotifierMixin {
   }
 }
 
-@Riverpod(keepAlive: true)
+@riverpod
 class CurrentProfileId extends _$CurrentProfileId
     with AutoDisposeNotifierMixin {
   @override
@@ -69,7 +69,7 @@ class HotKeyActions extends _$HotKeyActions with AutoDisposeNotifierMixin {
   }
 }
 
-@Riverpod(keepAlive: true)
+@riverpod
 class ProxiesStyleSetting extends _$ProxiesStyleSetting
     with AutoDisposeNotifierMixin {
   @override
@@ -78,7 +78,7 @@ class ProxiesStyleSetting extends _$ProxiesStyleSetting
   }
 }
 
-@Riverpod(name: 'patchClashConfigProvider', keepAlive: true)
+@Riverpod(name: 'patchClashConfigProvider')
 class _PatchClashConfig extends _$PatchClashConfig
     with AutoDisposeNotifierMixin {
   @override

@@ -65,8 +65,9 @@ class AboutView extends ConsumerWidget {
       isLoading: isLoading,
       title: appLocalizations.about,
       body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16)
-            .copyWith(top: context.contentTopPadding, bottom: 32),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 16,
+        ).copyWith(top: context.contentTopPadding, bottom: 32),
         children: [
           _AboutHero(
             isCheckingUpdate: isLoading,
@@ -90,8 +91,8 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.link,
                 title: appLocalizations.download,
-                url: 'https://github.com/farfarfun/funclash/releases/latest',
-                label: 'github.com/farfarfun/funclash/releases',
+                url: 'https://farfarfun.github.io/packages/funclash/',
+                label: 'farfarfun.github.io/packages/funclash',
               ),
               _buildLinkItem(
                 glyph: AppGlyphs.code,
@@ -102,8 +103,8 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.cpu,
                 title: appLocalizations.core,
-                url: 'https://github.com/farfarfun/funclash-api',
-                label: 'github.com/farfarfun/funclash-api',
+                url: 'https://github.com/farfarfun/funroute',
+                label: 'github.com/farfarfun/funroute',
               ),
             ],
           ),
@@ -175,7 +176,7 @@ class _AboutHero extends StatelessWidget {
                 foregroundColor: colorScheme.onPrimary,
               ),
               _Pill(
-                label: 'MIT',
+                label: 'GPL-3.0',
                 color: colorScheme.surfaceContainerHighest,
                 foregroundColor: colorScheme.onSurfaceVariant,
               ),

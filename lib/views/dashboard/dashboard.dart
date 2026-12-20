@@ -1,5 +1,3 @@
-import 'package:funclash/models/config.dart';
-import 'package:funclash/remote/device.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/core.dart';
 import 'package:funclash/enum/enum.dart';
@@ -39,7 +37,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   void _syncAddedWidgets(List<DashboardWidget> dashboardWidgets) {
     bool onThisPlatform(DashboardWidget item) =>
-        availableDashboardWidgets.contains(item);
+        item.platforms.contains(SupportPlatform.currentPlatform);
     final shown = dashboardWidgets
         .where(onThisPlatform)
         .map((item) => item.widget)
@@ -68,8 +66,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   List<Widget> _buildActions(bool isEdit) {
     return [
-      if (!isEdit && (coreLib == null || devices.active?.online != true))
-        const CoreStatusButton(),
+      if (!isEdit && coreLib == null) const CoreStatusButton(),
       if (isEdit)
         ValueListenableBuilder(
           valueListenable: _addedWidgetsNotifier,
@@ -161,20 +158,17 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   @override
   Widget build(BuildContext context) {
     final dashboardState = ref.watch(dashboardStateProvider);
-    final active = devices.active;
     final spacing = cardSpacing;
     final children = [
       ...dashboardState.dashboardWidgets
-          .where((item) => availableDashboardWidgets.contains(item))
+          .where(
+            (item) => item.platforms.contains(SupportPlatform.currentPlatform),
+          )
           .map((item) => item.widget),
     ];
     return _buildIsEdit(
       (isEdit) => CommonScaffold(
-        title:
-            active != null &&
-                (devices.all.length > 1 || !active.local && !system.isWeb)
-            ? '${context.appLocalizations.dashboard} · ${active.local ? context.appLocalizations.hostLocal : active.endpoint.address.authority}'
-            : context.appLocalizations.dashboard,
+        title: context.appLocalizations.dashboard,
         actions: _buildActions(isEdit),
         body: Builder(
           builder: (context) {
@@ -261,8 +255,9 @@ class _AddDashboardWidgetModal extends StatelessWidget {
     return DeferredPointerHandler(
       child: SingleChildScrollView(
         controller: scrollController,
-        padding: const EdgeInsets.all(16)
-            .copyWith(top: context.contentTopPadding),
+        padding: const EdgeInsets.all(
+          16,
+        ).copyWith(top: context.contentTopPadding),
         child: Grid(
           crossAxisCount: 8,
           crossAxisSpacing: 16,

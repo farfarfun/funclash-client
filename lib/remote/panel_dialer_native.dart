@@ -1,41 +1,14 @@
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
-
 import 'package:funclash/remote/panel_session.dart';
 
-Future<PanelSocket> dialPanel(
-  Uri bridge, [
-  String? pin,
-  void Function()? onMismatch,
-]) async {
+Future<PanelSocket> dialPanel(Uri bridge) async {
   final origin = bridge
       .replace(scheme: bridge.isScheme('wss') ? 'https' : 'http')
       .origin;
-  final client = HttpClient(
-    context: pin == null ? null : SecurityContext(withTrustedRoots: false),
-  )..findProxy = (_) => 'DIRECT';
-  if (pin != null) {
-    client.badCertificateCallback = (cert, host, port) {
-      final matches =
-          host == bridge.host &&
-          port == bridge.port &&
-          sha256.convert(cert.der).toString() == pin;
-      if (!matches) onMismatch?.call();
-      return matches;
-    };
-  }
-  try {
-    return _IoPanelSocket(
-      await WebSocket.connect(
-        bridge.toString(),
-        headers: {'Origin': origin},
-        customClient: client,
-      ),
-    );
-  } finally {
-    client.close();
-  }
+  return _IoPanelSocket(
+    await WebSocket.connect(bridge.toString(), headers: {'Origin': origin}),
+  );
 }
 
 final class _IoPanelSocket implements PanelSocket {

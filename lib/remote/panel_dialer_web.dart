@@ -30,11 +30,7 @@ extension type _MessageEvent._(JSObject _) implements JSObject {
 
 /// Completes when the browser says the socket is open, so the hello the link
 /// writes next cannot land on one still connecting.
-Future<PanelSocket> dialPanel(
-  Uri bridge, [
-  String? pin,
-  void Function()? onMismatch,
-]) {
+Future<PanelSocket> dialPanel(Uri bridge) {
   final opened = Completer<PanelSocket>();
   final incoming = StreamController<String>();
   final socket = _BrowserSocket(bridge.toString());

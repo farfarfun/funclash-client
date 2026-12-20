@@ -3,6 +3,7 @@ import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/method.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/features/features.dart';
+import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -31,7 +32,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   CoreController get _core => ref.read(coreHandlerProvider);
 
   final _listController = TrackerInfoListController();
-
+  final _speedRanker = TrackerSpeedRanker();
   late final ScrollController _scrollController;
 
   @override
@@ -44,6 +45,22 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   @override
   Duration get pollInterval => const Duration(seconds: 1);
 
+  List<IconButtonData> _buildActions() {
+    return [
+      IconButtonData(
+        glyph: AppGlyphs.clearAll,
+        tooltip: context.appLocalizations.closeConnections,
+        onPressed: () async {
+          await _core.closeConnections();
+          if (!mounted) {
+            return;
+          }
+          await _refreshConnections();
+        },
+      ),
+    ];
+  }
+
   @override
   Future<void> poll(PollGuard isCurrent) async {
     final trackerInfos = await _readConnections();
@@ -51,6 +68,14 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       return;
     }
     updateWhenRouteSettled(() => _applyConnections(trackerInfos));
+  }
+
+  Future<void> _refreshConnections() async {
+    final trackerInfos = await _readConnections();
+    if (!mounted) {
+      return;
+    }
+    _applyConnections(trackerInfos);
   }
 
   Future<List<TrackerInfo>?> _readConnections() async {
@@ -72,7 +97,14 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     if (trackerInfos == null) {
       return;
     }
-    _listController.setTrackerInfos(trackerInfos);
+    _listController.setTrackerInfos(
+      _speedRanker.rank(trackerInfos, DateTime.now()),
+    );
+  }
+
+  Future<void> _handleBlockConnection(String id) async {
+    await _core.closeConnection(id);
+    await _refreshConnections();
   }
 
   @override
@@ -91,7 +123,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       title: PageLabel.connections.label,
       onKeywordsUpdate: _listController.updateKeywords,
       searchState: AppBarSearchState(onSearch: _listController.search),
-
+      iconActions: _buildActions(),
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,
         builder: (context, state, _) {
@@ -104,7 +136,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
               label: appLocalizations.nullTip(appLocalizations.connections),
               illustration: NullStatusIllustration.connections,
             ),
-            child: TrackerInfoList(
+            child: TrackerInfoAnimatedList(
               controller: _scrollController,
               padding: EdgeInsets.only(
                 top: context.contentTopPadding,
@@ -114,9 +146,45 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
               detailTitle: appLocalizations.details(
                 appLocalizations.connection,
               ),
+              actionBuilder: (trackerInfo) => _BlockConnectionButton(
+                onPressed: () {
+                  _handleBlockConnection(trackerInfo.id);
+                },
+              ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+// One per live row: an IconButton would add a theme animation to each.
+class _BlockConnectionButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _BlockConnectionButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: context.appLocalizations.blockConnection,
+      child: Semantics(
+        button: true,
+        child: InkResponse(
+          onTap: onPressed,
+          radius: 18,
+          child: SizedBox.square(
+            dimension: 36,
+            child: Center(
+              child: GlyphIcon(
+                AppGlyphs.block,
+                size: 16,
+                color: context.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

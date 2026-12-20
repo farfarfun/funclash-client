@@ -1,121 +1,374 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/common.dart';
 import 'package:funclash/models/core.dart';
 import 'package:funclash/models/profile.dart';
-import 'package:funclash/remote/panel_core_client.dart';
+import 'package:funclash/pages/editor.dart';
+import 'package:funclash/providers/action.dart';
+import 'package:funclash/providers/app.dart';
+import 'package:funclash/providers/core.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'provider_list.dart';
 
-class ProvidersView extends StatefulWidget {
-  const ProvidersView({
-    super.key,
-    required this.client,
-    required this.profileId,
-  });
-
-  final PanelCoreClient client;
-  final int profileId;
+class ProvidersView extends ConsumerStatefulWidget {
+  const ProvidersView({super.key});
 
   @override
-  State<ProvidersView> createState() => _ProvidersViewState();
+  ConsumerState<ProvidersView> createState() => _ProvidersViewState();
 }
 
-class _ProvidersViewState extends State<ProvidersView> {
-  List<ExternalProvider>? _providers;
-  ExternalProvider? _updating;
-  bool _busy = true;
+class _ProvidersViewState extends ConsumerState<ProvidersView> {
+  Future<void> _updateProviders() async {
+    final appLocalizations = context.appLocalizations;
+    final providers = ref.read(providersProvider);
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    final List<UpdatingMessage> messages = [];
+    final updateProviders = providers.map<Future>((provider) async {
+      try {
+        final message = await proxiesAction.updateProvider(
+          provider,
+          showLoading: true,
+        );
+        if (message.isNotEmpty) {
+          messages.add(UpdatingMessage(label: provider.name, message: message));
+        }
+      } catch (error) {
+        messages.add(
+          UpdatingMessage(
+            label: provider.name,
+            message: userFacingErrorMessage(error, appLocalizations),
+          ),
+        );
+      }
+    });
+    await Future.wait(updateProviders);
+    proxiesAction.updateGroupsDebounce();
+    dialogs.showFailures(messages);
+  }
+
+  @override
+  Widget build(BuildContext context) => ProviderListView(
+    providers: ref.watch(providersProvider),
+    onUpdate: _updateProviders,
+    itemBuilder: (provider) => ProviderItem(
+      key: ValueKey(provider.name),
+      provider: provider,
+    ),
+  );
+}
+
+class ProviderItem extends ConsumerStatefulWidget {
+  final ExternalProvider provider;
+
+  const ProviderItem({super.key, required this.provider});
+
+  @override
+  ConsumerState<ProviderItem> createState() => _ProviderItemState();
+}
+
+class _ProviderItemState extends ConsumerState<ProviderItem> {
+  _ProviderFile _file = _ProviderFile.binary;
+  bool _isAppRuleSet = false;
+
+  ExternalProvider get provider => widget.provider;
+
+  bool get _isSyncable => provider.vehicleType == 'HTTP' || _isAppRuleSet;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_probeFile());
   }
 
-  Future<void> _load() async {
-    final providers = await globalState.safeRun(
-      () => widget.client.providers(widget.profileId),
+  @override
+  void didUpdateWidget(covariant ProviderItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.provider.path != provider.path ||
+        oldWidget.provider.updateAt != provider.updateAt) {
+      unawaited(_probeFile());
+    }
+  }
+
+  Future<void> _probeFile() async {
+    final clashProvidersAction = ref.read(
+      clashProvidersActionProvider.notifier,
     );
-    if (!mounted) return;
+    final file = await _probeProviderFile(provider.path);
+    final isAppRuleSet =
+        await clashProvidersAction.remoteProviderOf(provider) != null;
+    if (!mounted || (file == _file && isAppRuleSet == _isAppRuleSet)) {
+      return;
+    }
     setState(() {
-      _providers = providers;
-      _busy = false;
-      _updating = null;
+      _file = file;
+      _isAppRuleSet = isAppRuleSet;
     });
   }
 
-  Future<void> _update(List<ExternalProvider> providers) async {
-    if (_busy) return;
-    final l = context.appLocalizations;
-    final failures = <UpdatingMessage>[];
-    for (final provider in providers) {
-      if (!mounted) return;
-      setState(() {
-        _busy = true;
-        _updating = provider;
-      });
-      try {
-        await widget.client.refreshProvider(widget.profileId, provider);
-      } catch (error) {
-        failures.add(
-          UpdatingMessage(
-            label: provider.name,
-            message: userFacingErrorMessage(error, l),
-          ),
-        );
-      }
-    }
-    if (!mounted) return;
-    await _load();
-    if (mounted) dialogs.showFailures(failures);
+  Future<void> _handleUpdateProvider() async {
+    if (!_isSyncable) return;
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    await globalState.safeRun(() async {
+      final message = await proxiesAction.updateProvider(
+        provider,
+        showLoading: true,
+      );
+      if (message.isNotEmpty) throw MessageException(message);
+    }, silence: false);
+    proxiesAction.updateGroupsDebounce();
+  }
+
+  Future<void> _handleSideLoadProvider() async {
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    await globalState.safeRun<void>(() async {
+      final platformFile = await picker.pickerFile();
+      if (platformFile == null) return;
+      await _sideLoadProvider(ref, provider, await platformFile.readBytes());
+    });
+    proxiesAction.updateGroupsDebounce();
+  }
+
+  void _handleEditProvider(BuildContext context) {
+    final path = provider.path;
+    if (path == null || path.isEmpty) return;
+    unawaited(
+      BaseNavigator.push<void>(
+        context,
+        _EditProviderView(provider: provider, path: path),
+      ),
+    );
+  }
+
+  void _handlePreviewProvider(BuildContext context) {
+    final path = provider.path;
+    if (path == null || path.isEmpty) return;
+    final core = ref.read(coreHandlerProvider);
+    final isRuleSet = _file == _ProviderFile.ruleSet;
+    unawaited(
+      BaseNavigator.push<void>(
+        context,
+        EditorPage(
+          title: provider.name,
+          load: isRuleSet
+              ? () => core.dumpRuleSet(path)
+              : () => _readProviderText(path),
+          schema: EditorSchema.provider,
+        ),
+      ),
+    );
+  }
+
+  void _handleShowSubscriptionInfo() {
+    unawaited(
+      dialogs.showCommonDialog<void>(
+        child: Builder(
+          builder: (context) {
+            return CommonDialog(
+              backgroundColor: context.colorScheme.surfaceContainerLow,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              title: context.appLocalizations.subscriptionInfo,
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: Text(context.appLocalizations.confirm),
+                ),
+              ],
+              child: SubscriptionInfoDetailView(
+                subscriptionInfo: provider.subscriptionInfo!,
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  List<CommonPopupMenuItem> _menuItems(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    final subscriptionInfo = provider.subscriptionInfo;
+    return [
+      if (_file == _ProviderFile.text)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.edit,
+          label: appLocalizations.edit,
+          onPressed: () {
+            _handleEditProvider(context);
+          },
+        ),
+      if (_file == _ProviderFile.ruleSet)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.eye,
+          label: appLocalizations.preview,
+          onPressed: () {
+            _handlePreviewProvider(context);
+          },
+        ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.upload,
+        label: appLocalizations.upload,
+        onPressed: () {
+          _handleSideLoadProvider();
+        },
+      ),
+      if (_isSyncable)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.sync,
+          label: appLocalizations.sync,
+          onPressed: () {
+            _handleUpdateProvider();
+          },
+        ),
+      if (subscriptionInfo != null && subscriptionInfo.total > 0)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.dataUsage,
+          label: appLocalizations.subscriptionInfo,
+          onPressed: _handleShowSubscriptionInfo,
+        ),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final providers = _providers;
-    if (providers == null || providers.isEmpty) {
-      return CommonScaffold(
-        title: l.providers,
-        isLoading: _busy,
-        body: Center(
-          child: _busy
-              ? const SizedBox.shrink()
-              : providers == null
-              ? TextButton(
-                  onPressed: () {
-                    setState(() => _busy = true);
-                    _load();
-                  },
-                  child: Text(l.retry),
-                )
-              : Text(l.noData),
-        ),
-      );
-    }
-    return ProviderListView(
-      providers: providers,
-      onUpdate: () => _update(providers),
-      itemBuilder: (provider) => ContextMenuRegion(
-        menuItems: _busy
+    final isUpdating = ref.watch(isUpdatingProvider(provider.updatingKey));
+    final previewable = _file != _ProviderFile.binary;
+    return ContextMenuRegion(
+      menuItems: isUpdating ? null : _menuItems(context),
+      child: ExternalProviderItem(
+        provider: provider,
+        isUpdating: isUpdating,
+        onPressed: isUpdating || !previewable
             ? null
-            : [
-                CommonPopupMenuItem(
-                  glyph: AppGlyphs.sync,
-                  label: l.sync,
-                  onPressed: () => _update([provider]),
-                ),
-              ],
-        child: ExternalProviderItem(
-          provider: provider,
-          isUpdating: _updating == provider,
-          onPressed: _busy ? null : () => _update([provider]),
-        ),
+            : () => _handlePreviewProvider(context),
       ),
+    );
+  }
+}
+
+Future<String> _readProviderText(String path) async {
+  try {
+    return await readTextFileTask(path) ?? '';
+  } on FormatException {
+    throw MessageException(currentAppLocalizations.nonTextProviderFile);
+  }
+}
+
+const _zstdMagic = [0x28, 0xB5, 0x2F, 0xFD];
+const _probeLength = 512;
+
+enum _ProviderFile { text, ruleSet, binary }
+
+// An .mrs rule set is a zstd stream and any other binary file gives itself
+// away with a NUL byte; neither can go through the Core's string side-load,
+// but the Core can dump an .mrs set back to text for reading.
+Future<_ProviderFile> _probeProviderFile(String? path) async {
+  if (path == null || path.isEmpty) {
+    return _ProviderFile.binary;
+  }
+  try {
+    final head = await readPathHead(path, _probeLength);
+    if (head == null) {
+      return _ProviderFile.text;
+    }
+    if (listEquals(head.take(_zstdMagic.length).toList(), _zstdMagic)) {
+      return _ProviderFile.ruleSet;
+    }
+    return head.contains(0) ? _ProviderFile.binary : _ProviderFile.text;
+  } catch (_) {
+    return _ProviderFile.binary;
+  }
+}
+
+String _decodeProviderFile(List<int> bytes) {
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    throw MessageException(currentAppLocalizations.nonTextProviderFile);
+  }
+}
+
+Future<void> _sideLoadProvider(
+  WidgetRef ref,
+  ExternalProvider provider,
+  List<int> bytes,
+) async {
+  final path = provider.path;
+  if (path == null) return;
+  final data = _decodeProviderFile(bytes);
+  final message = await ref
+      .read(proxiesActionProvider.notifier)
+      .sideLoadExternalProvider(provider, data, showLoading: true);
+  if (message.isNotEmpty) throw MessageException(message);
+  await safeWritePathAsBytes(path, bytes);
+}
+
+class _EditProviderView extends ConsumerStatefulWidget {
+  final ExternalProvider provider;
+  final String path;
+
+  const _EditProviderView({required this.provider, required this.path});
+
+  @override
+  ConsumerState<_EditProviderView> createState() => _EditProviderViewState();
+}
+
+class _EditProviderViewState extends ConsumerState<_EditProviderView> {
+  String? _raw;
+
+  Future<String> _load() async => _raw = await _readProviderText(widget.path);
+
+  Future<void> _handleSave(BuildContext context, String content) async {
+    final proxiesAction = ref.read(proxiesActionProvider.notifier);
+    final saved = await globalState.safeRun<bool>(() async {
+      await _sideLoadProvider(ref, widget.provider, utf8.encode(content));
+      return true;
+    }, silence: false);
+    if (saved != true) {
+      return;
+    }
+    proxiesAction.updateGroupsDebounce();
+    if (context.mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  Future<bool> _handlePop(BuildContext context, String content) async {
+    final raw = _raw;
+    if (raw == null || content == raw) {
+      return true;
+    }
+    final res = await dialogs.showMessage(
+      title: widget.provider.name,
+      message: TextSpan(text: context.appLocalizations.saveChanges),
+    );
+    if (res == null) {
+      return false;
+    }
+    if (!res || !context.mounted) {
+      return true;
+    }
+    unawaited(_handleSave(context, content));
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return EditorPage(
+      title: widget.provider.name,
+      load: _load,
+      schema: EditorSchema.provider,
+      onSave: (context, _, content) => _handleSave(context, content),
+      onPop: (context, _, content) => _handlePop(context, content),
     );
   }
 }

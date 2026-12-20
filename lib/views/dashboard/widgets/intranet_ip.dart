@@ -1,7 +1,6 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/providers/app.dart';
-import 'package:funclash/providers/config.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/dashboard/widget_metrics.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -18,13 +17,14 @@ class IntranetIP extends StatelessWidget {
       height: DashboardWidgetMetrics.heightOf(context, 1),
       child: CommonCard(
         radius: DashboardWidgetMetrics.radiusOf(context),
-        infoPadding: DashboardWidgetMetrics.paddingOf(context)
-            .copyWith(bottom: 0),
+        infoPadding: DashboardWidgetMetrics.paddingOf(
+          context,
+        ).copyWith(bottom: 0),
         info: Info(
           label: appLocalizations.intranetIP,
           glyph: AppGlyphs.devices,
         ),
-        inert: true,
+        onPressed: () {},
         child: Container(
           padding: DashboardWidgetMetrics.paddingOf(context).copyWith(top: 0),
           child: Column(
@@ -38,23 +38,28 @@ class IntranetIP extends StatelessWidget {
                     2,
                 child: Consumer(
                   builder: (_, ref, _) {
-                    final hide = ref.watch(
-                      appSettingProvider.select((state) => state.hideIp),
-                    );
-                    final localIp = hide
-                        ? '••••'
-                        : ref.watch(localIpProvider) ?? '';
+                    final localIp = ref.watch(localIpProvider);
                     return FadeThroughBox(
-                      child: TooltipText(
-                        text: Text(
-                          localIp.isNotEmpty
-                              ? localIp
-                              : appLocalizations.noNetwork,
-                          style: DashboardWidgetMetrics.valueStyleOf(context),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                      child: localIp != null
+                          ? TooltipText(
+                              text: Text(
+                                localIp.isNotEmpty
+                                    ? localIp
+                                    : appLocalizations.noNetwork,
+                                style: DashboardWidgetMetrics.valueStyleOf(
+                                  context,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            )
+                          : Container(
+                              padding: const EdgeInsets.all(2),
+                              child: const AspectRatio(
+                                aspectRatio: 1,
+                                child: CommonCircleLoading(),
+                              ),
+                            ),
                     );
                   },
                 ),

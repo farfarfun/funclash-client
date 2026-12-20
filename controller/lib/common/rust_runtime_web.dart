@@ -1,0 +1,46 @@
+import 'dart:typed_data';
+
+Future<void> initRustRuntime() async {}
+
+bool get isRustRuntimeReady => false;
+
+Future<(String, Uint8List)?> convertShareLinks({
+  required List<String> links,
+  required List<String> reserved,
+}) =>
+    throw UnsupportedError('share link conversion belongs to the desktop host');
+
+Future<Uint8List?> convertSubscription({required String path}) =>
+    throw UnsupportedError(
+      'subscription conversion belongs to the desktop host',
+    );
+
+Future<String> evaluateScriptSource({
+  required String script,
+  required String config,
+}) => throw UnsupportedError('script evaluation belongs to the desktop host');
+
+Future<String> profileDigest({required List<int> yaml}) =>
+    throw UnsupportedError('native profile digest requires the desktop host');
+
+abstract interface class PreparedProfile {
+  Future<void> writeTo({required String path});
+  void dispose();
+}
+
+Future<(PreparedProfile, String)?> assembleProfile({
+  required List<int> before,
+  required List<int> rules,
+  required int ruleCount,
+  required List<int> after,
+  required List<(String, bool)> added,
+  String? matchTarget,
+}) =>
+    throw UnsupportedError('native profile assembly requires the desktop host');
+
+Future<List<String>> allocateProxyNames({
+  required List<String> names,
+  required List<String> reserved,
+}) => throw UnsupportedError(
+  'native name allocation belongs to the desktop host',
+);

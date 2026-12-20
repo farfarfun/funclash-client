@@ -1,15 +1,4 @@
-import 'endpoint.dart';
-
 import 'package:funclash/common/constant.dart';
-
-bool allowsWebDavCredentials(Uri uri) =>
-    uri.host.isNotEmpty &&
-    uri.userInfo.isEmpty &&
-    !uri.hasQuery &&
-    !uri.hasFragment &&
-    (uri.isScheme('https') ||
-        (uri.isScheme('http') &&
-            const {'localhost', '127.0.0.1', '::1'}.contains(uri.host)));
 
 /// The bridge beside the page the panel was served from, which is the only one
 /// the host's origin check accepts.
@@ -36,6 +25,18 @@ Uri panelLink({required int port, required String token}) => Uri(
 );
 
 Uri? serviceAddress(String input) {
-  final endpoint = Endpoint.parse(input);
-  return endpoint == null ? null : Uri.parse(endpoint.link);
+  try {
+    final page = Uri.parse(input.trim());
+    if ((!page.isScheme('http') && !page.isScheme('https')) ||
+        page.host.isEmpty ||
+        page.userInfo.isNotEmpty ||
+        page.hasQuery ||
+        (page.path.isNotEmpty && page.path != '/') ||
+        tokenInFragment(page.fragment).isEmpty) {
+      return null;
+    }
+    return page;
+  } on FormatException {
+    return null;
+  }
 }

@@ -1,7 +1,7 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
-import 'package:funclash/remote/device.dart';
+import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,10 +53,7 @@ class DnsQueriesView extends ConsumerStatefulWidget {
 }
 
 class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
-    with
-        WidgetsBindingObserver,
-        ActivePollingMixin<DnsQueriesView>,
-        RouteMotionHoldMixin<DnsQueriesView> {
+    with RouteMotionHoldMixin<DnsQueriesView> {
   final _listController = DnsQueryListController();
   late final ScrollController _scrollController;
   late final _physics = FollowEndScrollPhysics(
@@ -69,19 +66,13 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
     _scrollController =
         widget.scrollController ??
         sheetScrollController(context, initialScrollOffset: double.maxFinite);
-  }
-
-  List<DnsQuery> _latest = const [];
-
-  @override
-  Duration get pollInterval => const Duration(seconds: 2);
-
-  @override
-  Future<void> poll(PollGuard isCurrent) async {
-    final result = await panelCoreClient.dnsQueries();
-    if (!isCurrent()) return;
-    _latest = result.reversed.toList();
-    updateWhenRouteSettled(() => _listController.setDnsQueries(_latest));
+    _listController.setDnsQueries(ref.read(dnsQueriesProvider).list);
+    ref.listenManual(dnsQueriesProvider.select((state) => state.revision), (
+      _,
+      _,
+    ) {
+      _updateDnsQueriesThrottler();
+    });
   }
 
   @override
@@ -91,6 +82,17 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
       _scrollController.dispose();
     }
     super.dispose();
+  }
+
+  void _updateDnsQueriesThrottler() {
+    throttler.call(FunctionTag.dnsQueries, () {
+      if (!mounted) {
+        return;
+      }
+      updateWhenRouteSettled(
+        () => _listController.setDnsQueries(ref.read(dnsQueriesProvider).list),
+      );
+    }, duration: renderThrottleDuration);
   }
 
   @override
@@ -117,7 +119,7 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
                 controller: _scrollController,
                 hintBuilder: (fraction) {
                   final index = (fraction * (dnsQueries.length - 1)).round();
-                  return dnsQueries[index].domain;
+                  return dnsQueries[index].time.showFull;
                 },
                 child: ScrollToEndBox(
                   controller: _scrollController,
@@ -126,7 +128,9 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
                     _listController.setAutoScrollToEnd(false);
                   },
                   onResumeToEnd: () {
-                    _listController.resumeAutoScrollToEnd(_latest);
+                    _listController.resumeAutoScrollToEnd(
+                      ref.read(dnsQueriesProvider).list,
+                    );
                   },
                   child: SuperListView.separated(
                     reverse: true,
@@ -190,6 +194,7 @@ class DnsQueryItem extends StatelessWidget {
       header: RecordHeader(
         trailing: Text('${dnsQuery.delay} ms'),
         children: [
+          RecordTimestamp(dnsQuery.time.showFull),
           RecordLabel(
             label: dnsQuery.type,
             onPressed: () => onClickKeyword?.call(dnsQuery.type),
@@ -245,17 +250,22 @@ class DnsQueryDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final entries = [
+      (appLocalizations.time, dnsQuery.time.showFull),
       (appLocalizations.domain, dnsQuery.domain),
       (appLocalizations.recordType, dnsQuery.type),
       (appLocalizations.initiator, dnsQuery.initiator?.label ?? ''),
       (appLocalizations.source, dnsQuery.upstream),
-
+      (
+        appLocalizations.cache,
+        dnsQuery.cached ? appLocalizations.yes : appLocalizations.no,
+      ),
       (appLocalizations.responseCode, dnsQuery.rcode),
       (appLocalizations.delay, '${dnsQuery.delay} ms'),
     ];
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16)
-          .copyWith(bottom: 20, top: context.contentTopPadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ).copyWith(bottom: 20, top: context.contentTopPadding),
       children: [
         generateSectionV3(
           title: appLocalizations.basicInfo,

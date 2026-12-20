@@ -1,0 +1,389 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash_controller/core/local.dart';
+import 'package:funclash_controller/remote/device.dart';
+import 'package:funclash_controller/remote/endpoint.dart';
+
+typedef Json = Map<String, dynamic>;
+
+class _Local extends LocalHost {
+  late Endpoint endpoint;
+  final savedLinks = <String>[];
+  bool locked = false;
+
+  @override
+  Future<List<Endpoint>> saved() async {
+    if (locked) throw StateError('locked');
+    return savedLinks.map((link) => Endpoint.parse(link)!).toList();
+  }
+
+  @override
+  bool get supported => true;
+  @override
+  bool get canSave => true;
+  @override
+  Future<Endpoint> start() async => endpoint;
+
+  @override
+  Future<void> save(List<Endpoint> devices) async {
+    savedLinks
+      ..clear()
+      ..addAll(devices.map((device) => device.link));
+  }
+}
+
+void main() {
+  test('an embedded directory never starts a second local service', () async {
+    final directory = DeviceDirectory(host: _Local(), embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    await directory.startLocal();
+    expect(directory.supportsLocal, isFalse);
+    expect(directory.localError, isFalse);
+    expect(directory.all, isEmpty);
+  });
+
+  test('a locked device store is merged before the next write', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) => request.response.close());
+    final first = Endpoint.parse('http://localhost:${server.port}/#token=a')!;
+    final second = Endpoint.parse('http://127.0.0.1:${server.port}/#token=b')!;
+    final host = _Local()
+      ..savedLinks.add(first.link)
+      ..locked = true;
+    final directory = DeviceDirectory(host: host, embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    await directory.add(second);
+    await directory.syncStorage();
+    expect(directory.storageError, isTrue);
+    expect(host.savedLinks, [first.link]);
+    host.locked = false;
+    await directory.syncStorage();
+    expect(directory.storageError, isFalse);
+    expect(host.savedLinks, unorderedEquals([first.link, second.link]));
+    expect(directory.active?.endpoint, second);
+  });
+
+  test(
+    'two devices keep traffic, errors and command results separate',
+    () async {
+      final local = _Local();
+      final directory = DeviceDirectory(host: local);
+      addTearDown(directory.dispose);
+      Future<Device> host(bool accept) async {
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+        final endpoint = Endpoint.parse(
+          'http://127.0.0.1:${server.port}/#token=test',
+        )!;
+        server.listen((request) async {
+          expect(request.headers.value('origin'), endpoint.name);
+          final socket = await WebSocketTransformer.upgrade(request);
+          try {
+            await for (final text in socket) {
+              final frame = jsonDecode(text as String) as Json;
+              if (frame.containsKey('hello')) {
+                expect(frame['hello'], {'protocol': 2, 'token': 'test'});
+                socket.add(
+                  jsonEncode({
+                    'welcome': {
+                      'protocol': 2,
+                      'config': {
+                        'service': {
+                          'mode': 'rule',
+                          'profiles': [],
+                          'supportsAddedRules': accept,
+                          'supportsDnsOverrides': accept,
+                        },
+                      },
+                    },
+                  }),
+                );
+              } else if (frame['p']['watchTraffic'] == true) {
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'traffic': {
+                        'rate': {'up': 1, 'down': 2},
+                        'total': {'up': 3, 'down': 4},
+                      },
+                    },
+                  }),
+                );
+              } else if (frame['p']['method'] == 'panel.getAddedRules' ||
+                  frame['p']['method'] == 'panel.getDnsOverrides') {
+                expect(frame['p']['arguments'], '12');
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'id': frame['p']['id'],
+                      'result': {
+                        'revision': 7,
+                        if (frame['p']['method'] == 'panel.getDnsOverrides')
+                          'dns': {'ipv6': true}
+                        else
+                          'rules': ['DOMAIN,example.org,MATCH'],
+                      },
+                    },
+                  }),
+                );
+              } else {
+                if (frame['p']['method'] == 'panel.setDnsOverrides') {
+                  expect(accept, isTrue);
+                  expect(frame['p']['arguments'], {
+                    'profileId': '12',
+                    'revision': 7,
+                    'dns': {'ipv6': false},
+                  });
+                }
+                if (frame['p']['method'] == 'panel.setAddedRules') {
+                  expect(accept, isTrue);
+                  expect(frame['p']['arguments'], {
+                    'profileId': '12',
+                    'revision': 7,
+                    'rules': ['DOMAIN,example.org,REJECT'],
+                  });
+                }
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'id': frame['p']['id'],
+                      if (accept)
+                        'result': 3
+                      else
+                        'error': {'code': 'core_error', 'message': 'failed'},
+                    },
+                  }),
+                );
+              }
+            }
+          } finally {
+            await socket.close();
+          }
+        });
+        if (accept) {
+          local.endpoint = endpoint;
+          await directory.startLocal();
+        } else {
+          await directory.add(endpoint, focus: false);
+        }
+        final device = directory[endpoint.name]!;
+        expect(device.online, isTrue);
+        return device;
+      }
+
+      final hosts = await Future.wait([host(true), host(false)]);
+      expect(hosts.first.local, isTrue);
+      expect(local.savedLinks, [hosts.last.endpoint.link]);
+      directory.select(hosts.first);
+      expect(directory.active, hosts.first);
+      final traffic = hosts.first.client.traffic.first;
+      hosts.first.client.watchTraffic(true);
+      final first = hosts.first.client.restoreSubscriptions();
+      directory.select(hosts.last);
+      expect(directory.active, hosts.last);
+      await expectLater(
+        hosts.last.client.restoreSubscriptions(),
+        throwsA(anything),
+      );
+      expect(await first, 3);
+      expect(hosts.first.client.service!.supportsAddedRules, isTrue);
+      expect(hosts.last.client.service!.supportsAddedRules, isFalse);
+      expect(hosts.first.client.service!.supportsDnsOverrides, isTrue);
+      expect(hosts.last.client.service!.supportsDnsOverrides, isFalse);
+      final dns = await hosts.first.client.dnsOverrides(12);
+      expect(dns.dns, {'ipv6': true});
+      await hosts.first.client.setDnsOverrides(12, dns.revision, {
+        'ipv6': false,
+      });
+      final rules = await hosts.first.client.addedRules(12);
+      expect(rules.rules, ['DOMAIN,example.org,MATCH']);
+      await hosts.first.client.setAddedRules(12, rules.revision, [
+        'DOMAIN,example.org,REJECT',
+      ]);
+      expect((await traffic.timeout(const Duration(seconds: 3))).total.down, 4);
+      expect(hosts.first.online, isTrue);
+      directory.forget(hosts.last);
+      expect(directory.all.single, hosts.first);
+      await Future<void>.delayed(Duration.zero);
+      expect(local.savedLinks, isEmpty);
+      expect(directory.active, isNull);
+    },
+  );
+
+  test('restored devices recover on resume without stealing focus', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final directory = DeviceDirectory(host: _Local(), embedded: true);
+    addTearDown(directory.dispose);
+    var offline = true;
+    var calls = 0;
+    server.listen((request) async {
+      calls++;
+      if (offline) {
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        await request.response.close();
+        return;
+      }
+      final socket = await WebSocketTransformer.upgrade(request);
+      await for (final text in socket) {
+        if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
+          continue;
+        }
+        socket.add(
+          jsonEncode({
+            'welcome': {
+              'protocol': 2,
+              'config': {
+                'owner': true,
+                'service': {'mode': 'rule', 'profiles': []},
+              },
+            },
+          }),
+        );
+      }
+    });
+    Future<Device> restore(String host) => directory.add(
+      Endpoint.parse('http://$host:${server.port}/#token=test')!,
+      restored: true,
+    );
+
+    final first = await restore('127.0.0.1');
+    expect(directory.active, isNull);
+    offline = false;
+    final recovered = Completer<void>();
+    directory.addListener(() {
+      if (first.online && !first.connecting && !recovered.isCompleted) {
+        recovered.complete();
+      }
+    });
+    directory.retryOffline();
+    expect(first.connecting, isTrue);
+    directory.retryOffline();
+    await recovered.future.timeout(const Duration(seconds: 5));
+    expect(directory.active, first);
+    expect(first.owner, isTrue);
+    final second = await restore('localhost');
+    expect(second.online, isTrue);
+    expect(directory.active, first);
+    directory.select(second);
+    await first.client.disconnect();
+    await Future<void>.delayed(Duration.zero);
+    expect(first.owner, isFalse);
+    await first.open();
+    expect(first.online, isTrue);
+    expect(directory.active, second);
+    expect(calls, 4);
+  });
+
+  test(
+    'transient loss retries once, rejection stops and forgetting cancels pending retries',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final endpoint = Endpoint.parse(
+        'http://127.0.0.1:${server.port}/#token=test',
+      )!;
+      var calls = 0;
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        await for (final text in socket) {
+          if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
+            continue;
+          }
+          calls++;
+          if (calls == 2) {
+            socket.add(
+              jsonEncode({
+                'reject': {'reason': 'badToken'},
+              }),
+            );
+          } else {
+            socket.add(
+              jsonEncode({
+                'welcome': {
+                  'protocol': 2,
+                  'config': {
+                    'service': {'mode': 'rule', 'profiles': []},
+                  },
+                },
+              }),
+            );
+            await socket.close();
+          }
+        }
+      });
+      final directory = DeviceDirectory(host: _Local(), embedded: true);
+      addTearDown(directory.dispose);
+      final first = await directory.add(endpoint);
+      final rejected = Completer<void>();
+      first.addListener(() {
+        if (first.rejected && !rejected.isCompleted) rejected.complete();
+      });
+      await rejected.future.timeout(const Duration(seconds: 6));
+      directory.retryOffline();
+      expect(first.connecting, isFalse);
+      final second = Device(endpoint);
+      await second.open();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(second.online, isFalse);
+      second.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect(calls, 3);
+    },
+  );
+
+  test(
+    'a rotated TLS certificate blocks the connection before hello',
+    () async {
+      final dir = await Directory.systemTemp.createTemp();
+      addTearDown(() => dir.delete(recursive: true));
+      final cert = '${dir.path}/server.pem';
+      final key = '${dir.path}/server.key';
+      final generated = await Process.run('openssl', [
+        'req',
+        '-x509',
+        '-newkey',
+        'rsa:2048',
+        '-nodes',
+        '-keyout',
+        key,
+        '-out',
+        cert,
+        '-days',
+        '1',
+        '-subj',
+        '/CN=localhost',
+      ]);
+      expect(generated.exitCode, 0);
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        SecurityContext()
+          ..useCertificateChain(cert)
+          ..usePrivateKey(key),
+      );
+      addTearDown(() => server.close(force: true));
+      server.listen(
+        (_) => fail('request reached a host with the wrong certificate'),
+        onError: (Object _) {},
+      );
+      final endpoint = Endpoint.parse(
+        'https://127.0.0.1:${server.port}/#token=test&sha256=${'aa' * 32}',
+      )!;
+      final device = Device(endpoint);
+      addTearDown(device.dispose);
+      await device.open();
+      expect(device.online, isFalse);
+      expect(device.fingerprintChanged, isTrue);
+    },
+  );
+}

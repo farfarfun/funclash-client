@@ -13,16 +13,11 @@ import '../providers/state.dart';
 
 class ThemeManager extends ConsumerWidget {
   final Widget child;
-  final bool inheritAppearance;
 
-  const ThemeManager({
-    super.key,
-    this.inheritAppearance = false,
-    required this.child,
-  });
+  const ThemeManager({super.key, required this.child});
 
   Widget _buildSystemUi(Widget child) {
-    if (inheritAppearance || !system.isAndroid) {
+    if (!system.isAndroid) {
       return child;
     }
     return Consumer(
@@ -52,15 +47,13 @@ class ThemeManager extends ConsumerWidget {
     final textScale = ref.read(
       themeSettingProvider.select((state) => state.textScale),
     );
-    final textScaleFactor = inheritAppearance
-        ? MediaQuery.textScalerOf(context).scale(1)
-        : max(
-            min(
-              textScale.enable ? textScale.scale : systemTextScaleOf(context),
-              maxTextScale,
-            ),
-            minTextScale,
-          );
+    final double textScaleFactor = max(
+      min(
+        textScale.enable ? textScale.scale : systemTextScaleOf(context),
+        maxTextScale,
+      ),
+      minTextScale,
+    );
 
     globalState.measure = Measure.of(context, textScaleFactor);
     globalState.theme = CommonTheme.of(context, textScaleFactor);

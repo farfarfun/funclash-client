@@ -1,14 +1,17 @@
 # FunClash Client
 
-FunClash v3 embeds this controller in the 1.2.0 native application on Windows, Linux, macOS and Android. Open Tools → Remote Panel to manage hosts. The [native workflow](.github/workflows/native-build.yaml) builds a reviewed [workspace revision](https://github.com/farfarfun/funclash-dev#原生主线的构建与下载) on GitHub-hosted runners. UI checks run without the private engine.
+[Download the stable release](https://github.com/farfarfun/funclash/releases/latest) · [Build and release guide](https://github.com/farfarfun/funclash-dev/blob/master/docs/funroute-private.md)
 
-## Standalone controller and Web panel
- [Download FunClash](https://github.com/farfarfun/funclash/releases/latest) or open the [workspace guide](https://github.com/farfarfun/funclash-dev#产品组合).
+The native application lives here. The source tree starts from the integrated v3.0.2 application. Changes to the UI, embedded remote panel and platform services go directly into the files below.
 
-- Desktop starts the bundled CLI over a private pipe. Android starts the VPN service on request. Both return a loopback endpoint to the client.
-- Controller builds set `FUNCLASH_LOCAL=false` and omit the bundled service. Web connects to the management link in the current tab.
-- In Tools, open Devices to select a host, create or revoke private links, and manage subscriptions or WebDAV across hosts. A device connection stays open when you leave this page. A rejected token or changed certificate stops retries.
+| Area | Source |
+| --- | --- |
+| Flutter app and built-in Web panel | `lib/main.dart`, `web/`, `tool/build_panel.dart` |
+| Embedded multi-device management | `lib/views/controller.dart`, `controller/lib/controller.dart`, `controller/lib/remote/` |
+| Core host and helper | `core/`, `platform/services/helper/` |
+| Platform projects and plugins | `android/`, `linux/`, `macos/`, `windows/`, `plugins/` |
+| Localization | `lib/l10n/arb/` and `controller/lib/l10n/arb/` |
 
-The entry point is `lib/main.dart`. Host sessions live in `lib/remote/`, local host adapters in `lib/core/`, and Flutter views in `lib/views/`. The [workspace](https://github.com/farfarfun/funclash-dev) pins the components. GitHub Actions generates localizations and models, tests the client and assembles the products.
+Use the [workspace](https://github.com/farfarfun/funclash-dev) to dispatch the [native workflow](.github/workflows/native-build.yaml). It runs code generation in both Flutter packages. UI tests use public sources only. Packaging also uses the workspace revisions of the shared routing module and private FunRoute engine. Enable stable builds through the release target.
 
-The client uses the [MIT License](LICENSE). Preserve its copyright and permission notices. Third-party code, fonts and images retain their own licenses.
+The native project retains its [GPLv3 license](COPYING). The embedded controller retains its [MIT license](controller/LICENSE). Third-party components and assets retain their own licenses.

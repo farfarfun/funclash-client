@@ -85,10 +85,7 @@ const defaultNetworkProps = NetworkProps();
 const defaultProxiesStyleProps = ProxiesStyleProps();
 const defaultWindowProps = WindowProps();
 const defaultAccessControlProps = AccessControlProps();
-const defaultThemeProps = ThemeProps(
-  primaryColor: defaultPrimaryColor,
-  themeMode: ThemeMode.system,
-);
+const defaultThemeProps = ThemeProps(primaryColor: defaultPrimaryColor);
 
 HotKeyAction _defaultHotKeyAction(HotAction action, PhysicalKeyboardKey key) {
   return HotKeyAction(
@@ -113,19 +110,12 @@ final List<HotKeyAction> defaultHotKeyActions = system.isWindows
 
 const List<DashboardWidget> defaultDashboardWidgets = [
   DashboardWidget.networkSpeed,
-  DashboardWidget.runTime,
-  DashboardWidget.connections,
+  DashboardWidget.systemProxyButton,
+  DashboardWidget.tunButton,
   DashboardWidget.outboundMode,
-  DashboardWidget.profiles,
+  DashboardWidget.networkDetection,
   DashboardWidget.trafficUsage,
   DashboardWidget.intranetIp,
-];
-
-const availableDashboardWidgets = [
-  ...defaultDashboardWidgets,
-  DashboardWidget.proxyGroups,
-  DashboardWidget.requests,
-  DashboardWidget.dnsQueries,
 ];
 
 const _legacyOutboundModeV2 = 'outboundModeV2';

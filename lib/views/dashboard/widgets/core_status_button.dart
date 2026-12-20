@@ -4,7 +4,6 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/providers/providers.dart';
-import 'package:funclash/remote/device.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,30 +86,6 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
   Widget build(BuildContext context) {
     final coreStatus = _holdTimer != null ? CoreStatus.connecting : _status;
     final appLocalizations = context.appLocalizations;
-    if (coreStatus != CoreStatus.connected && devices.supportsLocal) {
-      return ListenableBuilder(
-        listenable: devices,
-        builder: (context, _) => FilledButton.icon(
-          onPressed: devices.starting
-              ? null
-              : () async {
-                  await devices.startLocal();
-                  if (devices.localError && context.mounted) {
-                    dialogs.showNotifier(
-                      appLocalizations.hostLocalError,
-                      level: MessageLevel.error,
-                    );
-                  }
-                },
-          icon: const GlyphIcon(AppGlyphs.cpu),
-          label: Text(
-            devices.starting
-                ? appLocalizations.hostConnecting
-                : appLocalizations.hostLocal,
-          ),
-        ),
-      );
-    }
     return Tooltip(
       message: appLocalizations.coreStatus,
       child: FadeScaleBox(

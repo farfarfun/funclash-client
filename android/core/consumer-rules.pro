@@ -1,0 +1,1 @@
+-keep class com.farfarfun.funclash.core.Core { *; }

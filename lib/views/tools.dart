@@ -4,14 +4,20 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
-import 'package:funclash/remote/device.dart';
 import 'package:funclash/views/about.dart';
+import 'package:funclash/views/access.dart';
+import 'package:funclash/views/backup_and_restore.dart';
+import 'package:funclash/views/config/general.dart';
+import 'package:funclash/views/controller.dart';
+import 'package:funclash/views/hotkey.dart';
 import 'package:funclash/views/remote_panel.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'config/general.dart';
+import 'config/advanced.dart';
+import 'config/custom_resources.dart';
+import 'developer.dart';
 import 'disclaimer.dart';
 import 'theme.dart';
 
@@ -32,10 +38,14 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
-  Widget _getOtherList() {
+  Widget _getOtherList(bool enableDeveloperMode) {
     return generateSectionV3(
       title: context.appLocalizations.other,
-      items: [const _DisclaimerItem(), const _InfoItem()],
+      items: [
+        const _DisclaimerItem(),
+        if (enableDeveloperMode) const _DeveloperItem(),
+        const _InfoItem(),
+      ],
     );
   }
 
@@ -43,27 +53,34 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     return generateSectionV3(
       title: context.appLocalizations.settings,
       items: [
-        if (!devices.embedded) const _LocaleItem(),
-        if (!devices.embedded) const _ThemeItem(),
+        const _LocaleItem(),
+        const _ThemeItem(),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.devices),
-          title: Text(context.appLocalizations.hostDevices),
+          title: Text(context.appLocalizations.remotePanel),
           subtitle: Text(context.appLocalizations.server),
-          widget: const RemotePanelView(),
+          widget: system.isWeb
+              ? const RemotePanelView()
+              : const ControllerView(),
           forceFull: true,
         ),
         const _BackupItem(),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(context.appLocalizations.general),
-          widget: const GeneralView(),
-        ),
+        if (system.isDesktop) const _HotkeyItem(),
+        if (system.isAndroid) const _AccessItem(),
+        const _AdvancedConfigItem(),
+        const _CustomResourcesItem(),
+        const _GeneralItem(),
       ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final appSetting = ref.watch(
+      appSettingProvider.select(
+        (state) => (locale: state.locale, developerMode: state.developerMode),
+      ),
+    );
     final navigationItems = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
@@ -74,7 +91,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             items: navigationItems.map(_buildNavigationMenuItem).toList(),
           );
     final settings = _getSettingList();
-    final other = _getOtherList();
+    final other = _getOtherList(appSetting.developerMode);
     return CommonScaffold(
       title: context.appLocalizations.tools,
       body: LayoutBuilder(
@@ -163,8 +180,76 @@ class _BackupItem extends StatelessWidget {
     return ListItem.open(
       leading: const GlyphIcon(AppGlyphs.cloudSync),
       title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.webDavSubscriptions),
-      widget: const RemotePanelView(backups: true),
+      subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
+      widget: const BackupAndRestore(),
+    );
+  }
+}
+
+class _HotkeyItem extends StatelessWidget {
+  const _HotkeyItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.keyboard),
+      title: Text(context.appLocalizations.hotkeyManagement),
+      widget: const HotKeyView(),
+    );
+  }
+}
+
+class _AccessItem extends StatelessWidget {
+  const _AccessItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.appsList),
+      title: Text(context.appLocalizations.accessControl),
+      subtitle: Text(context.appLocalizations.accessControlDesc),
+      widget: const AccessView(),
+    );
+  }
+}
+
+class _GeneralItem extends StatelessWidget {
+  const _GeneralItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.settings),
+      title: Text(context.appLocalizations.general),
+      widget: const GeneralView(),
+    );
+  }
+}
+
+class _AdvancedConfigItem extends StatelessWidget {
+  const _AdvancedConfigItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.wrench),
+      title: Text(context.appLocalizations.advancedConfig),
+      subtitle: Text(context.appLocalizations.advancedConfigDesc),
+      widget: const AdvancedConfigView(),
+    );
+  }
+}
+
+class _CustomResourcesItem extends StatelessWidget {
+  const _CustomResourcesItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.customize),
+      title: Text(context.appLocalizations.customProfileResources),
+      subtitle: Text(context.appLocalizations.customProfileResourcesDesc),
+      widget: const CustomResourcesView(),
     );
   }
 }
@@ -191,6 +276,19 @@ class _InfoItem extends StatelessWidget {
       leading: const GlyphIcon(AppGlyphs.info),
       title: Text(context.appLocalizations.about),
       widget: const AboutView(),
+    );
+  }
+}
+
+class _DeveloperItem extends StatelessWidget {
+  const _DeveloperItem();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListItem.open(
+      leading: const GlyphIcon(AppGlyphs.cpu),
+      title: Text(context.appLocalizations.developerMode),
+      widget: const DeveloperView(),
     );
   }
 }

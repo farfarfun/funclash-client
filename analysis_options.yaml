@@ -3,6 +3,7 @@ include: tool/lint_options.yaml
 analyzer:
   exclude:
     - build/**
+    - controller/**
     - lib/l10n/intl/**
     - lib/**/generated/**
     - plugins/**

@@ -1,175 +1,555 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
-import 'package:funclash/models/common.dart';
-import 'package:funclash/remote/panel_core_client.dart';
-import 'package:funclash/remote/panel_service.dart';
+import 'package:funclash/l10n/l10n.dart';
+import 'package:funclash/models/models.dart';
+import 'package:funclash/pages/editor.dart';
+import 'package:funclash/providers/action.dart';
+import 'package:funclash/providers/core.dart';
 import 'package:funclash/state.dart';
-import 'package:funclash/views/config/dns.dart';
-import 'package:funclash/views/config/rules.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class EditProfileView extends StatefulWidget {
+class EditProfileView extends ConsumerStatefulWidget {
+  final Profile profile;
+  final BuildContext context;
+
   const EditProfileView({
     super.key,
+    required this.context,
     required this.profile,
-    required this.client,
   });
 
-  final RemoteProfile profile;
-  final PanelCoreClient client;
-
   @override
-  State<EditProfileView> createState() => _EditProfileViewState();
+  ConsumerState<EditProfileView> createState() => _EditProfileViewState();
 }
 
-class _EditProfileViewState extends State<EditProfileView> {
-  final _formKey = GlobalKey<FormState>();
-  late String _label = widget.profile.label;
-  late String _airport = widget.profile.airportUrl;
-  late bool _auto = widget.profile.autoUpdate;
-  late int _minutes = widget.profile.autoUpdateDuration.inMinutes;
-  String _replacement = '';
-  bool _saving = false;
+class _EditProfileViewState extends ConsumerState<EditProfileView> {
+  late final TextEditingController _labelController;
+  late final TextEditingController _urlController;
+  late final TextEditingController _airportUrlController;
+  late final TextEditingController _ageSecretKeyController;
+  late final TextEditingController _autoUpdateDurationController;
+  late bool _autoUpdate;
+  String? _rawText;
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
+  late SetupAction _setupAction;
+  Uint8List? _fileData;
 
-  Future<void> _save() async {
-    if (_saving || !_formKey.currentState!.validate()) return;
-    _formKey.currentState!.save();
-    setState(() => _saving = true);
-    final ok = await globalState.loadingRun(() async {
-      await widget.client.editSubscription(
-        widget.profile.copyWith(
-          label: _label,
-          url: _replacement,
-          airportUrl: _airport,
-          autoUpdate: _auto,
-          autoUpdateDuration: Duration(minutes: _minutes),
+  @override
+  void initState() {
+    super.initState();
+    _labelController = TextEditingController(text: widget.profile.label);
+    _urlController = TextEditingController(text: widget.profile.url);
+    _airportUrlController = TextEditingController(
+      text: widget.profile.airportUrl,
+    );
+    _ageSecretKeyController = TextEditingController(
+      text: widget.profile.ageSecretKey,
+    );
+    _autoUpdate = widget.profile.autoUpdate;
+    _autoUpdateDurationController = TextEditingController(
+      text: widget.profile.autoUpdateDuration.inMinutes.toString(),
+    );
+    _setupAction = ref.read(setupActionProvider.notifier);
+    if (widget.profile.type != ProfileType.custom) {
+      _updateFileInfo();
+    }
+  }
+
+  /// A profile whose file has not downloaded yet still gets the row: it is the
+  /// only way to the editor and the upload entry, and an empty one is what
+  /// the page used to report after creating the file just to stat it.
+  Future<void> _updateFileInfo() async {
+    final fileInfo = await readFileInfo(await widget.profile.path);
+    if (!mounted) {
+      return;
+    }
+    _fileInfoNotifier.value = fileInfo ?? const FileInfo(size: 0);
+  }
+
+  Future<void> _handleConfirm() async {
+    if (!_formKey.currentState!.validate()) return;
+    var profile = widget.profile.copyWith(
+      url: _urlController.text,
+      airportUrl: _airportUrlController.text.trim(),
+      ageSecretKey: _ageSecretKeyController.text.trim(),
+      label: _labelController.text,
+      autoUpdate: _autoUpdate,
+      autoUpdateDuration: Duration(
+        minutes: int.parse(_autoUpdateDurationController.text),
+      ),
+    );
+    final profilesAction = ref.read(profilesActionProvider.notifier);
+    final appLocalizations = context.appLocalizations;
+    final hasUpdate =
+        widget.profile.url != profile.url ||
+        widget.profile.ageSecretKey != profile.ageSecretKey;
+    if (_fileData != null) {
+      if (profile.type == ProfileType.url && _autoUpdate) {
+        final res = await dialogs.showMessage(
+          title: appLocalizations.tip,
+          message: TextSpan(text: appLocalizations.profileHasUpdate),
+        );
+        if (res == true) {
+          profile = profile.copyWith(autoUpdate: false);
+        }
+      }
+      final savedProfile = await globalState.safeRun(
+        () => profile.saveFile(
+          _fileData!,
+          validate: (path, key) =>
+              ref.read(coreHandlerProvider).validateProfile(path, key),
         ),
       );
-      return true;
-    }, tag: LoadingTag.profiles);
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (ok == true && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.pop(context);
+      if (savedProfile == null) {
+        return;
+      }
+      profilesAction.putProfile(savedProfile);
+    } else if (!hasUpdate) {
+      profilesAction.putProfile(profile);
+    } else {
+      unawaited(
+        globalState.safeRun(() async {
+          await Future.delayed(commonDuration);
+          if (hasUpdate) {
+            await profilesAction.updateProfile(profile);
+          }
+        }),
+      );
+    }
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _setAutoUpdate(bool value) {
+    if (_autoUpdate == value) return;
+    setState(() {
+      _autoUpdate = value;
+    });
+  }
+
+  Future<void> _handleSaveEdit(BuildContext context, String data) async {
+    final message = await globalState.safeRun<String>(() async {
+      final message = await ref
+          .read(profilesActionProvider.notifier)
+          .validateConfigWithData(data);
+      return message;
+    }, silence: false);
+    if (message?.isNotEmpty == true) {
+      unawaited(
+        dialogs.showMessage(
+          title: currentAppLocalizations.tip,
+          message: TextSpan(text: message),
+        ),
+      );
+      return;
+    }
+    if (context.mounted) {
+      Navigator.of(context).pop(data);
+    }
+  }
+
+  Future<void> _editProfileFile() async {
+    final title = widget.profile.label.takeFirstValid([
+      widget.profile.id.toString(),
+    ]);
+    final editorPage = EditorPage(
+      title: title,
+      load: () async => _rawText ??=
+          await readTextFileTask(
+            await appPath.getProfilePath(widget.profile.id.toString()),
+          ) ??
+          '',
+      onSave: (context, _, content) => _handleSaveEdit(context, content),
+      onPop: (context, _, content) async {
+        if (content == _rawText) {
+          return true;
+        }
+        final res = await dialogs.showMessage(
+          title: title,
+          message: TextSpan(text: context.appLocalizations.hasCacheChange),
+        );
+        if (res == true && context.mounted) {
+          unawaited(_handleSaveEdit(context, content));
+        } else {
+          return true;
+        }
+        return false;
+      },
+    );
+    final data = await BaseNavigator.push<String>(context, editorPage);
+    if (data == null) {
+      return;
+    }
+    _rawText = data;
+    _fileData = Uint8List.fromList(utf8.encode(data));
+    _fileInfoNotifier.value = FileInfo(
+      size: _fileData?.length ?? 0,
+      lastModified: DateTime.now(),
+    );
+  }
+
+  Future<void> _uploadProfileFile() async {
+    final platformFile = await globalState.safeRun(picker.pickerFile);
+    if (platformFile == null) return;
+    _fileData = await platformFile.readBytes();
+    if (!mounted) {
+      return;
+    }
+    _fileInfoNotifier.value = FileInfo(
+      size: _fileData?.length ?? 0,
+      lastModified: DateTime.now(),
+    );
+  }
+
+  Future<void> _handleBack() async {
+    final appLocalizations = context.appLocalizations;
+    final res = await dialogs.showMessage(
+      title: appLocalizations.tip,
+      message: TextSpan(text: appLocalizations.fileIsUpdate),
+    );
+    if (res == true) {
+      unawaited(_handleConfirm());
+    } else {
+      if (mounted) {
+        Navigator.of(context).pop();
+      }
     }
   }
 
   @override
+  void dispose() {
+    _labelController.dispose();
+    _urlController.dispose();
+    _airportUrlController.dispose();
+    _ageSecretKeyController.dispose();
+    _fileInfoNotifier.dispose();
+    _autoUpdateDurationController.dispose();
+    super.dispose();
+    _setupAction.autoApplyProfile();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final items = [
-      ListItem(
-        title: TextFormField(
-          initialValue: _label,
-          textInputAction: TextInputAction.next,
-          inputFormatters: TextInputLimits.limit(TextInputLimits.name),
-          decoration: InputDecoration(labelText: l.name),
-          validator: (value) => value == null || value.trim().isEmpty
-              ? l.profileNameNullValidationDesc
-              : null,
-          onSaved: (value) => _label = value!.trim(),
+    final appLocalizations = context.appLocalizations;
+    final items = <Widget>[
+      _ProfileNameField(controller: _labelController),
+      if (widget.profile.type == ProfileType.url) ...[
+        _ProfileUrlField(controller: _urlController),
+        _AirportUrlField(controller: _airportUrlController),
+      ],
+      if (widget.profile.type != ProfileType.custom)
+        _AgeSecretKeyField(controller: _ageSecretKeyController),
+      if (widget.profile.type == ProfileType.url) ...[
+        ListItem.toggle(
+          title: Text(appLocalizations.autoUpdate),
+          value: _autoUpdate,
+          onChanged: _setAutoUpdate,
         ),
-      ),
-      ListItem(
-        title: TextFormField(
-          textInputAction: TextInputAction.next,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          enableSuggestions: false,
-          inputFormatters: TextInputLimits.limit(TextInputLimits.url),
-          decoration: InputDecoration(
-            labelText: l.url,
-            helperText: l.subscriptionKeepUrl,
-            helperMaxLines: 3,
-          ),
-          validator: (value) =>
-              value == null || value.trim().isEmpty || value.isSubscriptionUrl
-              ? null
-              : l.profileUrlInvalidValidationDesc,
-          onSaved: (value) => _replacement = value!.trim(),
-        ),
-      ),
-      ListItem(
-        title: TextFormField(
-          initialValue: _airport,
-          keyboardType: TextInputType.url,
-          inputFormatters: TextInputLimits.limit(TextInputLimits.url),
-          decoration: InputDecoration(
-            labelText: l.airportUrl,
-            hintText: l.optional,
-            helperText: l.publicAirportHint,
-            helperMaxLines: 3,
-          ),
-          validator: (value) =>
-              value == null || value.trim().isEmpty || value.isSubscriptionUrl
-              ? null
-              : l.airportUrlInvalidValidationDesc,
-          onSaved: (value) => _airport = value!.trim(),
-        ),
-      ),
-      if (widget.client.service?.supportsDnsOverrides == true)
-        ListItem.open(
-          title: const Text('DNS'),
-          leading: const GlyphIcon(AppGlyphs.dns),
-          widget: DnsView(client: widget.client, profileId: widget.profile.id),
-        ),
-      if (widget.client.service?.supportsAddedRules == true)
-        ListItem.open(
-          title: Text(l.addedRules),
-          leading: const GlyphIcon(AppGlyphs.rules),
-          widget: AddedRulesView(
-            client: widget.client,
-            profileId: widget.profile.id,
-          ),
-        ),
-      ListItem.toggle(
-        title: Text(l.autoUpdate),
-        value: _auto,
-        onChanged: (value) => setState(() => _auto = value),
-      ),
-      if (_auto)
-        ListItem(
-          title: TextFormField(
-            initialValue: _minutes.toString(),
-            keyboardType: TextInputType.number,
-            inputFormatters: TextInputLimits.digitsOnly(
-              TextInputLimits.interval,
-            ),
-            decoration: InputDecoration(labelText: l.autoUpdateInterval),
-            validator: (value) {
-              final minutes = int.tryParse(value ?? '') ?? 0;
-              return minutes > 0 && minutes <= 0xffffffff
-                  ? null
-                  : l.profileAutoUpdateIntervalInvalidValidationDesc;
-            },
-            onSaved: (value) => _minutes = int.parse(value!),
-          ),
+        if (_autoUpdate)
+          _AutoUpdateIntervalField(controller: _autoUpdateDurationController),
+      ],
+      if (widget.profile.type != ProfileType.custom)
+        _ProfileFileItem(
+          fileInfoNotifier: _fileInfoNotifier,
+          onEdit: _editProfileFile,
+          onUpload: _uploadProfileFile,
         ),
     ];
-    return CommonScaffold(
-      title: l.edit,
-      isLoading: _saving,
-      iconActions: [
-        IconButtonData(
-          glyph: AppGlyphs.check,
-          onPressed: _save,
-          tooltip: l.save,
-        ),
-      ],
-      body: Form(
-        key: _formKey,
-        child: Builder(
-          builder: (context) => SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: context.contentTopPadding,
-              bottom: BottomInsetScope.of(context) + 16,
+    return FocusTraversalGroup(
+      policy: PageTraversalPolicy(),
+      child: PageFocusScope(
+        child: CommonPopScope(
+          onPop: (context) {
+            if (_fileData == null) {
+              return true;
+            }
+            _handleBack();
+            return false;
+          },
+          child: CommonScaffold(
+            title: appLocalizations.edit,
+            iconActions: [
+              IconButtonData(
+                glyph: AppGlyphs.check,
+                onPressed: _handleConfirm,
+                tooltip: appLocalizations.save,
+              ),
+            ],
+            body: Form(
+              key: _formKey,
+              child: Builder(
+                builder: (context) => ListView.separated(
+                  padding: kMaterialListPadding.copyWith(
+                    top: context.contentTopPadding,
+                    bottom: BottomInsetScope.of(context) + 16,
+                  ),
+                  itemBuilder: (_, index) {
+                    return items[index];
+                  },
+                  separatorBuilder: (_, _) {
+                    return const SizedBox(height: 24);
+                  },
+                  itemCount: items.length,
+                ),
+              ),
             ),
-            child: Column(spacing: 24, children: items),
           ),
         ),
       ),
+    );
+  }
+}
+
+String? validateProfileName(AppLocalizations appLocalizations, String? value) {
+  if (value == null || value.isEmpty) {
+    return appLocalizations.profileNameNullValidationDesc;
+  }
+  return null;
+}
+
+Future<void> renameProfile(
+  BuildContext context,
+  WidgetRef ref,
+  Profile profile, {
+  bool selectAll = false,
+}) async {
+  final appLocalizations = context.appLocalizations;
+  final profilesAction = ref.read(profilesActionProvider.notifier);
+  final label = await dialogs.showCommonDialog<String>(
+    child: InputDialog(
+      title: appLocalizations.rename,
+      labelText: appLocalizations.name,
+      value: profile.label,
+      selectAll: selectAll,
+      inputFormatters: TextInputLimits.limit(TextInputLimits.name),
+      validator: (value) => validateProfileName(appLocalizations, value),
+    ),
+  );
+  if (label == null || label == profile.label) {
+    return;
+  }
+  profilesAction.putProfile(profile.copyWith(label: label));
+}
+
+class _ProfileNameField extends StatelessWidget {
+  const _ProfileNameField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ListItem(
+      title: TextFormField(
+        textInputAction: TextInputAction.next,
+        controller: controller,
+        inputFormatters: TextInputLimits.limit(TextInputLimits.name),
+        decoration: InputDecoration(labelText: appLocalizations.name),
+        validator: (value) => validateProfileName(appLocalizations, value),
+      ),
+    );
+  }
+}
+
+class _ProfileUrlField extends StatelessWidget {
+  const _ProfileUrlField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ListItem(
+      title: TextFormField(
+        textInputAction: TextInputAction.next,
+        keyboardType: TextInputType.url,
+        controller: controller,
+        inputFormatters: TextInputLimits.limit(TextInputLimits.url),
+        maxLines: 5,
+        minLines: 1,
+        decoration: InputDecoration(labelText: appLocalizations.url),
+        validator: (String? value) {
+          if (value == null || value.isEmpty) {
+            return appLocalizations.profileUrlNullValidationDesc;
+          }
+          if (!value.isUrl) {
+            return appLocalizations.profileUrlInvalidValidationDesc;
+          }
+          return null;
+        },
+      ),
+    );
+  }
+}
+
+class _AirportUrlField extends StatelessWidget {
+  const _AirportUrlField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ListItem(
+      title: TextFormField(
+        textInputAction: TextInputAction.next,
+        keyboardType: TextInputType.url,
+        controller: controller,
+        inputFormatters: TextInputLimits.limit(TextInputLimits.url),
+        decoration: InputDecoration(
+          labelText: appLocalizations.airportUrl,
+          hintText: appLocalizations.optional,
+        ),
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) return null;
+          final uri = value.trim().webUri;
+          if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+            return appLocalizations.airportUrlInvalidValidationDesc;
+          }
+          return null;
+        },
+      ),
+    );
+  }
+}
+
+class _AgeSecretKeyField extends StatelessWidget {
+  const _AgeSecretKeyField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ListItem(
+      title: SecretTextFormField(
+        textInputAction: TextInputAction.next,
+        controller: controller,
+        maxLines: 5,
+        decoration: InputDecoration(
+          labelText: appLocalizations.ageSecretKey,
+          hintText: appLocalizations.optional,
+        ),
+      ),
+    );
+  }
+}
+
+class _AutoUpdateIntervalField extends StatelessWidget {
+  const _AutoUpdateIntervalField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ListItem(
+      title: TextFormField(
+        textInputAction: TextInputAction.next,
+        controller: controller,
+        inputFormatters: TextInputLimits.digitsOnly(TextInputLimits.interval),
+        decoration: InputDecoration(
+          labelText: appLocalizations.autoUpdateInterval,
+        ),
+        validator: (String? value) {
+          if (value == null || value.isEmpty) {
+            return appLocalizations.profileAutoUpdateIntervalNullValidationDesc;
+          }
+          try {
+            int.parse(value);
+          } catch (_) {
+            return appLocalizations
+                .profileAutoUpdateIntervalInvalidValidationDesc;
+          }
+          return null;
+        },
+      ),
+    );
+  }
+}
+
+class _ProfileFileItem extends StatelessWidget {
+  const _ProfileFileItem({
+    required this.fileInfoNotifier,
+    required this.onEdit,
+    required this.onUpload,
+  });
+
+  final ValueNotifier<FileInfo?> fileInfoNotifier;
+  final VoidCallback onEdit;
+  final VoidCallback onUpload;
+
+  Widget _buildSubtitle(BuildContext context, FileInfo fileInfo) {
+    final style = context.listCaptionStyle;
+    final lastModified = fileInfo.lastModified;
+    if (lastModified == null) {
+      return Text(context.appLocalizations.unknown, style: style);
+    }
+    return LastUpdateTimeText(lastUpdateDate: lastModified, style: style);
+  }
+
+  List<CommonPopupMenuItem> _menuItems(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return [
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.edit,
+        label: appLocalizations.edit,
+        onPressed: onEdit,
+      ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.upload,
+        label: appLocalizations.upload,
+        onPressed: onUpload,
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final appLocalizations = context.appLocalizations;
+    return ValueListenableBuilder<FileInfo?>(
+      valueListenable: fileInfoNotifier,
+      builder: (context, fileInfo, _) {
+        return FadeThroughBox(
+          alignment: Alignment.centerLeft,
+          child: fileInfo == null
+              ? Container()
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ItemPositionProvider(
+                    position: ItemPosition.startAndEnd,
+                    child: ContextMenuRegion(
+                      menuItems: _menuItems(context),
+                      child: DecorationListItem(
+                        contentPadding: const EdgeInsets.only(left: 16),
+                        title: Text(appLocalizations.profile),
+                        subtitle: _buildSubtitle(context, fileInfo),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              fileInfo.size.traffic.show,
+                              style: context.listCaptionStyle,
+                            ),
+                            const DisclosureIndicator(),
+                          ],
+                        ),
+                        onPressed: onEdit,
+                      ),
+                    ),
+                  ),
+                ),
+        );
+      },
     );
   }
 }

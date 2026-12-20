@@ -1,1 +1,1 @@
-export 'tray_web.dart';
+export 'tray_native.dart' if (dart.library.js_interop) 'tray_web.dart';

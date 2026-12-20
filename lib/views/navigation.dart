@@ -58,6 +58,21 @@ class Navigation implements NavigationPort {
         modes: [NavigationItemMode.moreFull],
       ),
       NavigationItem(
+        glyph: AppGlyphs.resources,
+        label: PageLabel.resources,
+        builder: (_) =>
+            const ResourcesView(key: GlobalObjectKey(PageLabel.resources)),
+        modes: [NavigationItemMode.more],
+      ),
+      NavigationItem(
+        glyph: AppGlyphs.logs,
+        label: PageLabel.logs,
+        builder: (_) => const LogsView(key: GlobalObjectKey(PageLabel.logs)),
+        modes: openLogs
+            ? [NavigationItemMode.desktop, NavigationItemMode.more]
+            : [],
+      ),
+      NavigationItem(
         glyph: AppGlyphs.tools,
         label: PageLabel.tools,
         builder: (_) => const ToolsView(key: GlobalObjectKey(PageLabel.tools)),

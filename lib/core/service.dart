@@ -1,4 +1,1 @@
-import 'package:funclash/core/interface.dart';
-import 'package:funclash/remote/device.dart';
-
-CoreHandlerInterface get coreService => panelCoreClient;
+export 'service_native.dart' if (dart.library.js_interop) 'service_web.dart';

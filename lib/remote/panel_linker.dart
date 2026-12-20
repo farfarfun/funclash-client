@@ -10,11 +10,11 @@ typedef PanelDial = Future<PanelSocket> Function(Uri bridge);
 /// Takes a panel from the page it was served on to a linked Core client.
 final class PanelLinker {
   PanelLinker(this._client, {PanelDial? dial, Uri? page})
-    : _dial = dial,
+    : _dial = dial ?? dialPanel,
       _page = page;
 
   final PanelCoreClient _client;
-  final PanelDial? _dial;
+  final PanelDial _dial;
   final Uri? _page;
 
   Future<PanelLinkResult> link({bool requireService = false}) async {
@@ -23,12 +23,7 @@ final class PanelLinker {
     if (token.isEmpty) {
       return const PanelRefused(PanelRejectReason.badToken);
     }
-    if (serviceAddress(page.toString()) == null) {
-      return const PanelRefused(PanelRejectReason.malformed);
-    }
-    final address = bridgeBeside(page);
-    final pin = Uri.splitQueryString(page.fragment)['sha256'];
-    final dial = _dial?.call(address) ?? dialPanel(address, pin);
+    final dial = _dial(bridgeBeside(page));
     final socket = await dial.timeout(
       panelHandshakeTimeout,
       onTimeout: () {
@@ -48,7 +43,6 @@ final class PanelLinker {
           return const PanelRefused(PanelRejectReason.protocolMismatch);
         }
         await _client.bind(session, service: service);
-        _client.origin = page.origin;
       } catch (_) {
         await session.close();
         rethrow;

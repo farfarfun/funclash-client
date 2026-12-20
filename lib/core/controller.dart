@@ -12,18 +12,23 @@ import 'package:path/path.dart';
 
 class CoreController {
   static CoreController? _instance;
-  final CoreHandlerInterface? _override;
-  CoreHandlerInterface get _interface => _override ?? coreService;
+  late CoreHandlerInterface _interface;
 
-  CoreController._internal() : _override = null;
+  CoreController._internal() {
+    if (system.isAndroid) {
+      _interface = coreLib!;
+    } else {
+      _interface = coreService!;
+    }
+  }
 
   @visibleForTesting
-  CoreController.test(this._override) {
+  CoreController.test(this._interface) {
     _instance = this;
   }
 
   @visibleForTesting
-  CoreController.scoped(this._override);
+  CoreController.scoped(this._interface);
 
   @visibleForTesting
   static void resetInstance() {

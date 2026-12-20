@@ -1,0 +1,740 @@
+{
+  "schemaVersion": 2,
+  "versions": [
+    {
+      "version": "1.2.0",
+      "tag": "v1.2.0",
+      "date": "2026-12-17",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "2b6d6b0",
+              "scope": "panel",
+              "text": "Manage several FunClash servers from one phone, desktop or browser, switch subscriptions and proxies, and start or stop selected hosts together."
+            },
+            {
+              "id": "8992130",
+              "scope": "core",
+              "text": "Add a standalone Rust service for the Flutter panel"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "6adcc58",
+              "scope": "ui",
+              "text": "Open the FunRoute project from the About page"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.4",
+      "tag": "v1.1.4",
+      "date": "2026-12-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "62b7916",
+              "scope": "ui",
+              "text": "Clearer transfer rates, traffic totals and subscription details, with proxy cards that adapt to larger text"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "64cee6a",
+              "scope": "core",
+              "text": "Smaller native core with FunRoute 0.3.3 and improved connection cleanup"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.3",
+      "tag": "v1.1.3",
+      "date": "2026-12-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "cc599be",
+              "scope": "core",
+              "text": "Update FunRoute to v0.3.2 with adaptive TCP buffering, improved QUIC and DNS support, and direct loading of the bundled GeoIP database. Keep existing controller access and TUN routing defaults."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.2",
+      "tag": "v1.1.2",
+      "date": "2026-12-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "708499f",
+              "scope": "ui",
+              "text": "See download and upload speeds separately, track subscription usage, spot the selected proxy more easily, and browse Tools in two columns on wide screens."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.1",
+      "tag": "v1.1.1",
+      "date": "2026-12-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "bf016e5",
+              "scope": "core",
+              "text": "Preserve subscription routing rules, accept legacy Hysteria port aliases and use the bundled GeoIP data when the default database is incompatible."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.0",
+      "tag": "v1.1.0",
+      "date": "2026-12-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "5f90b10",
+              "scope": "core",
+              "text": "Switch the proxy engine to FunRoute"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "512914e",
+              "scope": "windows",
+              "text": "Restore Windows x64 installer and portable builds when the runner lacks unzip."
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "553e942",
+              "scope": "build",
+              "text": "Reduce download and installation sizes while keeping the built-in web panel and offline routing data."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.30",
+      "tag": "v1.0.30",
+      "date": "2026-12-13",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "11db216",
+              "scope": "profiles",
+              "text": "Import large subscriptions and apply routing rules faster. Keep the active configuration when a profile reload fails validation."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.29",
+      "tag": "v1.0.29",
+      "date": "2026-12-05",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "371eb45",
+              "scope": "panel",
+              "text": "Change default remote panel port to 8818"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.28",
+      "tag": "v1.0.28",
+      "date": "2026-12-05",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "5361033",
+              "scope": "core,panel",
+              "text": "Avoid lazily initializing panelHost inside updateConfig"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.27",
+      "tag": "v1.0.27",
+      "date": "2026-12-05",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "9ad431b",
+              "scope": "core,panel",
+              "text": "Keep LAN panel reachable when TUN is enabled"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.26",
+      "tag": "v1.0.26",
+      "date": "2026-12-01",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "fea4cfb",
+              "scope": "ci,android",
+              "text": "Drop NDK local-cache and pin NDK env vars to r28c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.25",
+      "tag": "v1.0.25",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "50c4e13",
+              "scope": "ci,build",
+              "text": "Run command -v via sh on Linux and pass macos_arch via user_defines"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.24",
+      "tag": "v1.0.24",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "1.0.23",
+      "tag": "v1.0.23",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "1.0.22",
+      "tag": "v1.0.22",
+      "date": "2026-11-30",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "41dcde2",
+              "scope": "icons",
+              "text": "Refresh app icons across Android, macOS, Windows, Linux, and Web using the gradient brand icon style"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.21",
+      "tag": "v1.0.21",
+      "date": "2026-11-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "edab352",
+              "scope": "ui",
+              "text": "Show the service start/stop control globally in the desktop sidebar footer and across all mobile navigation tabs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.20",
+      "tag": "v1.0.20",
+      "date": "2026-11-23",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "1.0.19",
+      "tag": "v1.0.19",
+      "date": "2026-11-21",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "0018562",
+              "scope": "core,panel,ui",
+              "text": "Improve proxy list, dashboard, event queue, and remote panel performance"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.18",
+      "tag": "v1.0.18",
+      "date": "2026-11-19",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "500578d",
+              "scope": "android",
+              "text": "Keep hidden apps in routing lists and refresh VPN app names when packages change"
+            },
+            {
+              "id": "1c942c8",
+              "scope": "panel",
+              "text": "Report settings save failures, end file operations after a disconnect, and prevent duplicate profile IDs"
+            },
+            {
+              "id": "8330825",
+              "scope": "backup",
+              "text": "Back up required local files, restore imported icon sets, and reduce memory use during WebDAV transfers"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "6338efa",
+              "scope": "core",
+              "text": "Make the dashboard connection count cheaper to refresh"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.17",
+      "tag": "v1.0.17",
+      "date": "2026-11-10",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "130b906",
+              "scope": "linux",
+              "text": "Restore Linux builds with current Ayatana AppIndicator headers"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.16",
+      "tag": "v1.0.16",
+      "date": "2026-11-10",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "3cd7589",
+              "scope": "android",
+              "text": "Sign Android releases with a fixed certificate and reject key changes"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.15",
+      "tag": "v1.0.15",
+      "date": "2026-11-07",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "ceb6cfc",
+              "scope": "profiles",
+              "text": "Add provider website links to subscriptions, link the FunClash package page, and preserve newer edits during refresh."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.14",
+      "tag": "v1.0.14",
+      "date": "2026-10-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "1af3a90",
+              "scope": "theme",
+              "text": "Refine desktop and web colors with neutral surfaces, clearer status text, and softer chart fills"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.13",
+      "tag": "v1.0.13",
+      "date": "2026-10-25",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "6701929",
+              "scope": "packaging",
+              "text": "Reduce Windows and Linux DEB downloads with stronger compression while preserving all offline features"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.12",
+      "tag": "v1.0.12",
+      "date": "2026-10-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "cd2df0b",
+              "scope": "panel",
+              "text": "Reduce Web panel and desktop downloads while preserving offline panel access and native geographic databases"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.11",
+      "tag": "v1.0.11",
+      "date": "2026-10-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "fb5806f",
+              "scope": "ci",
+              "text": "Restore release builds for headless Linux and the bundled Web panel"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.10",
+      "tag": "v1.0.10",
+      "date": "2026-10-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "5aaf95a",
+              "scope": "linux",
+              "text": "Run FunClash on headless Linux with bundled Web assets and panel/LAN access enabled on first installation"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.9",
+      "tag": "v1.0.9",
+      "date": "2026-10-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "80806cc",
+              "scope": "panel",
+              "text": "Fix web panel start/stop, configuration and refresh; update stale panel assets and cached logos after desktop upgrades"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.8",
+      "tag": "v1.0.8",
+      "date": "2026-10-23",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "24025f4",
+              "scope": "panel,icons",
+              "text": "Fix remote panel profile loading, remove its PRE banner, and enlarge and unify app icons. The web panel now requires current Chrome or Edge."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.7",
+      "tag": "v1.0.7",
+      "date": "2026-10-23",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "fcecac3",
+              "scope": "panel",
+              "text": "Fix the remote panel opening to a blank screen"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.6",
+      "tag": "v1.0.6",
+      "date": "2026-10-19",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "6efa130",
+              "scope": "panel",
+              "text": "Fix the remote panel opening as a blank page"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "9fc21a5",
+              "scope": "connection",
+              "text": "Smoother connections list on devices with many connections"
+            },
+            {
+              "id": "2db8cbb",
+              "scope": "proxies",
+              "text": "Faster proxy list sorting and delay display on large profiles"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.5",
+      "tag": "v1.0.5",
+      "date": "2026-10-17",
+      "prerelease": false,
+      "groups": []
+    },
+    {
+      "version": "1.0.4",
+      "tag": "v1.0.4",
+      "date": "2026-10-17",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "b810c33",
+              "scope": "docs",
+              "text": "The README now shows the real interface, refreshed on every release"
+            },
+            {
+              "id": "59b16e4",
+              "scope": "remote",
+              "text": "The remote panel can now change settings and open profile files"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.3",
+      "tag": "v1.0.3",
+      "date": "2026-10-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "b1100f0",
+              "scope": "remote",
+              "text": "The remote panel can now read and write the desktop's data"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.2",
+      "tag": "v1.0.2",
+      "date": "2026-10-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "a751b61",
+              "scope": "ui",
+              "text": "A new app icon"
+            },
+            {
+              "id": "7bfb6af",
+              "scope": "remote",
+              "text": "Turning on the remote panel now installs it for you"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "tag": "v1.0.1",
+      "date": "2026-10-16",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "bcf1176",
+              "scope": "remote",
+              "text": "Remote panel: open the desktop app from a browser on your network"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0.0",
+      "tag": "v1.0.0",
+      "date": "2026-10-15",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "breaking",
+          "entries": [
+            {
+              "id": "b90568f",
+              "text": "Rename the binaries, services and sockets to FunClash"
+            },
+            {
+              "id": "70ab975",
+              "scope": "android",
+              "text": "Move the app to com.farfarfun.funclash"
+            },
+            {
+              "id": "47dd568",
+              "text": "Rename the Dart package to funclash"
+            },
+            {
+              "id": "2930f61",
+              "scope": "changelog",
+              "text": "Reset the changelog to a funclash baseline"
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "e1526f2",
+              "scope": "site",
+              "text": "Look the Debian package up under the name it ships as"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+core_dir: core
+core_name: FunClashCore
+output_dir: libclash
+helper_dir: platform/services/helper
+helper_name: FunClashHelperService

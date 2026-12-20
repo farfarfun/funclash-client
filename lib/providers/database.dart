@@ -1,5 +1,3 @@
-import 'package:funclash/remote/device.dart';
-
 import 'dart:async';
 
 import 'package:collection/collection.dart';
@@ -151,40 +149,183 @@ Stream<int> proxyGroupsCount(Ref ref, int profileId) {
 
 @Riverpod(keepAlive: true)
 class Profiles extends _$Profiles {
+  late final _writes = _Writes(_reread);
+
   @override
-  List<Profile> build() => const [];
-
-  void sync(List<Profile> profiles) {
-    final byId = {for (final profile in profiles) profile.id: profile};
-    state = [
-      for (final current in state)
-        if (byId.remove(current.id) case final profile?)
-          profile.copyWith(
-            currentGroupName: current.currentGroupName,
-            unfoldSet: current.unfoldSet,
-          ),
-      ...byId.values,
-    ];
+  List<Profile> build() {
+    ref.listen(profilesStreamProvider, (_, next) {
+      if (_writes.admit()) {
+        state = next.value ?? [];
+      }
+    });
+    return ref.read(profilesStreamProvider).value ?? [];
   }
 
-  void reorder(List<Profile> profiles) => state = List.unmodifiable(profiles);
+  void _reread() {
+    database.profilesDao.query().get().then((rows) {
+      if (ref.mounted && _writes.admit()) {
+        state = rows;
+      }
+    }, onError: _reportReread);
+  }
 
+  void _optimistic(List<Profile> next, FutureOr<void> Function() action) {
+    unawaited(
+      _optimisticAsync(next, action).catchError(_reportOptimisticFailure),
+    );
+  }
+
+  var _queue = Future<void>.value();
+
+  /// Writes run in turn and each writes the rows as the state holds them then,
+  /// so a put issued before a rewrite landed writes it along, not over it.
+  Future<void> _serial(Future<void> Function() write) {
+    final run = _queue.then((_) => write());
+    _queue = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
+
+  Future<void> _putLatest(Iterable<int> ids) async {
+    for (final id in ids) {
+      if (state.getProfile(id) case final profile?) {
+        await database.profiles.put(profile.toCompanion());
+      }
+    }
+  }
+
+  Future<void> _optimisticAsync(
+    List<Profile> next,
+    FutureOr<void> Function() action,
+  ) {
+    return _writes.track(
+      () => _persistOptimistically(
+        state,
+        next,
+        () => state,
+        (v) => state = v,
+        action,
+      ),
+    );
+  }
+
+  Profile labeled(Profile profile) => state.optimizeLabel(profile);
+
+  /// A new provider label follows into custom profiles whatever path set it.
   void put(Profile profile) {
-    state = [
-      for (final current in state) current.id == profile.id ? profile : current,
+    final newProfile = labeled(profile);
+    final previousLabel = state.getProfile(profile.id)?.realLabel;
+    var next = state.copyAndPut(newProfile, (item) => item.id == newProfile.id);
+    if (newProfile.type == ProfileType.custom ||
+        previousLabel == null ||
+        previousLabel == newProfile.realLabel) {
+      _optimistic(next, () => _serial(() => _putLatest([newProfile.id])));
+      return;
+    }
+    final names = {previousLabel: newProfile.realLabel};
+    final users = [
+      for (final item in next)
+        if (item.type == ProfileType.custom)
+          if (item.copyWith(
+                overrides: item.overrides.renamedProxyProviders(names),
+              )
+              case final user when user != item)
+            user,
     ];
+    for (final user in users) {
+      next = next.copyAndPut(user, (item) => item.id == user.id);
+    }
+    _optimistic(
+      next,
+      () => _serial(
+        () => database.transaction(() async {
+          await database.proxyGroupsDao.renameUse(
+            await database.profilesDao.customIds().get(),
+            oldName: previousLabel,
+            newName: newProfile.realLabel,
+          );
+          await _putLatest([for (final user in users) user.id, newProfile.id]);
+        }),
+      ),
+    );
   }
 
-  void updateProfile(int id, Profile Function(Profile) update) {
-    final profile = state.getProfile(id);
-    if (profile != null) put(update(profile));
-  }
-
+  /// Applies the changes [body] returns to the state too, so a put landing
+  /// before the rows read back writes them rather than the profile as it was.
   Future<void> rewriteCustom(
-    Future<Map<int, Profile Function(Profile)>> Function() body,
-  ) => throw UnsupportedError('Remote profiles are owned by the host');
+    Future<Map<int, Profile Function(Profile profile)>> Function() body,
+  ) {
+    return _writes.track(() async {
+      (List<Profile>, List<Profile>)? applied;
+      try {
+        await _serial(
+          () => database.transaction(() async {
+            final changes = await body();
+            final current = state;
+            final next = [
+              for (final item in current) changes[item.id]?.call(item) ?? item,
+            ];
+            applied = (current, next);
+            state = next;
+            for (final (index, item) in next.indexed) {
+              if (item != current[index]) {
+                await database.profiles.put(item.toCompanion());
+              }
+            }
+            for (final MapEntry(key: id, value: change) in changes.entries) {
+              if (current.getProfile(id) != null) {
+                continue;
+              }
+              if (await database.profilesDao.get(id) case final row?) {
+                if (change(row) case final changed when changed != row) {
+                  await database.profiles.put(changed.toCompanion());
+                }
+              }
+            }
+          }),
+        );
+      } catch (e, s) {
+        if (applied case (
+          final previous,
+          final next,
+        ) when identical(state, next)) {
+          state = previous;
+        }
+        Error.throwWithStackTrace(e, s);
+      }
+    });
+  }
 
-  Future<void> del(int id) => panelCoreClient.deleteSubscription(id);
+  Future<void> del(int id) {
+    return _optimisticAsync(
+      state.where((e) => e.id != id).toList(),
+      () => _serial(() => database.deleteProfile(id)),
+    );
+  }
+
+  void updateProfile(int profileId, Profile Function(Profile profile) builder) {
+    final index = state.indexWhere((element) => element.id == profileId);
+    if (index == -1) return;
+    final newProfile = builder(state[index]);
+    if (newProfile == state[index]) return;
+    final next = List<Profile>.from(state);
+    next[index] = newProfile;
+    _optimistic(next, () => _serial(() => _putLatest([profileId])));
+  }
+
+  void reorder(List<Profile> profiles) {
+    final next = List<Profile>.from(profiles);
+    final moved = <int>[];
+    next.forEachIndexed((index, item) {
+      if (item.order != index) {
+        next[index] = item.copyWith(order: index);
+        moved.add(item.id);
+      }
+    });
+    _optimistic(
+      next,
+      () => _serial(() => database.transaction(() => _putLatest(moved))),
+    );
+  }
 
   @override
   bool updateShouldNotify(List<Profile> previous, List<Profile> next) {

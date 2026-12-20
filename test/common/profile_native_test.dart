@@ -1,0 +1,105 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart';
+import 'package:funclash/enum/enum.dart';
+import 'package:funclash/models/models.dart';
+import 'package:funclash/providers/state.dart';
+import 'package:yaml/yaml.dart';
+
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
+void main() {
+  test('native profile output matches the panel preview and digest', () async {
+    const profile = MakeRealProfileState(
+      profilesPath: '/profiles',
+      profileId: 42,
+      rawConfig: {
+        'rules': ['MATCH,FIRST', ' match , 香港 ', 'MATCH, '],
+        'proxies': [
+          {'name': '01', 'type': 'ss', 'port': 443, 'udp': true},
+        ],
+        'certificate': 'first\nsecond\n',
+      },
+      realPatchConfig: PatchClashConfig(),
+      defaultUA: 'test',
+      appendSystemDns: true,
+      proxyGroups: [],
+      rules: [],
+      addedRules: [
+        Rule(
+          ruleAction: RuleAction.IP_CIDR,
+          content: '10.0.0.0/8',
+          ruleTarget: 'match',
+          src: true,
+          noResolve: true,
+        ),
+        Rule(content: 'MATCH', ruleTarget: 'DIRECT'),
+      ],
+      safeMode: true,
+    );
+    expect(isRustRuntimeReady, isFalse);
+    final preview = await makeRealProfileTask(profile);
+    await initEditorNative();
+    expect(isRustRuntimeReady, isTrue);
+    final names = ['DIRECT', 'JP', 'JP-01', 'JP', '香港', '香港', 'GLOBAL'];
+    final taken = {...reservedCustomProxyNames};
+    expect(await allocateProxyNames(names: names, reserved: taken.toList()), [
+      for (final name in names) freeProxyName(name, taken),
+    ]);
+    final result = await makeRealProfileTask(profile);
+    expect(result, preview);
+    final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
+    expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');
+    expect(rules[1], 'DOMAIN,MATCH,DIRECT');
+    final custom = await makeRealProfileTask(
+      profile.copyWith(
+        rules: const [Rule(ruleAction: RuleAction.MATCH, ruleTarget: 'DIRECT')],
+      ),
+    );
+    expect((loadYaml(custom.yaml) as YamlMap)['rules'], ['MATCH,DIRECT']);
+
+    final dir = Directory.systemTemp.createTempSync('profile_output');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/config.yaml.pending');
+    for (final input in [
+      profile,
+      profile.copyWith(matchTarget: '  🌐 "Example"  '),
+      profile.copyWith(rawConfig: const {'proxies': []}, addedRules: const []),
+      profile.copyWith(
+        rawConfig: const {
+          'before': true,
+          'rules': [''],
+          'after': 2,
+        },
+      ),
+      profile.copyWith(
+        rules: const [Rule(ruleAction: RuleAction.MATCH, ruleTarget: 'DIRECT')],
+      ),
+    ]) {
+      final expected = await makeRealProfileTask(input);
+      final output = await prepareProfileFileTask(input);
+      try {
+        expect(output.dispose, isNotNull);
+        expect(output.md5, expected.md5);
+        await output.write(file.path);
+        expect(file.readAsStringSync(), expected.yaml);
+      } finally {
+        output.dispose?.call();
+      }
+    }
+    final multiline = profile.copyWith(
+      rawConfig: const {
+        'rules': ['DOMAIN,one\nline,DIRECT', 'MATCH,Proxy'],
+      },
+    );
+    final fallback = await prepareProfileFileTask(multiline);
+    expect(fallback.dispose, isNull);
+    await fallback.write(file.path);
+    expect(
+      file.readAsStringSync(),
+      (await makeRealProfileTask(multiline)).yaml,
+    );
+  });
+}

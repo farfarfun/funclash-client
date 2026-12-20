@@ -6,10 +6,12 @@ import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/dashboard/widget_metrics.dart';
 import 'package:funclash/views/profiles/add.dart';
+import 'package:funclash/views/profiles/custom/custom.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'profile_detail.dart';
 import 'row_card.dart';
 
 const _usageGap = 8.0;
@@ -32,11 +34,10 @@ class ProfilesCard extends ConsumerWidget {
       child: CommonCard(
         radius: DashboardWidgetMetrics.radiusOf(context),
         onPressed: switch (profile) {
-          null => showAddProfilePage,
-          _ =>
-            () => ref
-                .read(currentPageLabelProvider.notifier)
-                .toPage(PageLabel.profiles),
+          null => () => showAddProfilePage(context),
+          Profile(type: ProfileType.custom, :final id) =>
+            () => showCustomProfileSheet(context, id),
+          _ => () => showProfileDetailSheet(context),
         },
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

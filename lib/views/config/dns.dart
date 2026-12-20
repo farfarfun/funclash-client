@@ -2,8 +2,8 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
-import 'package:funclash/remote/panel_core_client.dart';
-import 'package:funclash/state.dart';
+import 'package:funclash/pages/editor.dart';
+import 'package:funclash/providers/state.dart';
 import 'package:funclash/views/config/override.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
@@ -12,138 +12,63 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 part 'dns_fields.dart';
 
-final _editableKeys = {
-  DnsOverrideKey.enable,
-  ...DnsOverrideKey.normalProfileKeys,
-}..remove(DnsOverrideKey.listen);
+_DnsState _patchDns(PatchClashConfig config) =>
+    (model: config.dns, keys: config.dnsOverrideKeys);
 
-class _Draft extends Notifier<_DnsState> {
-  _Draft(this.initial);
+PatchClashConfig _setPatchDns(PatchClashConfig config, _DnsState state) =>
+    config.copyWith(dns: state.model, dnsOverrideKeys: state.keys);
 
-  final _DnsState initial;
+_DnsState _profileDns(ProfileOverrides overrides) =>
+    (model: overrides.dns, keys: overrides.dnsOverrideKeys);
 
-  @override
-  _DnsState build() => initial;
+ProfileOverrides _setProfileDns(ProfileOverrides overrides, _DnsState state) =>
+    overrides.copyWith(dns: state.model, dnsOverrideKeys: state.keys);
 
-  void change(_DnsState next) => state = next;
-}
+String _patchDnsDescription(AppLocalizations l) => l.dnsOverrideDesc;
 
-class _DnsTarget extends OverrideTarget<DnsOverrideKey, Dns> {
-  _DnsTarget(_DnsState initial)
-    : provider = NotifierProvider.autoDispose<_Draft, _DnsState>(
-        () => _Draft(initial),
-      );
-
-  final NotifierProvider<_Draft, _DnsState> provider;
-
-  @override
-  ConfigLabel get description =>
-      (l) => l.profileSettingsDesc;
-
-  @override
-  ConfigLabel get entries =>
-      (l) => l.settingEntries;
-
-  @override
-  ConfigLabel get addEntry =>
-      (l) => l.addSettingEntry;
-
-  @override
-  ProviderListenable<T> select<T>(T Function(_DnsState) select) =>
-      provider.select(select);
-
-  @override
-  _DnsState read(WidgetRef ref) => ref.read(provider);
-
-  @override
-  void update(WidgetRef ref, _DnsState Function(_DnsState) update) =>
-      ref.read(provider.notifier).change(update(read(ref)));
-}
-
-class DnsView extends ConsumerStatefulWidget {
-  const DnsView({super.key, required this.client, required this.profileId});
-
-  final PanelCoreClient client;
-  final int profileId;
-
-  @override
-  ConsumerState<DnsView> createState() => _DnsViewState();
-}
-
-class _DnsViewState extends ConsumerState<DnsView> {
-  _DnsTarget? _target;
-  late int _revision;
-  bool _busy = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final target = await globalState.safeRun(() async {
-      final remote = await widget.client.dnsOverrides(widget.profileId);
-      final keys = _editableKeys
-          .where((k) => remote.dns.containsKey(k.path))
-          .toSet();
-      if (keys.length != remote.dns.length) {
-        throw const FormatException('Unsupported DNS override');
-      }
-      _revision = remote.revision;
-      return _DnsTarget((model: Dns.fromJson(remote.dns), keys: keys));
-    });
-    if (!mounted) return;
-    setState(() {
-      _target = target;
-      _busy = false;
-    });
-  }
-
-  Future<void> _save() async {
-    if (_busy) return;
-    final draft = _target!.read(ref);
-    setState(() => _busy = true);
-    final ok = await globalState.safeRun(() async {
-      await widget.client.setDnsOverrides(
-        widget.profileId,
-        _revision,
-        draft.model.overrideJson(draft.keys, keepEmpty: true),
-      );
-      return true;
-    });
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok == true && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.pop(context);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final target = _target;
-    if (target == null) {
-      return CommonScaffold(
-        title: 'DNS',
-        body: Center(
-          child: _busy
-              ? const CircularProgressIndicator()
-              : TextButton(
-                  onPressed: () {
-                    setState(() => _busy = true);
-                    _load();
-                  },
-                  child: Text(context.appLocalizations.retry),
-                ),
+class DnsView extends OverrideView<DnsOverrideKey, Dns> {
+  /// The keys written over the DNS of every subscription and file profile.
+  const DnsView({super.key})
+    : super(
+        spec: const _DnsOverrideSpec(
+          PatchOverrideTarget(
+            get: _patchDns,
+            set: _setPatchDns,
+            description: _patchDnsDescription,
+          ),
+          keys: DnsOverrideKey.normalProfileKeys,
         ),
       );
-    }
-    return AbsorbPointer(
-      absorbing: _busy,
-      child: OverrideView(
-        spec: _DnsOverrideSpec(target, keys: _editableKeys),
-        onSave: _save,
-      ),
-    );
+
+  DnsView.profile(int profileId, {super.key})
+    : super(
+        spec: _ProfileDnsOverrideSpec(
+          ProfileOverrideTarget(
+            profileId,
+            get: _profileDns,
+            set: _setProfileDns,
+            issues: customProfileIssuesProvider(
+              profileId,
+            ).select((state) => state.dns),
+          ),
+        ),
+      );
+}
+
+class _ProfileDnsOverrideSpec extends _DnsOverrideSpec
+    with OverrideQuickEdit<DnsOverrideKey, Dns> {
+  const _ProfileDnsOverrideSpec(super.target);
+
+  @override
+  String overrideYaml(Dns model, Set<DnsOverrideKey> keys) =>
+      model.overrideYaml(keys);
+
+  @override
+  _DnsState applyOverrideYaml(Dns model, String content) {
+    final result = model.applyOverrideYaml(content);
+    return (model: result.dns, keys: result.keys);
   }
+
+  @override
+  EditorSchema get schema => EditorSchema.dns;
 }

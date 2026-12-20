@@ -18,7 +18,7 @@ class PanelSettings {
     this.token = '',
   });
 
-  PanelSettings.fresh({this.enabled = true, this.allowLan = true})
+  PanelSettings.fresh({this.enabled = false, this.allowLan = false})
     : port = panelPort,
       token = newPanelToken();
 

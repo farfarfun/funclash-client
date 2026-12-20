@@ -6,14 +6,17 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
-import 'package:funclash/remote/device.dart';
 import 'package:funclash/state.dart';
+import 'package:funclash/views/profiles/custom/custom.dart';
+import 'package:funclash/views/profiles/extend/extend.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
 import 'edit.dart';
+import 'preview.dart';
 
 const _infoGap = 4.0;
 const _usageHeight = 4.0;
@@ -113,7 +116,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               ? null
               : IconButtonData(
                   glyph: AppGlyphs.addCircle,
-                  onPressed: showAddProfilePage,
+                  onPressed: () => showAddProfilePage(context),
                   tooltip: appLocalizations.addProfile,
                 ),
           iconActions: _buildActions(state.profiles),
@@ -126,7 +129,7 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               illustration: NullStatusIllustration.profile,
               action: ElasticButton(
                 child: FilledButton.tonalIcon(
-                  onPressed: showAddProfilePage,
+                  onPressed: () => showAddProfilePage(context),
                   icon: const GlyphIcon(AppGlyphs.addCircle, fill: 1),
                   label: Text(appLocalizations.addProfile),
                 ),
@@ -281,16 +284,28 @@ class ProfileItem extends ConsumerWidget {
   Future<void> _handleDeleteProfile(BuildContext context, WidgetRef ref) async {
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
+    final users = await profilesAction.providerUsers(profile);
     final res = await dialogs.showMessage(
       title: appLocalizations.tip,
       message: TextSpan(
-        text: appLocalizations.deleteTip(appLocalizations.profile),
+        text: users.isEmpty
+            ? appLocalizations.deleteTip(appLocalizations.profile)
+            : appLocalizations.providerInUse(
+                profile.realLabel,
+                users.map((item) => item.realLabel).join(', '),
+              ),
       ),
     );
     if (res != true) {
       return;
     }
-    await globalState.safeRun(() => profilesAction.deleteProfile(profile.id));
+    await profilesAction.deleteProfile(profile.id);
+  }
+
+  Future<void> _handlePreview(BuildContext context) async {
+    unawaited(
+      BaseNavigator.push<String>(context, PreviewProfileView(profile: profile)),
+    );
   }
 
   void _handleShowSubscriptionInfo(BuildContext context) {
@@ -330,6 +345,13 @@ class ProfileItem extends ConsumerWidget {
     }, tag: LoadingTag.profiles);
   }
 
+  void _handleShowEditExtendPage(BuildContext context) {
+    showExtend(
+      context,
+      builder: (context) => EditProfileView(profile: profile, context: context),
+    );
+  }
+
   SubscriptionInfo? get _subscriptionInfo =>
       profile.type == ProfileType.url ? profile.subscriptionInfo : null;
 
@@ -357,25 +379,120 @@ class ProfileItem extends ConsumerWidget {
     );
   }
 
+  Future<void> _handleCopyLink(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: profile.url));
+    if (context.mounted) {
+      context.showNotifier(
+        context.appLocalizations.copySuccess,
+        level: MessageLevel.success,
+      );
+    }
+  }
+
+  Future<void> _handleExportFile(BuildContext context) async {
+    final appLocalizations = context.appLocalizations;
+    final res = await globalState.safeRun<bool>(() async {
+      final value = await picker.saveFile(
+        profile.realLabel,
+        await readPathAsBytesOrEmpty(await profile.path),
+      );
+      if (value == null) return false;
+      return true;
+    }, title: appLocalizations.tip);
+    if (res == true && context.mounted) {
+      context.showNotifier(
+        appLocalizations.exportSuccess,
+        level: MessageLevel.success,
+      );
+    }
+  }
+
+  void _handlePushGenProfilePage(BuildContext context, int id) {
+    BaseNavigator.push(context, ExtendView(profileId: id));
+  }
+
+  void _handlePushCustomProfilePage(BuildContext context, int id) {
+    BaseNavigator.push(context, CustomProfileView(profileId: id));
+  }
+
+  void _handleEdit(BuildContext context) {
+    if (profile.type == ProfileType.custom) {
+      _handlePushCustomProfilePage(context, profile.id);
+    } else {
+      _handleShowEditExtendPage(context);
+    }
+  }
+
   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
-    final client = panelCoreClient;
+    final isUrl = profile.type == ProfileType.url;
+    final isCustom = profile.type == ProfileType.custom;
     return [
       CommonPopupMenuItem(
         glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
-        onPressed: () => showExtend<void>(
-          context,
-          builder: (_) => EditProfileView(profile: profile, client: client),
+        onPressed: () => _handleEdit(context),
+      ),
+      if (isCustom) ...[
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.textShort,
+          label: appLocalizations.rename,
+          onPressed: () {
+            renameProfile(context, ref, profile);
+          },
         ),
-      ),
-      CommonPopupMenuItem(
-        glyph: AppGlyphs.sync,
-        label: appLocalizations.sync,
-        onPressed: () {
-          updateProfile(ref);
-        },
-      ),
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.eye,
+          label: appLocalizations.finalConfig,
+          onPressed: () {
+            _handlePreview(context);
+          },
+        ),
+      ] else
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.puzzle,
+          label: appLocalizations.extend,
+          onPressed: () {
+            _handlePushGenProfilePage(context, profile.id);
+          },
+        ),
+      if (isUrl)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.sync,
+          label: appLocalizations.sync,
+          onPressed: () {
+            updateProfile(ref);
+          },
+        ),
+      if (!isCustom)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.moreCircle,
+          label: appLocalizations.more,
+          subItems: [
+            CommonPopupMenuItem(
+              glyph: AppGlyphs.eye,
+              label: appLocalizations.finalConfig,
+              onPressed: () {
+                _handlePreview(context);
+              },
+            ),
+            if (isUrl)
+              CommonPopupMenuItem(
+                glyph: AppGlyphs.copy,
+                label: appLocalizations.copyLink,
+                onPressed: () {
+                  _handleCopyLink(context);
+                },
+              ),
+            CommonPopupMenuItem(
+              glyph: AppGlyphs.export,
+              label: appLocalizations.exportFile,
+              onPressed: () {
+                _handleExportFile(context);
+              },
+            ),
+          ],
+        ),
       CommonPopupMenuItem(
         danger: true,
         glyph: AppGlyphs.delete,
@@ -560,8 +677,9 @@ class _ReorderableProfilesSheetState
         padding: const EdgeInsets.only(bottom: 32),
         child: ReorderableListView.builder(
           buildDefaultDragHandles: false,
-          padding: const EdgeInsets.symmetric(horizontal: 16)
-              .copyWith(top: context.contentTopPadding),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 16,
+          ).copyWith(top: context.contentTopPadding),
           proxyDecorator: (child, index, animation) {
             return commonProxyDecorator(_buildItem(index), index, animation);
           },

@@ -38,6 +38,8 @@ class ProxiesAction extends _$ProxiesAction {
 
   Timer? _delayFlushTimer;
 
+  final Map<String, String> _pendingSelectedRollback = {};
+
   @override
   void build() {
     ref.onDispose(() => _delayFlushTimer?.cancel());
@@ -89,14 +91,22 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void changeProxyDebounce(String groupName, String proxyName) {
-    final host = panelCoreClient;
     final profileId = ref.read(currentProfileIdProvider);
+    if (!system.isWeb) {
+      _pendingSelectedRollback.putIfAbsent(
+        groupName,
+        () => _currentSelectedName(groupName),
+      );
+      ref
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap(groupName, proxyName);
+    }
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
     ) async {
-      if (host != panelCoreClient ||
-          profileId != ref.read(currentProfileIdProvider)) {
+      if (profileId != ref.read(currentProfileIdProvider)) {
+        _pendingSelectedRollback.remove(groupName);
         return;
       }
       await changeProxy(groupName: groupName, proxyName: proxyName);
@@ -104,32 +114,49 @@ class ProxiesAction extends _$ProxiesAction {
     }, args: [groupName, proxyName]);
   }
 
-  int _revision = 0;
+  String _currentSelectedName(String groupName) {
+    return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
+  }
 
   Future<void> updateGroups() async {
-    final revision = ++_revision;
-    final service = panelCoreClient.service;
-    final profile = ref.read(currentProfileProvider);
-    if (profile == null || !panelCoreClient.isLinked) return;
     try {
-      final groups = await _core.getProxiesGroups(
-        selectedMap: profile.selectedMap,
-        sortType: ref.read(proxiesStyleSettingProvider).sortType,
-        delayMap: ref.read(delayDataSourceProvider),
-        defaultTestUrl: ref.read(appSettingProvider).testUrl,
+      ref.read(groupsProvider.notifier).value = await retry(
+        task: () async {
+          final sortType = ref.read(
+            proxiesStyleSettingProvider.select((state) => state.sortType),
+          );
+          final delayMap = ref.read(delayDataSourceProvider);
+          final testUrl = ref.read(
+            appSettingProvider.select((state) => state.testUrl),
+          );
+          final selectedMap = ref.read(
+            currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+          );
+          try {
+            return await _core.getProxiesGroups(
+              selectedMap: selectedMap,
+              sortType: sortType,
+              delayMap: delayMap,
+              defaultTestUrl: testUrl,
+            );
+          } catch (e) {
+            commonPrint.log(
+              'updateGroups error: $e',
+              logLevel: coreFailureLogLevel(e),
+            );
+            return [];
+          }
+        },
+        retryIf: (res) => res.isEmpty,
       );
-      if (ref.mounted &&
-          revision == _revision &&
-          identical(panelCoreClient.service, service)) {
-        ref.read(groupsProvider.notifier).value = groups;
-      }
-    } catch (error) {
-      if (ref.mounted && revision == _revision && panelCoreClient.isLinked) {
-        dialogs.showNotifier(
-          currentAppLocalizations.error,
-          level: MessageLevel.error,
-        );
-      }
+    } catch (e) {
+      // The Core failure path already runs inside the retry task above; a
+      // throw here only means ref.read hit a disposed container or the
+      // groupsProvider write itself failed.
+      commonPrint.log(
+        'updateGroups failed: $e',
+        logLevel: coreFailureLogLevel(e),
+      );
     }
   }
 
@@ -158,18 +185,129 @@ class ProxiesAction extends _$ProxiesAction {
     required String groupName,
     required String proxyName,
   }) async {
-    final id = ref.read(currentProfileIdProvider);
-    if (id == null) return false;
-    final ok = await globalState.safeRun(
-      () => panelCoreClient.selectProxy(id, groupName, proxyName),
-    );
-    if (ok == false) {
+    if (system.isWeb) {
+      final id = ref.read(currentProfileIdProvider);
+      if (id == null) return false;
+      final ok = await globalState.safeRun(
+        () => panelCoreClient.selectProxy(id, groupName, proxyName),
+      );
+      if (ok == false) {
+        dialogs.showNotifier(
+          currentAppLocalizations.changeProxyFailedTip,
+          level: MessageLevel.error,
+        );
+      }
+      return ok == true;
+    }
+    final profilesAction = ref.read(profilesActionProvider.notifier);
+    final profileId = ref.read(currentProfileIdProvider);
+    final rollbackName =
+        _pendingSelectedRollback.remove(groupName) ??
+        _currentSelectedName(groupName);
+    profilesAction.updateCurrentSelectedMap(groupName, proxyName);
+    final ChangeProxyResult result;
+    try {
+      result = await _core.changeProxy(
+        ChangeProxyParams(groupName: groupName, proxyName: proxyName),
+      );
+      if (result.message.isNotEmpty) {
+        throw MessageException(result.message);
+      }
+    } catch (error) {
+      commonPrint.log(
+        'changeProxy($groupName -> $proxyName) failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+      if (profileId == ref.read(currentProfileIdProvider) &&
+          _currentSelectedName(groupName) == proxyName) {
+        profilesAction.updateCurrentSelectedMap(groupName, rollbackName);
+      }
       dialogs.showNotifier(
         currentAppLocalizations.changeProxyFailedTip,
         level: MessageLevel.error,
       );
+      return false;
     }
-    return ok == true;
+    if (!result.changed) {
+      return true;
+    }
+    panelCoreBridge?.refreshProxies();
+    try {
+      if (ref.read(appSettingProvider).closeConnections) {
+        await _core.closeConnections();
+      } else {
+        await _core.resetConnections();
+      }
+    } catch (error) {
+      commonPrint.log(
+        'changeProxy($groupName -> $proxyName) connection reset failed: $error',
+        logLevel: coreFailureLogLevel(error),
+      );
+    }
+    return true;
+  }
+
+  Future<String> updateProvider(
+    ExternalProvider provider, {
+    bool showLoading = false,
+  }) async {
+    final operation = showLoading
+        ? ref
+              .read(updatingKeysProvider.notifier)
+              .start(provider.updatingKey, scope: UpdatingScope.core)
+        : null;
+    try {
+      final clashProvidersAction = ref.read(
+        clashProvidersActionProvider.notifier,
+      );
+      final ruleSet = await clashProvidersAction.remoteProviderOf(provider);
+      if (ruleSet != null && !await clashProvidersAction.syncRemote(ruleSet)) {
+        return '';
+      }
+      final message = await _core.updateExternalProvider(
+        providerName: provider.name,
+      );
+      if (message.isNotEmpty) return message;
+      ref
+          .read(providersProvider.notifier)
+          .setProvider(await _core.getExternalProvider(provider.name));
+      return '';
+    } finally {
+      if (operation != null) {
+        ref
+            .read(updatingKeysProvider.notifier)
+            .stop(provider.updatingKey, operation);
+      }
+    }
+  }
+
+  Future<String> sideLoadExternalProvider(
+    ExternalProvider provider,
+    String data, {
+    bool showLoading = false,
+  }) async {
+    final operation = showLoading
+        ? ref
+              .read(updatingKeysProvider.notifier)
+              .start(provider.updatingKey, scope: UpdatingScope.core)
+        : null;
+    try {
+      final message = await _core.sideLoadExternalProvider(
+        providerName: provider.name,
+        data: data,
+      );
+      if (message.isNotEmpty) return message;
+      ref
+          .read(providersProvider.notifier)
+          .setProvider(await _core.getExternalProvider(provider.name));
+      return '';
+    } finally {
+      if (operation != null) {
+        ref
+            .read(updatingKeysProvider.notifier)
+            .stop(provider.updatingKey, operation);
+      }
+    }
   }
 
   Future<void> proxyDelayTest(Proxy proxy, [String? testUrl]) {
