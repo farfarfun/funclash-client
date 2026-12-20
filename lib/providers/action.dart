@@ -21,7 +21,7 @@ import 'package:funclash/remote/panel_core_client.dart';
 import 'package:funclash/common/desktop_startup.dart';
 import 'package:funclash/state.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' show basename, dirname, join;

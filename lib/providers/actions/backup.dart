@@ -1,5 +1,11 @@
 part of '../action.dart';
 
+typedef MigrationPreview = ({
+  List<int> added,
+  List<int> conflicts,
+  List<int> skipped,
+});
+
 typedef BackupDelivery = Future<bool> Function(String archivePath);
 
 /// Returns the archive to restore, or null when the user backed out. A source
@@ -24,20 +30,95 @@ class BackupAction extends _$BackupAction {
         return false;
       }
       final stagingDirPath = join(workDir, 'staging');
-      final MigrationData data;
-      try {
-        data = await restoreTask((
-          archivePath: archivePath,
-          stagingDirPath: stagingDirPath,
-        ));
-      } on BackupException catch (e) {
-        throw MessageException(switch (e.failure) {
-          BackupFailure.invalid => currentAppLocalizations.invalidBackupFile,
-          BackupFailure.newerVersion =>
-            currentAppLocalizations.backupFromNewerVersion,
-        });
-      }
+      final data = await _readArchive(archivePath, stagingDirPath);
       await applyRestore(data, option, stagingDirPath: stagingDirPath);
+      return true;
+    });
+  }
+
+  Future<MigrationData> _readArchive(String path, String staging) async {
+    try {
+      return await restoreTask((archivePath: path, stagingDirPath: staging));
+    } on BackupException catch (e) {
+      throw MessageException(switch (e.failure) {
+        BackupFailure.invalid => currentAppLocalizations.invalidBackupFile,
+        BackupFailure.newerVersion =>
+          currentAppLocalizations.backupFromNewerVersion,
+      });
+    }
+  }
+
+  Future<bool> importSubscriptions(
+    String path, {
+    required Future<bool> Function(MigrationPreview) confirm,
+    required Future<String> Function(String) validate,
+  }) {
+    return _withWorkDir((workDir) async {
+      final staging = join(workDir, 'staging');
+      final data = await _readArchive(path, staging);
+      final original = await database.profilesDao.query().get();
+      final ids = original.map((p) => p.id).toSet();
+      final urls = original.map((p) => p.url).toSet();
+      final labels = original.map((p) => p.label.trim()).toSet();
+      final additions = <Profile>[];
+      final preview = (added: <int>[], conflicts: <int>[], skipped: <int>[]);
+      for (final (i, p) in data.profiles.indexed) {
+        final file = BackupEntries.resolve(staging, BackupEntries.profile(p.id));
+        final uri = Uri.tryParse(p.url);
+        if (p.type != ProfileType.url || p.extendType != ExtendType.standard ||
+            p.ageSecretKey.isNotEmpty || uri == null || uri.host.isEmpty ||
+            !const {'http', 'https'}.contains(uri.scheme) ||
+            uri.userInfo.isNotEmpty || !await pathExists(file)) {
+          preview.skipped.add(i + 1);
+          continue;
+        }
+        final label = p.label.trim();
+        if (ids.contains(p.id) || urls.contains(p.url) ||
+            label.isNotEmpty && labels.contains(label) || await pathExists(await p.path)) {
+          preview.conflicts.add(i + 1);
+          continue;
+        }
+        ids.add(p.id);
+        urls.add(p.url);
+        labels.add(label);
+        preview.added.add(i + 1);
+        additions.add(Profile.normal(id: p.id, label: label, url: p.url).copyWith(
+          autoUpdate: false,
+          selectedMap: p.selectedMap,
+          lastUpdateDate: p.lastUpdateDate,
+        ));
+      }
+      if (!await confirm(preview) || additions.isEmpty) return false;
+      for (final p in additions) {
+        final file = BackupEntries.resolve(staging, BackupEntries.profile(p.id));
+        if ((await validate(file)).isNotEmpty) {
+          throw MessageException(currentAppLocalizations.invalidBackupFile);
+        }
+      }
+      await _createArchive(workDir);
+      Future<void> Function()? rollback;
+      try {
+        await database.transaction(() async {
+          final current = await database.profilesDao.query().get();
+          if (!listEquals(current, original)) {
+            throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+          }
+          rollback = await _copyStagedFiles(
+            MigrationData(profiles: additions),
+            staging,
+            overwrite: false,
+          );
+          await database.batch((batch) {
+            batch.insertAll(database.profiles, [
+              for (final (i, profile) in additions.indexed)
+                profile.toCompanion(original.length + i),
+            ]);
+          });
+        });
+      } catch (_) {
+        await rollback?.call();
+        rethrow;
+      }
       return true;
     });
   }
@@ -134,8 +215,9 @@ class BackupAction extends _$BackupAction {
   /// is how a restore whose rows fail takes them back out.
   Future<Future<void> Function()> _copyStagedFiles(
     MigrationData data,
-    String stagingDirPath,
-  ) async {
+    String stagingDirPath, {
+    bool overwrite = true,
+  }) async {
     final homeDirPath = await appPath.homeDirPath;
     final replacedDirPath = join(stagingDirPath, 'replaced');
     final copied = <String, bool>{};
@@ -161,6 +243,9 @@ class BackupAction extends _$BackupAction {
         }
         final target = BackupEntries.resolve(homeDirPath, entry);
         final replaced = await pathExists(target);
+        if (replaced && !overwrite) {
+          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+        }
         if (replaced) {
           await safeCopyPath(
             target,
