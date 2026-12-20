@@ -8,10 +8,14 @@ import tempfile
 import time
 
 
-def launch(executable):
+def launch(executable, data):
     with subprocess.Popen([str(executable)], stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL) as app:
         try:
+            for _ in range(90):
+                if data.is_dir() or app.poll() is not None:
+                    break
+                time.sleep(1)
             time.sleep(12)
             if app.poll() is not None:
                 raise SystemExit(f'Application exited during startup ({app.returncode})')
@@ -45,7 +49,7 @@ with tempfile.TemporaryDirectory() as temp:
             raise SystemExit('Missing Linux desktop dependencies')
     install = root / 'FunClash.app'
     shutil.copytree(source, install, symlinks=True)
-    launch(install / binary)
+    launch(install / binary, data)
     if not data.is_dir():
         raise SystemExit('Application support directory was not initialized')
     fixture = data / 'upgrade-fixture.yaml'
@@ -53,7 +57,7 @@ with tempfile.TemporaryDirectory() as temp:
     print('First launch passed')
     shutil.rmtree(install)
     shutil.copytree(source, install, symlinks=True)
-    launch(install / binary)
+    launch(install / binary, data)
     shutil.rmtree(install)
     if fixture.read_text() != 'proxies: []':
         raise SystemExit('Data changed when replacing the application')
