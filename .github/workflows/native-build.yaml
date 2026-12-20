@@ -1,0 +1,315 @@
+name: FunClash native builds
+run-name: Native ${{ inputs.platform }} · ${{ inputs.workspace }}
+on:
+  workflow_dispatch:
+    inputs:
+      workspace:
+        description: Reviewed full SHA of farfarfun/funclash-dev master
+        required: true
+      platform:
+        description: Build target
+        type: choice
+        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release]
+        default: checks
+permissions:
+  contents: read
+env:
+  NATIVE_RELEASE: ${{ inputs.platform == 'release' }}
+  WORKSPACE: ${{ inputs.workspace }}
+jobs:
+  package:
+    if: github.repository == 'farfarfun/funclash-client' && github.ref == 'refs/heads/master'
+    strategy:
+      fail-fast: false
+      matrix:
+        target: >-
+          ${{ fromJSON((inputs.platform == 'all' || inputs.platform == 'release') &&
+            '["checks","android-arm64","android-arm","android-x64","linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]' ||
+            format('["{0}"]', inputs.platform)) }}
+    runs-on: >-
+      ${{ startsWith(matrix.target, 'macos-') && 'macos-26' ||
+          matrix.target == 'windows-x64' && 'windows-2022' ||
+          matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 75
+    env:
+      PYTHONUTF8: '1'
+      TARGET: ${{ matrix.target }}
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      CARGO_BUILD_JOBS: '3'
+    steps:
+      - if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          git config --global core.autocrlf false
+          command -v unzip || choco install unzip --yes --no-progress
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: farfarfun/funclash-dev
+          ref: master
+          persist-credentials: false
+      - name: Select the reviewed public modules
+        run: |
+          test "$(git rev-parse HEAD)" = "$WORKSPACE"
+          test "$(git rev-parse HEAD:apps/funclash-client)" = "$GITHUB_SHA"
+          git submodule update --init apps/funclash apps/funclash-client apps/funclash-api
+      - name: Fetch the pinned engine for packaging
+        if: matrix.target != 'checks'
+        env:
+          ARCHIVE: ${{ secrets.FUNROUTE_SOURCE_URL }}
+        run: |
+          engine=$(git rev-parse HEAD:apps/funroute)
+          [[ $ARCHIVE == "https://codeload.github.com/farfarfun/funroute/legacy.tar.gz/$engine?"* ]]
+          mkdir -p apps/funroute
+          curl --silent --fail --proto '=https' --retry 2 "$ARCHIVE" | tar -xz --strip-components=1 -C apps/funroute 2>/dev/null
+          test -s apps/funroute/Cargo.toml
+          test -s apps/funroute/LICENSE
+      - if: matrix.target == 'linux-arm64'
+        run: |
+          git clone --depth 1 --branch 3.47.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - if: matrix.target != 'linux-arm64'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          channel: stable
+          flutter-version: '3.47.6'
+          cache: false
+      - if: startsWith(matrix.target, 'android-')
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Make space for the native Core on the hosted Linux runner
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /usr/local/swift
+          if [[ "$TARGET" == android-* ]]; then
+            sudo find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d ! -name 28.2.13676358 -exec rm -rf {} +
+          fi
+          df -h .
+      - name: Set up native dependencies
+        run: |
+          case "$TARGET" in
+            android-*)
+              case "$TARGET" in
+                android-arm64) triple=aarch64-linux-android; abi=arm64-v8a ;;
+                android-arm) triple=armv7-linux-androideabi; abi=armeabi-v7a ;;
+                android-x64) triple=x86_64-linux-android; abi=x86_64 ;;
+              esac
+              rustup target add "$triple"
+              echo "ABI=$abi" >> "$GITHUB_ENV"
+              JAVA_HOME="$JAVA_HOME_21_X64" "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"
+              df -h .
+              echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+              cargo install cargo-ndk --version 4.1.2 --locked
+              ;;
+            linux-*)
+              sudo apt-get update
+              sudo apt-get install -y ninja-build libgtk-3-dev libayatana-appindicator3-dev libsecret-1-dev
+              ;;
+            macos-*)
+              test "$(uname -m)" = arm64
+              if [[ "$TARGET" == macos-x64 ]]; then rustup target add x86_64-apple-darwin; fi
+              xcodebuild -version
+              ;;
+          esac
+      - name: Assemble the 1.2.0 native application with the embedded controller
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python tools/native_client.py
+          else
+            python3 tools/native_client.py
+          fi
+          cd .run/native
+          flutter analyze --no-pub --no-fatal-infos
+          if [[ "$TARGET" == checks ]]; then exit 0; fi
+          mkdir -p dist
+          cp LICENSE dist/FunClash-LICENSE
+          cp ../../apps/funclash-client/LICENSE dist/Controller-LICENSE
+          cp ../../apps/funroute/LICENSE dist/FunRoute-LICENSE
+          IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"
+          test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../Cargo.toml)"
+          test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../apps/funroute/Cargo.toml)"
+          test "$number" -gt 2026121701
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$number" >> "$GITHUB_ENV"
+          name="FunClash-$version-native-preview-$TARGET"
+          if [[ "$NATIVE_RELEASE" == true ]]; then
+            name="FunClash-$version-${TARGET%-*}-native-${TARGET#*-}"
+          fi
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - name: Check the native controller session and local UI
+        if: matrix.target == 'checks'
+        working-directory: .run/native
+        run: |
+          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+          flutter test --no-pub --reporter expanded --dart-define=SNAPSHOTS=true \
+            test/controller_test.dart test/snapshots_test.dart test/remote \
+            test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
+            test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
+            test/common/task_dns_override_test.dart \
+            test/views/{dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
+            test/features/{rule_dialog,rule_preset}_test.dart test/widgets/core_status_button_test.dart
+      - name: Build the matching native Web panel
+        if: matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
+        working-directory: .run/native
+        run: |
+          dart tool/build_panel.dart > "$RUNNER_TEMP/panel.log" 2>&1
+          unzip -tq assets/panel/panel.zip
+      - name: Build and check the Android APK
+        if: startsWith(matrix.target, 'android-')
+        working-directory: .run/native
+        run: |
+          package=com.farfarfun.funclash.dev
+          if [[ "$NATIVE_RELEASE" == true ]]; then
+            package=com.farfarfun.funclash
+          fi
+          flutter build apk --release --target-platform "$TARGET" > "$RUNNER_TEMP/native.log" 2>&1
+          apk="dist/$NAME.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          if [[ "$NATIVE_RELEASE" == true ]]; then
+            if "$tools" verify "$apk"; then exit 1; fi
+          else
+            "$tools" verify "$apk"
+          fi
+          "$(dirname "$tools")/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='$package'" "$RUNNER_TEMP/badging"
+          grep -F "versionCode='$APP_BUILD' versionName='$APP_VERSION'" "$RUNNER_TEMP/badging"
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/files"
+          grep -Fx lib/$ABI/libfunclash_core.so "$RUNNER_TEMP/files"
+          grep -Fx lib/$ABI/libapp.so "$RUNNER_TEMP/files"
+      - name: Build and check the Linux desktop bundle
+        if: startsWith(matrix.target, 'linux-')
+        working-directory: .run/native
+        run: |
+          flutter build linux --release > "$RUNNER_TEMP/native.log" 2>&1
+          bundle=build/linux/${TARGET#linux-}/release/bundle
+          for program in FunClash FunClashCore FunClashHelperService; do
+            test -x "$bundle/$program"
+          done
+          test -s "$bundle/data/flutter_assets/assets/panel/panel.zip"
+          jq -e '.version == env.APP_VERSION and .build_number == env.APP_BUILD' "$bundle/data/flutter_assets/version.json"
+          tar -czf "dist/$NAME.tar.gz" -C "$bundle" .
+          tar -tzf "dist/$NAME.tar.gz" > /dev/null
+      - name: Build and check the Windows desktop bundle
+        if: matrix.target == 'windows-x64'
+        working-directory: .run/native
+        run: |
+          flutter build windows --release > "$RUNNER_TEMP/native.log" 2>&1
+          bundle=build/windows/x64/runner/Release
+          for program in FunClash FunClashCore FunClashHelperService; do
+            test -s "$bundle/$program.exe"
+          done
+          test -s "$bundle/data/flutter_assets/assets/panel/panel.zip"
+          python -m zipfile -c "dist/$NAME.zip" "$bundle"/*
+          unzip -tq "dist/$NAME.zip"
+      - name: Build and check the macOS application
+        if: startsWith(matrix.target, 'macos-')
+        working-directory: .run/native
+        run: |
+          arch=arm64
+          if [[ "$TARGET" == macos-x64 ]]; then
+            arch=x86_64
+            plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+            sed -i '' 's/^ARCHS = .*/ARCHS = x86_64/' macos/Runner/Configs/Release.xcconfig
+          fi
+          flutter build macos --release > "$RUNNER_TEMP/native.log" 2>&1
+          app=build/macos/Build/Products/Release/FunClash.app
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$APP_VERSION"
+          test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$APP_BUILD"
+          for program in FunClash FunClashCore; do
+            test "$(lipo -archs "$app/Contents/MacOS/$program")" = "$arch"
+          done
+          codesign --verify --deep --strict "$app"
+          ditto -c -k --keepParent "$app" "dist/$NAME.zip"
+          unzip -tq "dist/$NAME.zip"
+          mkdir "$RUNNER_TEMP/image"
+          ditto "$app" "$RUNNER_TEMP/image/FunClash.app"
+          ln -s /Applications "$RUNNER_TEMP/image/Applications"
+          hdiutil create -volname "FunClash" -srcfolder "$RUNNER_TEMP/image" -fs HFS+ -format UDZO "dist/$NAME.dmg"
+          hdiutil verify "dist/$NAME.dmg"
+      - name: Remove the engine checkout and private build logs
+        if: always() && matrix.target != 'checks'
+        run: rm -rf apps/funroute "$RUNNER_TEMP/native.log" "$RUNNER_TEMP/panel.log"
+      - name: Check the archive before public upload
+        if: matrix.target != 'checks'
+        working-directory: .run/native/dist
+        run: |
+          shopt -s nullglob
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python ../../../tools/check_bundle.py *.zip
+          else
+            python3 ../../../tools/check_bundle.py *.zip *.tar.gz *.apk
+          fi
+      - name: Record provenance and checksums
+        if: matrix.target != 'checks'
+        working-directory: .run/native/dist
+        run: |
+          git -C ../../.. ls-tree HEAD apps/ > commits.txt
+          echo "$WORKSPACE funclash-dev" >> commits.txt
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            shasum -a 256 "$NAME".* > SHA256SUMS
+            shasum -a 256 -c SHA256SUMS
+          else
+            sha256sum "$NAME".* > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.target != 'checks'
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            .run/native/dist/FunClash-*.apk
+            .run/native/dist/FunClash-*.tar.gz
+            .run/native/dist/FunClash-*.zip
+            .run/native/dist/FunClash-*.dmg
+            .run/native/dist/*-LICENSE
+            .run/native/dist/commits.txt
+            .run/native/dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  collect:
+    needs: package
+    if: inputs.platform == 'release'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: FunClash-*-native-*
+          path: packages
+      - name: Check provenance and separate unsigned APKs
+        run: |
+          mkdir desktop android
+          for folder in packages/*; do
+            (cd "$folder" && sha256sum -c --strict SHA256SUMS)
+            grep -Fx "$WORKSPACE funclash-dev" "$folder/commits.txt"
+            if [[ -f desktop/commits.txt ]]; then
+              diff -u desktop/commits.txt "$folder/commits.txt"
+            fi
+            cp "$folder/commits.txt" "$folder/"*-LICENSE desktop/
+            for file in "$folder"/FunClash-*.*; do
+              if [[ "$file" == *.apk ]]; then
+                cp "$file" android/
+              else
+                cp "$file" desktop/
+              fi
+            done
+          done
+          cp desktop/commits.txt android/
+          test "$(ls android/*.apk | wc -l)" -eq 3
+          test "$(ls desktop/FunClash-*.* | wc -l)" -eq 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-android
+          path: android/
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-desktop
+          path: desktop/
+          retention-days: 3
