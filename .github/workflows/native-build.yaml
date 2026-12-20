@@ -56,7 +56,8 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$WORKSPACE"
           test "$(git rev-parse HEAD:apps/funclash-client)" = "$GITHUB_SHA"
-          git submodule update --init apps/funclash-client apps/funclash-api
+          git submodule update --init --depth 1 apps/funclash-client apps/funclash-api
+          diff -qr apps/funclash-client/lib/l10n/arb apps/funclash-client/controller/lib/l10n/arb
       - name: Fetch the pinned engine for packaging
         if: matrix.target != 'checks'
         env:

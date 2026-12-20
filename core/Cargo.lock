@@ -1677,8 +1677,7 @@ dependencies = [
 
 [[package]]
 name = "funroute"
-version = "1.2.0"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
+version = "3.0.3"
 dependencies = [
  "aes 0.9.4",
  "age",
@@ -1737,8 +1736,8 @@ dependencies = [
  "pprof",
  "prost 0.14.6",
  "psl",
+ "quinn 0.11.12",
  "quinn 0.11.12 (registry+https://github.com/rust-lang/crates.io-index)",
- "quinn 0.11.12 (git+https://github.com/farfarfun/funroute?tag=v1.2.0)",
  "quinn-jls",
  "quinn-proto",
  "quinn-proto-jls",
@@ -2055,12 +2054,11 @@ dependencies = [
 [[package]]
 name = "h3-quinn"
 version = "0.0.12"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "bytes",
  "futures-util",
  "h3 0.0.9",
- "quinn 0.11.12 (git+https://github.com/farfarfun/funroute?tag=v1.2.0)",
+ "quinn 0.11.12",
  "tokio-util",
 ]
 
@@ -2967,7 +2965,6 @@ checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 [[package]]
 name = "maxminddb"
 version = "0.33.0"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "ipnetwork",
  "memchr",
@@ -4043,6 +4040,25 @@ checksum = "33cb294fe86a74cbcf50d4445b37da762029549ebeea341421c7c70370f86cac"
 [[package]]
 name = "quinn"
 version = "0.11.12"
+dependencies = [
+ "bytes",
+ "cfg_aliases",
+ "futures-io",
+ "pin-project-lite",
+ "quinn-proto",
+ "quinn-udp",
+ "rustc-hash",
+ "rustls",
+ "socket2 0.5.10",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "web-time",
+]
+
+[[package]]
+name = "quinn"
+version = "0.11.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11"
 dependencies = [
@@ -4062,29 +4078,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "quinn"
-version = "0.11.12"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
-dependencies = [
- "bytes",
- "cfg_aliases",
- "futures-io",
- "pin-project-lite",
- "quinn-proto",
- "quinn-udp",
- "rustc-hash",
- "rustls",
- "socket2 0.5.10",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "web-time",
-]
-
-[[package]]
 name = "quinn-jls"
 version = "0.4.1"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "bytes",
  "cfg_aliases",
@@ -4103,7 +4098,6 @@ dependencies = [
 [[package]]
 name = "quinn-proto"
 version = "0.11.19"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -4125,7 +4119,6 @@ dependencies = [
 [[package]]
 name = "quinn-proto-jls"
 version = "0.4.1"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "aws-lc-rs",
  "bytes",
@@ -4999,7 +4992,6 @@ dependencies = [
 [[package]]
 name = "shaped-rustls"
 version = "0.23.4600"
-source = "git+https://github.com/farfarfun/funroute?tag=v1.2.0#6983d18008ab75b6a98fbd3963f82c08a0031fd0"
 dependencies = [
  "aws-lc-rs",
  "brotli",
