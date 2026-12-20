@@ -103,6 +103,8 @@ GroupsState visibleGroupsState(Ref ref) {
   );
 }
 
+final _proxySearchTexts = Expando<String>();
+
 @riverpod
 GroupsState filterGroupsState(Ref ref, String query) {
   final currentGroups = ref.watch(visibleGroupsStateProvider);
@@ -110,14 +112,14 @@ GroupsState filterGroupsState(Ref ref, String query) {
   if (searchQuery.isEmpty) {
     return currentGroups;
   }
-  final matches = <Proxy, bool>{};
   final groups = currentGroups.value
       .map((group) {
         return group.copyWith(
           all: group.all
-              .where(
-                (proxy) =>
-                    matches[proxy] ??= searchQuery.matches(proxy.searchFields),
+              .whereMatches(
+                searchQuery,
+                (proxy) => proxy.searchFields,
+                texts: _proxySearchTexts,
               )
               .toList(),
         );
@@ -191,7 +193,11 @@ ProxyGroupSelectorState proxyGroupSelectorState(
   final sortNum = ref.watch(sortNumProvider);
   final proxies =
       group?.all
-          .whereMatches(SearchQuery(query), (proxy) => proxy.searchFields)
+          .whereMatches(
+            SearchQuery(query),
+            (proxy) => proxy.searchFields,
+            texts: _proxySearchTexts,
+          )
           .toList() ??
       [];
   return ProxyGroupSelectorState(

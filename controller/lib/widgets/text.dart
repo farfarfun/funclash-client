@@ -113,9 +113,10 @@ class EmojiText extends StatelessWidget {
     this.style,
   });
 
-  List<TextSpan> _buildTextSpans(String emojis) {
+  static final _emoji = emojiRegex();
+
+  List<TextSpan> _buildTextSpans(Iterable<RegExpMatch> matches) {
     final List<TextSpan> spans = [];
-    final matches = emojiRegex().allMatches(text);
 
     int lastMatchEnd = 0;
     for (final match in matches) {
@@ -146,8 +147,17 @@ class EmojiText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final matches = _emoji.allMatches(text);
+    if (matches.isEmpty) {
+      return Text(
+        text,
+        style: style,
+        maxLines: maxLines,
+        overflow: overflow ?? TextOverflow.clip,
+      );
+    }
     return Text.rich(
-      TextSpan(children: _buildTextSpans(text)),
+      TextSpan(children: _buildTextSpans(matches)),
       maxLines: maxLines,
       overflow: overflow ?? TextOverflow.clip,
     );
