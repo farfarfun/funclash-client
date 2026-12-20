@@ -110,7 +110,7 @@ jobs:
               ;;
             linux-*)
               sudo apt-get update
-              sudo apt-get install -y ninja-build libgtk-3-dev libayatana-appindicator3-dev libsecret-1-dev
+              sudo apt-get install -y ninja-build libgtk-3-dev libayatana-appindicator3-dev libsecret-1-dev xvfb xauth dbus-x11
               ;;
             macos-*)
               test "$(uname -m)" = arm64
@@ -267,6 +267,16 @@ jobs:
           ln -s /Applications "$RUNNER_TEMP/image/Applications"
           hdiutil create -volname "FunClash" -srcfolder "$RUNNER_TEMP/image" -fs HFS+ -format UDZO "dist/$NAME.dmg"
           hdiutil verify "dist/$NAME.dmg"
+      - name: Smoke test a separate safe mode build after packaging
+        if: inputs.platform == 'release' && matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
+        working-directory: apps/funclash-client
+        run: |
+          flutter build "${TARGET%-*}" --release --dart-define="APP_ENV=$APP_ENV" --dart-define=SAFE_MODE=true > "$RUNNER_TEMP/native.log" 2>&1
+          case "$RUNNER_OS" in
+            Linux) dbus-run-session -- xvfb-run -a python3 tool/desktop_smoke.py ;;
+            Windows) python tool/desktop_smoke.py ;;
+            macOS) python3 tool/desktop_smoke.py ;;
+          esac
       - name: Remove the engine checkout and private build logs
         if: always() && matrix.target != 'checks'
         run: rm -rf apps/funroute "$RUNNER_TEMP/native.log" "$RUNNER_TEMP/panel.log"
