@@ -109,6 +109,15 @@ void main() {
   });
 
   group('GroupsExt', () {
+    for (final type in [GroupType.URLTest, GroupType.Fallback]) {
+      test('$type follows the current core choice', () {
+        final group = Group(name: 'Auto', type: type, now: 'Tokyo');
+        expect(group.getCurrentSelectedName('Paris'), 'Tokyo');
+        expect(group.copyWith(now: 'London').getCurrentSelectedName('Paris'), 'London');
+        expect(group.copyWith(now: '').getCurrentSelectedName('Paris'), 'Paris');
+      });
+    }
+
     test('a removed manual node falls back to the current core choice', () {
       const group = Group(
         name: 'Manual',
