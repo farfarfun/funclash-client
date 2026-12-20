@@ -1677,7 +1677,7 @@ dependencies = [
 
 [[package]]
 name = "funroute"
-version = "3.0.8"
+version = "3.0.9"
 dependencies = [
  "aes 0.9.4",
  "age",
