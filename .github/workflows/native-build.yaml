@@ -14,6 +14,7 @@ on:
 permissions:
   contents: read
 env:
+  APP_ENV: ${{ (inputs.platform == 'release' || inputs.platform == 'checks') && 'stable' || 'pre' }}
   NATIVE_RELEASE: ${{ inputs.platform == 'release' }}
   WORKSPACE: ${{ inputs.workspace }}
 jobs:
@@ -146,8 +147,8 @@ jobs:
         working-directory: .run/native
         run: |
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
-          flutter test --no-pub --reporter expanded --dart-define=SNAPSHOTS=true \
-            test/controller_test.dart test/snapshots_test.dart test/remote \
+          flutter test --no-pub --reporter expanded --dart-define="APP_ENV=$APP_ENV" --dart-define=SNAPSHOTS=true \
+            test/manager/app_env_manager_test.dart test/controller_test.dart test/snapshots_test.dart test/remote \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/task_dns_override_test.dart \
@@ -159,7 +160,22 @@ jobs:
         run: |
           dart tool/build_panel.dart > "$RUNNER_TEMP/panel.log" 2>&1
           unzip -tq assets/panel/panel.zip
-      - name: Build and check the Android APK
+      - name: Compile the native app with the selected channel
+        if: matrix.target != 'checks'
+        working-directory: .run/native
+        run: |
+          if [[ "$TARGET" == macos-x64 ]]; then
+            plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
+            sed -i '' 's/^ARCHS = .*/ARCHS = x86_64/' macos/Runner/Configs/Release.xcconfig
+          fi
+          if [[ "$TARGET" == android-* ]]; then
+            set -- apk --target-platform "$TARGET"
+          else
+            set -- "${TARGET%-*}"
+          fi
+          echo "Building $TARGET with APP_ENV=$APP_ENV"
+          flutter build "$@" --release --dart-define="APP_ENV=$APP_ENV" > "$RUNNER_TEMP/native.log" 2>&1
+      - name: Check the Android APK
         if: startsWith(matrix.target, 'android-')
         working-directory: .run/native
         run: |
@@ -167,7 +183,6 @@ jobs:
           if [[ "$NATIVE_RELEASE" == true ]]; then
             package=com.farfarfun.funclash
           fi
-          flutter build apk --release --target-platform "$TARGET" > "$RUNNER_TEMP/native.log" 2>&1
           apk="dist/$NAME.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
@@ -182,11 +197,10 @@ jobs:
           unzip -Z1 "$apk" > "$RUNNER_TEMP/files"
           grep -Fx lib/$ABI/libfunclash_core.so "$RUNNER_TEMP/files"
           grep -Fx lib/$ABI/libapp.so "$RUNNER_TEMP/files"
-      - name: Build and check the Linux desktop bundle
+      - name: Check the Linux desktop bundle
         if: startsWith(matrix.target, 'linux-')
         working-directory: .run/native
         run: |
-          flutter build linux --release > "$RUNNER_TEMP/native.log" 2>&1
           bundle=build/linux/${TARGET#linux-}/release/bundle
           for program in FunClash FunClashCore FunClashHelperService; do
             test -x "$bundle/$program"
@@ -195,11 +209,10 @@ jobs:
           jq -e '.version == env.APP_VERSION and .build_number == env.APP_BUILD' "$bundle/data/flutter_assets/version.json"
           tar -czf "dist/$NAME.tar.gz" -C "$bundle" .
           tar -tzf "dist/$NAME.tar.gz" > /dev/null
-      - name: Build and check the Windows desktop bundle
+      - name: Check the Windows desktop bundle
         if: matrix.target == 'windows-x64'
         working-directory: .run/native
         run: |
-          flutter build windows --release > "$RUNNER_TEMP/native.log" 2>&1
           bundle=build/windows/x64/runner/Release
           for program in FunClash FunClashCore FunClashHelperService; do
             test -s "$bundle/$program.exe"
@@ -207,17 +220,14 @@ jobs:
           test -s "$bundle/data/flutter_assets/assets/panel/panel.zip"
           python -m zipfile -c "dist/$NAME.zip" "$bundle"/*
           unzip -tq "dist/$NAME.zip"
-      - name: Build and check the macOS application
+      - name: Check the macOS application
         if: startsWith(matrix.target, 'macos-')
         working-directory: .run/native
         run: |
           arch=arm64
           if [[ "$TARGET" == macos-x64 ]]; then
             arch=x86_64
-            plutil -replace FLTEnableImpeller -bool NO macos/Runner/Info.plist
-            sed -i '' 's/^ARCHS = .*/ARCHS = x86_64/' macos/Runner/Configs/Release.xcconfig
           fi
-          flutter build macos --release > "$RUNNER_TEMP/native.log" 2>&1
           app=build/macos/Build/Products/Release/FunClash.app
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$APP_VERSION"
           test "$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")" = "$APP_BUILD"
