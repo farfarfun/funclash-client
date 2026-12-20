@@ -56,7 +56,7 @@ class SystemAction extends _$SystemAction {
       bootGuard.markClosed(),
       if (systemDnsCoordinator != null) systemDnsCoordinator!.shutdown(),
       if (panelHost != null) panelHost!.shutdown(),
-      stopSystemProxy(),
+      shutdownSystemProxy(),
     ]);
   }
 

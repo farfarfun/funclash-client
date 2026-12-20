@@ -1,11 +1,46 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:proxy/proxy.dart';
 import 'package:proxy/src/linux_proxy.dart';
 import 'package:proxy/src/macos_proxy.dart';
 import 'package:proxy/src/proxy_command.dart';
 
 void main() {
+  test('exit waits for a pending start and blocks queued starts', () async {
+    final running = Completer<void>();
+    final release = Completer<void>();
+    final writes = <String>[];
+    final proxy = Proxy(
+      executableChecker: (name) async => name == 'gsettings',
+      processRunner: (_, args, {runInShell = false}) async {
+        if (args.first == 'set' && args[2] == 'mode') {
+          if (args.last == 'manual') {
+            running.complete();
+            await release.future;
+          }
+          writes.add(args.last);
+        }
+        return ProcessResult(0, 0, switch (args.last) {
+          'mode' => "'manual'",
+          'host' => "'127.0.0.1'",
+          'port' => '7890',
+          _ => '',
+        }, '');
+      },
+    );
+    final starting = proxy.startProxy(7890);
+    await running.future;
+    final closing = proxy.shutdown();
+    expect(await proxy.startProxy(7891), isFalse);
+    release.complete();
+    expect(await starting, isTrue);
+    expect(await closing, isTrue);
+    expect(writes, ['manual', 'none']);
+  }, skip: !Platform.isLinux);
+
+
   test('an idle Linux session never disables a pre-existing proxy', () async {
     final proxy = LinuxProxy(
       commandRunner: ProxyCommandRunner((_, args, {runInShell = false}) async {

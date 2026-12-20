@@ -5,3 +5,5 @@ Future<bool?> startSystemProxy(int port, List<String> bypassDomain) async =>
     null;
 
 Future<bool?> stopSystemProxy() async => null;
+
+Future<bool?> shutdownSystemProxy() async => null;

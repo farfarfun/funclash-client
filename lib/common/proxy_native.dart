@@ -10,3 +10,5 @@ Future<bool?> startSystemProxy(int port, List<String> bypassDomain) async =>
     _proxy?.startProxy(port, bypassDomain);
 
 Future<bool?> stopSystemProxy() async => _proxy?.stopProxy();
+
+Future<bool?> shutdownSystemProxy() async => _proxy?.shutdown();

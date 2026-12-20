@@ -27,10 +27,25 @@ class Proxy {
     _macosProxy = MacosProxy(commandRunner: commandRunner);
   }
 
+  Future<bool>? _starting;
+  Future<bool>? _shutdown;
+
   Future<bool> startProxy(
     int port, [
     List<String> bypassDomain = const [],
-  ]) async {
+  ]) {
+    if (_shutdown != null) return Future.value(false);
+    return _starting = _start(port, bypassDomain);
+  }
+
+  Future<bool> shutdown() => _shutdown ??= _finish();
+
+  Future<bool> _finish() async {
+    await _starting?.catchError((Object _) => false);
+    return stopProxy();
+  }
+
+  Future<bool> _start(int port, List<String> bypassDomain) async {
     if (port < _minPort || port > _maxPort) {
       return false;
     }
