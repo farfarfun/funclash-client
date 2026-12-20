@@ -9,17 +9,13 @@ class SetupAction extends _$SetupAction {
   @override
   void build() {
     ref.onDispose(() {
-      _stopRuntimeTicker();
-      unawaited(_panelTraffic?.cancel());
+      stopRuntimeTicker();
     });
     ref.listen(appVisibleProvider, (_, _) => syncRuntimeTicker());
   }
 
   void resetHost() {
-    unawaited(_panelTraffic?.cancel());
-    _panelTraffic = null;
-    _runtimeTimer?.cancel();
-    _runtimeTimer = null;
+    stopRuntimeTicker();
     _startTime = null;
     ref.read(trafficsProvider.notifier).value = FixedList(trafficSampleLength);
     ref.read(totalTrafficProvider.notifier).value = const Traffic();
@@ -39,13 +35,18 @@ class SetupAction extends _$SetupAction {
 
   void syncRuntimeTicker() {
     if (_startTime == null || !ref.read(appVisibleProvider)) {
-      _stopRuntimeTicker();
+      stopRuntimeTicker();
       return;
     }
     if (_runtimeTimer != null) {
       return;
     }
-    panelCoreClient.watchTraffic(true);
+    _panelTraffic ??= panelCoreClient.traffic.listen((sample) {
+      if (_runtimeTimer == null) return;
+      ref.read(requestCountProvider.notifier).value = panelCoreClient.requests;
+      ref.read(dnsQueryCountProvider.notifier).value = panelCoreClient.dns;
+      ref.read(commonActionProvider.notifier).recordTraffic(sample);
+    });
     _refreshRunningState();
     _runtimeTimer = Timer.periodic(
       const Duration(seconds: 1),
@@ -53,10 +54,9 @@ class SetupAction extends _$SetupAction {
     );
   }
 
-  void _stopRuntimeTicker() {
-    if (_runtimeTimer != null) {
-      panelCoreClient.watchTraffic(false);
-    }
+  void stopRuntimeTicker() {
+    unawaited(_panelTraffic?.cancel());
+    _panelTraffic = null;
     _runtimeTimer?.cancel();
     _runtimeTimer = null;
   }
@@ -87,12 +87,6 @@ class SetupAction extends _$SetupAction {
         : DateTime.fromMillisecondsSinceEpoch(startedAt);
     _updateRunTime();
     syncRuntimeTicker();
-    _panelTraffic ??= panelCoreClient.traffic.listen((sample) {
-      if (_runtimeTimer == null) return;
-      ref.read(requestCountProvider.notifier).value = panelCoreClient.requests;
-      ref.read(dnsQueryCountProvider.notifier).value = panelCoreClient.dns;
-      ref.read(commonActionProvider.notifier).recordTraffic(sample);
-    });
   }
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {

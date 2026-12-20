@@ -20,16 +20,22 @@ class ServiceHome extends ConsumerStatefulWidget {
 
 class _ServiceHomeState extends ConsumerState<ServiceHome> {
   late final AppLifecycleListener _lifecycle;
+  late final SetupAction _setup;
   Device? _device;
   PanelService? _service;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onResume: devices.retryOffline);
+    _setup = ref.read(setupActionProvider.notifier);
+    _lifecycle = AppLifecycleListener(
+      onResume: devices.retryOffline,
+      onStateChange: _visibility,
+    );
     devices.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _visibility(WidgetsBinding.instance.lifecycleState);
       if (devices.embedded) {
         _follow();
       } else {
@@ -39,6 +45,14 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
     ref.listenManual(needUpdateGroupsProvider, (_, _) {
       ref.read(proxiesActionProvider.notifier).updateGroupsDebounce();
     });
+  }
+
+  void _visibility(AppLifecycleState? state) {
+    final visible = state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive;
+    devices.setVisible(visible);
+    ref.read(appVisibleProvider.notifier).value = visible;
   }
 
   void _follow() {
@@ -83,6 +97,8 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    devices.setVisible(false);
+    _setup.stopRuntimeTicker();
     devices.removeListener(_follow);
     if (!devices.embedded) devices.dispose();
     super.dispose();

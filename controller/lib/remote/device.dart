@@ -79,7 +79,6 @@ final class Device extends ChangeNotifier {
         case PanelLinked(:final config):
           owner = config['owner'] == true;
           _attempt = 0;
-          client.watchTraffic(true);
         case PanelRefused(:final reason):
           rejected =
               reason == PanelRejectReason.badToken ||
@@ -198,6 +197,15 @@ final class DeviceDirectory extends ChangeNotifier {
     }
   }
 
+  bool _visible = true;
+
+  void setVisible(bool visible) {
+    _visible = visible;
+    for (final device in all) {
+      device.client.setVisible(visible);
+    }
+  }
+
   void retryOffline() {
     for (final device in all.toList()) {
       device._retryNow();
@@ -239,6 +247,7 @@ final class DeviceDirectory extends ChangeNotifier {
       }
     }
     if (existing != null && !existing.local) _remove(existing);
+    device.client.setVisible(_visible);
     _items[endpoint.name] = device;
     var awaitingRestore = restored;
     void changed() {
