@@ -304,7 +304,36 @@ void main() {
       ]);
       expect((await traffic.timeout(const Duration(seconds: 3))).total.down, 4);
       expect(hosts.first.online, isTrue);
+      final addresses = hosts.map((d) => d.endpoint.name).toList();
+      final batch = DeviceBatch(directory, [...addresses, 'offline']);
+      final results = <String, String>{};
+      final attempts = <String>[];
+      Future<void> runBatch() => batch.run(
+        (client) async {
+          attempts.add(client == hosts.first.client ? 'first' : 'second');
+          await client.restoreSubscriptions();
+          return null;
+        },
+        pending: <String>{},
+        report: (address, result) => results[address] = result,
+        done: 'done',
+        error: 'failed',
+        skipped: 'skipped',
+      );
+      await runBatch();
+      expect(results, {
+        addresses.first: 'done',
+        addresses.last: 'failed',
+        'offline': 'skipped',
+      });
+      expect(batch.remaining, [addresses.last]);
+      await runBatch();
+      expect(attempts, ['first', 'second', 'second']);
       directory.forget(hosts.last);
+      await runBatch();
+      expect(batch.remaining, isEmpty);
+      expect(results[addresses.last], 'skipped');
+      expect(attempts, hasLength(3));
       expect(directory.all.single, hosts.first);
       await Future<void>.delayed(Duration.zero);
       expect(local.savedLinks, isEmpty);

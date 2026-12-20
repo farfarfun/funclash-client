@@ -96,6 +96,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
   Future<void> _importSelected() async {
     final l = context.appLocalizations;
     final targets = _selected.toList();
+    final batch = DeviceBatch(devices, targets);
     final source = await dialogs.showNamedUrlInput(
       title: l.importFromLink,
       urlValidator: (url) =>
@@ -105,14 +106,13 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     await _confirm(targets, l.importFromLink, (client) async {
       await client.importSubscription(source.url, source.label);
       return l.hostDone;
-    });
+    }, batch: batch);
   }
 
   Future<void> _run(
     String address,
     Future<void> Function(PanelCoreClient client) action, {
     String? error,
-    VoidCallback? onFailure,
   }) async {
     final client = devices[address]?.client;
     if (client == null || !client.isLinked || !_pending.add(address)) return;
@@ -121,9 +121,8 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     try {
       await action(client);
     } catch (_) {
-      if (mounted && devices[address]?.client == client) {
+      if (mounted && valid() && devices[address]?.client == client) {
         _results[address] = error ?? context.appLocalizations.error;
-        if (valid()) onFailure?.call();
       }
     } finally {
       if (mounted) setState(() => _pending.remove(address));
@@ -136,39 +135,39 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     Future<String?> Function(PanelCoreClient) action, {
     String? tip,
     String? error,
+    DeviceBatch? batch,
   }) async {
     final l = context.appLocalizations;
-    final guards = {
-      for (final address in targets) address: devices[address]?.client.sessionGuard(),
-    };
-    var remaining = targets;
-    while (mounted && remaining.isNotEmpty) {
-      final retry = remaining != targets;
+    final commands = batch ?? DeviceBatch(devices, targets);
+    var retry = false;
+    while (mounted && commands.remaining.isNotEmpty) {
       if (await dialogs.showMessage(
             title: retry ? l.hostRetryFailed : title,
             confirmText: retry ? l.retry : null,
-            message: TextSpan(text: [if (retry) title, ?tip, ...remaining].join('\n')),
+            message: TextSpan(
+              text: [if (retry) title, ?tip, ...commands.remaining].join('\n'),
+            ),
           ) != true || !mounted) {
         return;
       }
-      final failed = <String>[];
-      await Future.wait([
-        for (final address in remaining)
-          if (guards[address]?.call() == true && !_pending.contains(address))
-            _run(address, (client) async {
-              final result = await action(client);
-              if (mounted && guards[address]!()) {
-                _results[address] = result ?? l.hostDone;
-              }
-            }, error: error, onFailure: () => failed.add(address))
-          else
-            Future<void>.sync(() {
-              _results[address] = l.hostSkipped;
-            }),
-      ]);
+      setState(() {
+        for (final address in commands.remaining) {
+          _results.remove(address);
+        }
+      });
+      await commands.run(
+        action,
+        pending: _pending,
+        done: l.hostDone,
+        skipped: l.hostSkipped,
+        error: error ?? l.error,
+        report: (address, result) {
+          if (mounted) setState(() => _results[address] = result);
+        },
+      );
       if (!mounted) return;
       setState(() => _selected.removeAll(targets));
-      remaining = failed;
+      retry = true;
     }
   }
 
@@ -193,6 +192,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
       );
       return;
     }
+    final batch = DeviceBatch(devices, targets);
     final dav = await dialogs.showCommonDialog<BackupCredentials>(
       child: const WebDAVFormDialog.remote(),
     );
@@ -204,6 +204,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         await client.setWebDav(dav.dav, dav.passphrase);
         return '${l.webDavSubscriptions} · ${l.enabled}';
       },
+      batch: batch,
       tip: l.webDavSaveTip,
       error: l.webDavFailed,
     );

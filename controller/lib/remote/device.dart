@@ -317,3 +317,47 @@ final class DeviceDirectory extends ChangeNotifier {
     super.dispose();
   }
 }
+
+final class DeviceBatch {
+  DeviceBatch(this.directory, Iterable<String> addresses)
+    : remaining = addresses.toList() {
+    for (final address in remaining) {
+      final client = directory[address]?.client;
+      if (client == null) continue;
+      final valid = client.sessionGuard();
+      _valid[address] = () => directory[address]?.client == client && valid();
+    }
+  }
+
+  final DeviceDirectory directory;
+  final _valid = <String, bool Function()>{};
+  List<String> remaining;
+
+  Future<void> run(
+    Future<String?> Function(PanelCoreClient) action, {
+    required Set<String> pending,
+    required void Function(String, String) report,
+    required String done,
+    required String error,
+    required String skipped,
+  }) async {
+    final failed = <String>[];
+    await Future.wait(remaining.map((address) async {
+      final valid = _valid[address];
+      if (valid == null || !valid() || !pending.add(address)) {
+        report(address, skipped);
+        return;
+      }
+      try {
+        final result = await action(directory[address]!.client);
+        report(address, valid() ? result ?? done : skipped);
+      } catch (_) {
+        report(address, error);
+        if (valid()) failed.add(address);
+      } finally {
+        pending.remove(address);
+      }
+    }));
+    remaining = failed;
+  }
+}
