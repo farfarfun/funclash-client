@@ -126,11 +126,12 @@ void main() {
   }
 
   for (final failure in ['empty', 'invalid', 'timeout']) {
-    test('a $failure response keeps the last usable subscription', () async {
+    test('$failure response keeps the last usable subscription', () async {
       final original = File(await profile.path);
       await original.parent.create(recursive: true);
       await original.writeAsString('rules: ["MATCH,DIRECT"]');
       if (failure == 'invalid') {
+        when(() => core.convertProxies(any())).thenAnswer((_) async => []);
         when(() => core.validateConfig(any())).thenAnswer((_) async => 'invalid');
       }
       final pending = expectLater(
