@@ -1,5 +1,7 @@
 /// No operating system here; the desktop this panel controls answers for it.
 abstract final class AppPlatform {
+  static String get abi => 'web';
+
   static bool get isWindows => false;
 
   static bool get isMacOS => false;

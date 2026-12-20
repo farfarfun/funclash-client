@@ -125,6 +125,7 @@ class CommonAction extends _$CommonAction {
   }) async {
     if (data != null) {
       final context = globalState.navigatorKey.currentContext!;
+      final asset = updateAsset(data, AppPlatform.abi);
       final res = await dialogs.showMessage(
         title: currentAppLocalizations.discoverNewVersion,
         message: _releaseSpan(
@@ -135,7 +136,11 @@ class CommonAction extends _$CommonAction {
         confirmText: currentAppLocalizations.goDownload,
         cancelText: isUser ? null : currentAppLocalizations.noLongerRemind,
       );
-      if (res == true) {
+      if (res == true && asset != null) {
+        await dialogs.showCommonDialog<void>(
+          child: UpdateDownload(asset: asset),
+        );
+      } else if (res == true) {
         unawaited(
           launchUrl(
             Uri.parse('https://github.com/$repository/releases/latest'),
