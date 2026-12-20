@@ -18,7 +18,10 @@ final class Device extends ChangeNotifier {
   Device(this.endpoint, {this.local = false}) {
     _updates = client.services.listen((service) {
       if (_disposed) return;
-      if (service == null) _scheduleRetry();
+      if (service == null) {
+        owner = false;
+        _scheduleRetry();
+      }
       notifyListeners();
     });
   }
@@ -36,6 +39,10 @@ final class Device extends ChangeNotifier {
   bool _disposed = false;
 
   bool get online => client.isLinked && client.service != null;
+
+  void _retryNow() {
+    if (_retry?.isActive == true) unawaited(open());
+  }
 
   void _scheduleRetry() {
     if (_disposed ||
@@ -181,6 +188,12 @@ final class DeviceDirectory extends ChangeNotifier {
     }
   }
 
+  void retryOffline() {
+    for (final device in all.toList()) {
+      device._retryNow();
+    }
+  }
+
   Future<Device> add(
     Endpoint endpoint, {
     bool local = false,
@@ -202,14 +215,22 @@ final class DeviceDirectory extends ChangeNotifier {
     final previous = active;
     final device = Device(endpoint, local: local);
     _items[endpoint.name] = device;
-    device.addListener(notifyListeners);
+    var awaitingRestore = restored;
+    device.addListener(() {
+      if (awaitingRestore && !device.connecting && device.online) {
+        awaitingRestore = false;
+        _active ??= device;
+      }
+      notifyListeners();
+    });
     if (active == null && !restored && focus) _active = device;
     if (!local && !restored) _save();
     await device.open();
-    if (!_disposed &&
+    if (!restored &&
+        !_disposed &&
         _items[endpoint.name] == device &&
         device.online &&
-        (focus && !restored && previous == active || active == null)) {
+        (focus && previous == active || active == null)) {
       select(device);
     }
     return device;

@@ -219,6 +219,71 @@ void main() {
     },
   );
 
+  test('restored devices recover on resume without stealing focus', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final directory = DeviceDirectory(host: _Local(), embedded: true);
+    addTearDown(directory.dispose);
+    var offline = true;
+    var calls = 0;
+    server.listen((request) async {
+      calls++;
+      if (offline) {
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        await request.response.close();
+        return;
+      }
+      final socket = await WebSocketTransformer.upgrade(request);
+      await for (final text in socket) {
+        if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
+          continue;
+        }
+        socket.add(
+          jsonEncode({
+            'welcome': {
+              'protocol': 2,
+              'config': {
+                'owner': true,
+                'service': {'mode': 'rule', 'profiles': []},
+              },
+            },
+          }),
+        );
+      }
+    });
+    Future<Device> restore(String host) => directory.add(
+      Endpoint.parse('http://$host:${server.port}/#token=test')!,
+      restored: true,
+    );
+
+    final first = await restore('127.0.0.1');
+    expect(directory.active, isNull);
+    offline = false;
+    final recovered = Completer<void>();
+    directory.addListener(() {
+      if (first.online && !first.connecting && !recovered.isCompleted) {
+        recovered.complete();
+      }
+    });
+    directory.retryOffline();
+    expect(first.connecting, isTrue);
+    directory.retryOffline();
+    await recovered.future.timeout(const Duration(seconds: 5));
+    expect(directory.active, first);
+    expect(first.owner, isTrue);
+    final second = await restore('localhost');
+    expect(second.online, isTrue);
+    expect(directory.active, first);
+    directory.select(second);
+    await first.client.disconnect();
+    await Future<void>.delayed(Duration.zero);
+    expect(first.owner, isFalse);
+    await first.open();
+    expect(first.online, isTrue);
+    expect(directory.active, second);
+    expect(calls, 4);
+  });
+
   test(
     'transient loss retries once, rejection stops and forgetting cancels pending retries',
     () async {
@@ -256,14 +321,16 @@ void main() {
           }
         }
       });
-      final first = Device(endpoint);
-      addTearDown(first.dispose);
+      final directory = DeviceDirectory(host: _Local(), embedded: true);
+      addTearDown(directory.dispose);
+      final first = await directory.add(endpoint);
       final rejected = Completer<void>();
       first.addListener(() {
         if (first.rejected && !rejected.isCompleted) rejected.complete();
       });
-      await first.open();
       await rejected.future.timeout(const Duration(seconds: 6));
+      directory.retryOffline();
+      expect(first.connecting, isFalse);
       final second = Device(endpoint);
       await second.open();
       await Future<void>.delayed(const Duration(milliseconds: 100));

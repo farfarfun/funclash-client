@@ -19,12 +19,14 @@ class ServiceHome extends ConsumerStatefulWidget {
 }
 
 class _ServiceHomeState extends ConsumerState<ServiceHome> {
+  late final AppLifecycleListener _lifecycle;
   Device? _device;
   PanelService? _service;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: devices.retryOffline);
     devices.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -80,6 +82,7 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     devices.removeListener(_follow);
     if (!devices.embedded) devices.dispose();
     super.dispose();
