@@ -8,6 +8,28 @@ import 'package:proxy/src/macos_proxy.dart';
 import 'package:proxy/src/proxy_command.dart';
 
 void main() {
+  test('GNOME preserves an external port and releases its own', () async {
+    final proxy = LinuxProxy(commandRunner: ProxyCommandRunner(Process.run));
+    Future<String> settings(List<String> args) async {
+      final result = await Process.run('gsettings', args);
+      expect(result.exitCode, 0);
+      return result.stdout.toString().trim();
+    }
+
+    const schema = 'org.gnome.system.proxy';
+    final home = Platform.environment['HOME'];
+    for (final changed in [false, true]) {
+      expect(await proxy.start(7890, [], desktop: 'GNOME', homeDir: home), isTrue);
+      expect(await settings(['get', schema, 'mode']), "'manual'");
+      if (changed) {
+        await settings(['set', '$schema.http', 'port', '8080']);
+      }
+      expect(await proxy.stop(desktop: 'GNOME', homeDir: home), isTrue);
+      expect(await settings(['get', schema, 'mode']), changed ? "'manual'" : "'none'");
+    }
+  }, skip: Platform.environment['FUNCLASH_TEST_GSETTINGS'] != '1');
+
+
   test('exit waits for a pending start and blocks queued starts', () async {
     final running = Completer<void>();
     final release = Completer<void>();
