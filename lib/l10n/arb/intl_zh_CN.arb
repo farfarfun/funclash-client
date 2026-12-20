@@ -923,7 +923,7 @@
   "hostLocalError": "本机服务不可用，请检查授权和安装状态。",
   "hostConnecting": "连接中…",
   "hostUnpair": "移除",
-  "hostStorageError": "无法读写已保存的设备。",
+  "hostStorageError": "无法读写设备凭据，请解锁系统安全存储后重试。",
   "hostDevices": "设备管理",
   "hostAdd": "连接设备",
   "hostDenied": "授权失效，请重新添加设备",

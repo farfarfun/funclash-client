@@ -923,7 +923,7 @@
   "hostLocalError": "Cannot open the local service. Check permissions and service installation.",
   "hostConnecting": "Connecting…",
   "hostUnpair": "Forget",
-  "hostStorageError": "Cannot access saved devices.",
+  "hostStorageError": "Cannot read or save devices. Unlock the system keyring and retry.",
   "hostDevices": "Devices",
   "hostAdd": "Connect device",
   "hostDenied": "Access denied. Add the device again.",

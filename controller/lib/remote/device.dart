@@ -115,6 +115,9 @@ final class DeviceDirectory extends ChangeNotifier {
 
   final LocalHost host;
   final _items = <String, Device>{};
+  final _verified = <String, Endpoint>{};
+  final _forgotten = <String>{};
+  final _replacements = <String, Device>{};
   Iterable<Device> get all => _items.values;
   Device? operator [](String? name) => _items[name];
   Device? _active;
@@ -145,10 +148,17 @@ final class DeviceDirectory extends ChangeNotifier {
           final saved = await host.saved();
           if (_disposed) return;
           for (final endpoint in saved) {
-            if (!_items.containsKey(endpoint.name)) {
-              unawaited(add(endpoint, restored: true));
+            final name = endpoint.name;
+            if (_forgotten.contains(name) || _verified.containsKey(name)) {
+              continue;
             }
+            _verified[name] = endpoint;
+            final current = _items[name];
+            if (current?.local == true) continue;
+            if (current != null) _remove(current);
+            unawaited(add(endpoint, restored: true));
           }
+          _forgotten.clear();
           _restored = true;
           if (_pendingSave != null) _pendingSave = _remoteEndpoints;
         }
@@ -200,11 +210,28 @@ final class DeviceDirectory extends ChangeNotifier {
     bool restored = false,
     bool focus = true,
   }) async {
-    final existing = _items[endpoint.name];
+    final name = endpoint.name;
+    final existing = _items[name];
+    final previous = active;
+    final replacing = existing != null && !existing.local && !local && !restored;
     if (existing != null &&
-        (existing.local && !local || existing.online || existing.connecting)) {
+        (existing.local && !local ||
+            (existing.online || existing.connecting) &&
+                (!replacing || existing.endpoint.link == endpoint.link))) {
       if (focus && !restored && existing.online) select(existing);
       return existing;
+    }
+    final device = Device(endpoint, local: local);
+    if (replacing) {
+      _replacements[name]?.dispose();
+      _replacements[name] = device;
+      await device.open();
+      if (_replacements[name] != device) return device;
+      _replacements.remove(name);
+      if (!device.online || _items[name] != existing) {
+        device.dispose();
+        return device;
+      }
     }
     if (local) {
       for (final other in all.where((d) => d.local).toList()) {
@@ -212,20 +239,28 @@ final class DeviceDirectory extends ChangeNotifier {
       }
     }
     if (existing != null && !existing.local) _remove(existing);
-    final previous = active;
-    final device = Device(endpoint, local: local);
     _items[endpoint.name] = device;
     var awaitingRestore = restored;
-    device.addListener(() {
+    void changed() {
+      if (!local && !restored && !device.connecting && device.online &&
+          _verified[name] != endpoint) {
+        _verified[name] = endpoint;
+        _forgotten.remove(name);
+        _save();
+      }
       if (awaitingRestore && !device.connecting && device.online) {
         awaitingRestore = false;
         _active ??= device;
       }
       notifyListeners();
-    });
+    }
+    device.addListener(changed);
     if (active == null && !restored && focus) _active = device;
-    if (!local && !restored) _save();
-    await device.open();
+    if (replacing) {
+      changed();
+    } else {
+      await device.open();
+    }
     if (!restored &&
         !_disposed &&
         _items[endpoint.name] == device &&
@@ -243,6 +278,7 @@ final class DeviceDirectory extends ChangeNotifier {
   }
 
   void _remove(Device device) {
+    _replacements.remove(device.endpoint.name)?.dispose();
     _items.remove(device.endpoint.name);
     if (active == device) _active = null;
     device.dispose();
@@ -251,14 +287,13 @@ final class DeviceDirectory extends ChangeNotifier {
   void forget(Device device) {
     if (_items[device.endpoint.name] != device || device.local) return;
     _remove(device);
+    _verified.remove(device.endpoint.name);
+    if (!_restored) _forgotten.add(device.endpoint.name);
     _save();
     notifyListeners();
   }
 
-  List<Endpoint> get _remoteEndpoints => [
-    for (final item in all)
-      if (!item.local) item.endpoint,
-  ];
+  List<Endpoint> get _remoteEndpoints => _verified.values.toList();
 
   void _save() {
     if (!host.canSave) return;
@@ -269,6 +304,10 @@ final class DeviceDirectory extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    for (final device in _replacements.values) {
+      device.dispose();
+    }
+    _replacements.clear();
     for (final device in all) {
       device.dispose();
     }

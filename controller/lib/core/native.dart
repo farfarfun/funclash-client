@@ -24,7 +24,9 @@ class LocalHost {
 
   Future<Endpoint> start() async {
     if (!supported) throw UnsupportedError('local service');
-    final key = canSave ? await _serviceKey() : null;
+    final key = Platform.isAndroid || Platform.isMacOS
+        ? await _serviceKey()
+        : null;
     if (Platform.isAndroid) {
       final link = await _vpn.invokeMethod<String>('connect', key);
       return Endpoint.parse(link ?? '') ?? (throw const FormatException());
@@ -33,7 +35,11 @@ class LocalHost {
   }
 
   bool get desktop => !Platform.isAndroid && supported;
-  bool get canSave => Platform.isAndroid || Platform.isMacOS;
+  bool get canSave =>
+      Platform.isAndroid ||
+      Platform.isMacOS ||
+      Platform.isLinux ||
+      Platform.isWindows;
   bool get hasPanel => _desktop.hasPanel;
   String? get sharing => _desktop.shared;
   Future<List<String>> addresses() => _desktop.addresses();

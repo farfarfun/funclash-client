@@ -923,7 +923,7 @@
   "hostLocalError": "ローカルサービスの権限とインストールを確認してください。",
   "hostConnecting": "接続中…",
   "hostUnpair": "解除",
-  "hostStorageError": "端末情報にアクセスできません。",
+  "hostStorageError": "端末の認証情報を読み書きできません。システムのキーリングを解除して再試行してください。",
   "hostDevices": "デバイス",
   "hostAdd": "端末を接続",
   "hostDenied": "アクセス拒否。端末を再登録してください。",

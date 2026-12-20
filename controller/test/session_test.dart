@@ -29,11 +29,15 @@ class _Local extends LocalHost {
 
   @override
   Future<void> save(List<Endpoint> devices) async {
+    if (locked) throw StateError('locked');
     savedLinks
       ..clear()
       ..addAll(devices.map((device) => device.link));
   }
 }
+
+const _welcome =
+    '{"welcome":{"protocol":2,"config":{"service":{"mode":"rule","profiles":[]}}}}';
 
 void main() {
   test('an embedded directory never starts a second local service', () async {
@@ -49,7 +53,14 @@ void main() {
   test('a locked device store is merged before the next write', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
-    server.listen((request) => request.response.close());
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      await for (final text in socket) {
+        if ((jsonDecode(text as String) as Json).containsKey('hello')) {
+          socket.add(_welcome);
+        }
+      }
+    });
     final first = Endpoint.parse('http://localhost:${server.port}/#token=a')!;
     final second = Endpoint.parse('http://127.0.0.1:${server.port}/#token=b')!;
     final host = _Local()
@@ -67,6 +78,82 @@ void main() {
     expect(directory.storageError, isFalse);
     expect(host.savedLinks, unorderedEquals([first.link, second.link]));
     expect(directory.active?.endpoint, second);
+  });
+
+  test('only verified replacements survive retry and restart', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final old = Endpoint.parse('http://127.0.0.1:${server.port}/#token=old')!;
+    final waiting = Completer<void>();
+    final resume = Completer<void>();
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      await for (final text in socket) {
+        final hello = (jsonDecode(text as String) as Json)['hello'];
+        if (hello == null) continue;
+        if (hello['token'] == 'late') {
+          waiting.complete();
+          await resume.future;
+        }
+        socket.add(
+          hello['token'] == 'bad'
+              ? '{"reject":{"reason":"badToken"}}'
+              : _welcome,
+        );
+      }
+    });
+    final host = _Local()..savedLinks.add(old.link);
+    final directory = DeviceDirectory(host: host, embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    final original = directory[old.name]!;
+    final denied = await directory.add(old.withToken('bad'));
+    expect(denied.rejected, isTrue);
+    expect(directory[old.name], same(original));
+    expect(host.savedLinks, [old.link]);
+
+    final next = old.withToken('new');
+    host.locked = true;
+    final updated = await directory.add(next);
+    await directory.syncStorage();
+    expect(updated.online, isTrue);
+    expect(directory.storageError, isTrue);
+    expect(host.savedLinks, [old.link]);
+    host.locked = false;
+    await directory.syncStorage();
+    expect(host.savedLinks, [next.link]);
+
+    final restarted = DeviceDirectory(host: host, embedded: true);
+    addTearDown(restarted.dispose);
+    await restarted.initialize();
+    final restored = restarted[next.name]!;
+    expect(restored.endpoint.link, next.link);
+    final replacement = restarted.add(next.withToken('late'));
+    await waiting.future.timeout(const Duration(seconds: 5));
+    restarted.forget(restored);
+    resume.complete();
+    await replacement;
+    await restarted.syncStorage();
+    expect(restarted.all, isEmpty);
+    expect(host.savedLinks, isEmpty);
+  });
+
+  test('an unverified link cannot shadow a locked record', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) => request.response.close());
+    final old = Endpoint.parse('http://localhost:${server.port}/#token=old')!;
+    final host = _Local()
+      ..savedLinks.add(old.link)
+      ..locked = true;
+    final directory = DeviceDirectory(host: host, embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    await directory.add(old.withToken('bad'));
+    host.locked = false;
+    await directory.syncStorage();
+    expect(directory[old.name]?.endpoint.link, old.link);
+    expect(host.savedLinks, [old.link]);
   });
 
   test(

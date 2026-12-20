@@ -77,7 +77,17 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         endpoint,
         focus: devices.active?.online != true,
       );
-      if (mounted) setState(() => _current = device.endpoint.name);
+      if (!mounted) return;
+      if (devices[endpoint.name] != device) {
+        final reason = device.fingerprintChanged
+            ? l.hostPinChanged
+            : device.rejected
+            ? l.hostDenied
+            : l.disconnected;
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+        return;
+      }
+      setState(() => _current = device.endpoint.name);
     } finally {
       if (mounted) setState(() => _connecting = false);
     }
