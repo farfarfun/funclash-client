@@ -184,6 +184,7 @@ void main() {
                         'service': {
                           'mode': 'rule',
                           'profiles': [],
+                          'supportsProviders': accept,
                           'supportsAddedRules': accept,
                           'supportsDnsOverrides': accept,
                         },
@@ -274,6 +275,8 @@ void main() {
       expect(directory.active, hosts.first);
       final traffic = hosts.first.client.traffic.first;
       hosts.first.client.watchTraffic(true);
+      final firstSession = hosts.first.client.sessionGuard();
+      final secondSession = hosts.last.client.sessionGuard();
       final first = hosts.first.client.restoreSubscriptions();
       directory.select(hosts.last);
       expect(directory.active, hosts.last);
@@ -282,6 +285,9 @@ void main() {
         throwsA(anything),
       );
       expect(await first, 3);
+      expect(firstSession(), isTrue);
+      expect(hosts.first.client.service!.supportsProviders, isTrue);
+      expect(hosts.last.client.service!.supportsProviders, isFalse);
       expect(hosts.first.client.service!.supportsAddedRules, isTrue);
       expect(hosts.last.client.service!.supportsAddedRules, isFalse);
       expect(hosts.first.client.service!.supportsDnsOverrides, isTrue);
@@ -302,6 +308,8 @@ void main() {
       expect(directory.all.single, hosts.first);
       await Future<void>.delayed(Duration.zero);
       expect(local.savedLinks, isEmpty);
+      expect(secondSession(), isFalse);
+      expect(firstSession(), isTrue);
       expect(directory.active, isNull);
     },
   );

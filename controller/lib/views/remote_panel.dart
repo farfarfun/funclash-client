@@ -112,15 +112,18 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     String address,
     Future<void> Function(PanelCoreClient client) action, {
     String? error,
+    VoidCallback? onFailure,
   }) async {
     final client = devices[address]?.client;
     if (client == null || !client.isLinked || !_pending.add(address)) return;
+    final valid = client.sessionGuard();
     setState(() => _results.remove(address));
     try {
       await action(client);
     } catch (_) {
       if (mounted && devices[address]?.client == client) {
         _results[address] = error ?? context.appLocalizations.error;
+        if (valid()) onFailure?.call();
       }
     } finally {
       if (mounted) setState(() => _pending.remove(address));
@@ -134,24 +137,39 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     String? tip,
     String? error,
   }) async {
-    if (await dialogs.showMessage(
-              title: title,
-              message: TextSpan(text: [?tip, ...targets].join('\n')),
-            ) !=
-            true ||
-        !mounted) {
-      return;
+    final l = context.appLocalizations;
+    final guards = {
+      for (final address in targets) address: devices[address]?.client.sessionGuard(),
+    };
+    var remaining = targets;
+    while (mounted && remaining.isNotEmpty) {
+      final retry = remaining != targets;
+      if (await dialogs.showMessage(
+            title: retry ? l.hostRetryFailed : title,
+            confirmText: retry ? l.retry : null,
+            message: TextSpan(text: [if (retry) title, ?tip, ...remaining].join('\n')),
+          ) != true || !mounted) {
+        return;
+      }
+      final failed = <String>[];
+      await Future.wait([
+        for (final address in remaining)
+          if (guards[address]?.call() == true && !_pending.contains(address))
+            _run(address, (client) async {
+              final result = await action(client);
+              if (mounted && guards[address]!()) {
+                _results[address] = result ?? l.hostDone;
+              }
+            }, error: error, onFailure: () => failed.add(address))
+          else
+            Future<void>.sync(() {
+              _results[address] = l.hostSkipped;
+            }),
+      ]);
+      if (!mounted) return;
+      setState(() => _selected.removeAll(targets));
+      remaining = failed;
     }
-    await Future.wait([
-      for (final address in targets)
-        _run(address, (client) async {
-          final result = await action(client);
-          if (result != null && mounted && devices[address]?.client == client) {
-            _results[address] = result;
-          }
-        }, error: error),
-    ]);
-    if (mounted) setState(() => _selected.removeAll(targets));
   }
 
   Future<void> _batch(bool running) {

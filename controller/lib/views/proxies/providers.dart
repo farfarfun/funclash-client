@@ -29,10 +29,12 @@ class _ProvidersViewState extends State<ProvidersView> {
   List<ExternalProvider>? _providers;
   ExternalProvider? _updating;
   bool _busy = true;
+  late final bool Function() _valid;
 
   @override
   void initState() {
     super.initState();
+    _valid = widget.client.sessionGuard();
     _load();
   }
 
@@ -42,7 +44,7 @@ class _ProvidersViewState extends State<ProvidersView> {
     );
     if (!mounted) return;
     setState(() {
-      _providers = providers;
+      _providers = _valid() ? providers : null;
       _busy = false;
       _updating = null;
     });
@@ -54,6 +56,14 @@ class _ProvidersViewState extends State<ProvidersView> {
     final failures = <UpdatingMessage>[];
     for (final provider in providers) {
       if (!mounted) return;
+      if (!_valid()) {
+        dialogs.showNotifier(l.disconnected, level: MessageLevel.error);
+        setState(() {
+          _busy = false;
+          _updating = null;
+        });
+        return;
+      }
       setState(() {
         _busy = true;
         _updating = provider;
@@ -71,7 +81,12 @@ class _ProvidersViewState extends State<ProvidersView> {
     }
     if (!mounted) return;
     await _load();
-    if (mounted) dialogs.showFailures(failures);
+    if (!mounted) return;
+    if (failures.isEmpty && _providers != null && _valid()) {
+      dialogs.showNotifier(l.hostDone);
+    } else {
+      dialogs.showFailures(failures);
+    }
   }
 
   @override
@@ -104,6 +119,20 @@ class _ProvidersViewState extends State<ProvidersView> {
         menuItems: _busy
             ? null
             : [
+                CommonPopupMenuItem(
+                  glyph: AppGlyphs.sliders,
+                  label: l.details(l.providers),
+                  onPressed: () => dialogs.showMessage(
+                    title: l.details(l.providers),
+                    cancelable: false,
+                    message: TextSpan(text: [
+                      provider.type == 'Rule' ? l.rules : l.proxies,
+                      '${provider.count}',
+                      if (provider.updateAt.millisecondsSinceEpoch > 0)
+                        '${l.lastUpdated} · ${provider.updateAt.toLocal()}',
+                    ].join('\n')),
+                  ),
+                ),
                 CommonPopupMenuItem(
                   glyph: AppGlyphs.sync,
                   label: l.sync,

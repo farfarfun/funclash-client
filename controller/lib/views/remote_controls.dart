@@ -97,6 +97,28 @@ class _ControlsState extends State<_Controls> {
           ),
         ),
         ListItem(
+          title: Text(l.preview),
+          subtitle: Text('${l.mode} · ${service.mode.label}'),
+          onTap: () {
+            final profile = service.profiles.where((p) => p.id == active).firstOrNull;
+            dialogs.showMessage(
+              title: l.preview,
+              cancelable: false,
+              message: TextSpan(text: [
+                '${l.mode} · ${service.mode.label}',
+                '${l.profiles} · ${service.profiles.length}',
+                if (profile != null) ...[
+                  '${l.selected} · ${profile.selectedMap.length}',
+                  '${l.autoUpdate} · ${profile.autoUpdate ? l.enabled : l.disabled}',
+                ],
+                '${l.providers} · ${service.supportsProviders ? service.providerProfiles.length : l.hostUnsupported}',
+                if (!service.supportsDnsOverrides) 'DNS · ${l.hostUnsupported}',
+                if (!service.supportsAddedRules) '${l.addedRules} · ${l.hostUnsupported}',
+              ].join('\n')),
+            );
+          },
+        ),
+        ListItem(
           title: Text(l.profiles),
           trailing: TextButton(
             onPressed: _import,
