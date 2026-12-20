@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/views/controller.dart';
@@ -19,6 +20,12 @@ void main() {
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         DynamicColorPlugin.channel,
         (_) async => null,
+      );
+      final unlocked = Completer<String?>();
+      const storage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        storage,
+        (_) => unlocked.future,
       );
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.empty();
@@ -62,6 +69,10 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
         await tester.pump();
         expect(find.byType(RemotePanelView), findsOneWidget);
+        if (i == 0) {
+          unlocked.complete(null);
+          await tester.pump();
+        }
         expect(devices.supportsLocal, isFalse);
         expect(devices.embedded, isTrue);
         firstDirectory ??= devices;

@@ -19,7 +19,7 @@ final class ControllerSession {
 
   Future<ProviderContainer> _initialize() async {
     final container = await bootstrap.init(0, embedded: true);
-    await devices.initialize();
+    unawaited(devices.initialize());
     return container;
   }
 
