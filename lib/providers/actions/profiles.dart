@@ -422,13 +422,14 @@ class ProfilesAction extends _$ProfilesAction {
   /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
     _showProfiles();
+    final uniqueLinks = links.toSet();
     final shareLinks = [
-      for (final link in links)
+      for (final link in uniqueLinks)
         if (link.isShareLink) link,
     ];
     await globalState.batchRun(
       [
-        for (final link in links)
+        for (final link in uniqueLinks)
           if (!link.isShareLink)
             (
               profile: Profile.normal(id: await _nextId(), url: link),

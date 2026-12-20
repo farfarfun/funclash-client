@@ -177,6 +177,8 @@ jobs:
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/{task_dns_override,search}_test.dart test/widgets/proxy_card_focus_test.dart \
+            test/providers/{profile_update,proxies_action}_test.dart test/models/common_test.dart \
+            test/common/delay_test.dart \
             test/views/{dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
             test/features/{rule_dialog,rule_preset}_test.dart test/widgets/core_status_button_test.dart
       - name: Build the matching native Web panel

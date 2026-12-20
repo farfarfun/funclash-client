@@ -522,7 +522,11 @@ extension GroupExt on Group {
     if (type.isComputedSelected) {
       return realNow.isNotEmpty ? realNow : proxyName;
     }
-    return proxyName.isNotEmpty ? proxyName : realNow;
+    if (proxyName.isEmpty) return realNow;
+    if (all.isNotEmpty && !all.any((node) => node.name == proxyName)) {
+      return realNow;
+    }
+    return proxyName;
   }
 }
 
