@@ -28,7 +28,9 @@ void main() {
           final rich = tester.widgetList<RichText>(find.byType(RichText)).last;
           expect(rich.text.toPlainText(), '🇯🇵 $label');
           expect(rich.textScaler.scale(12), 12 * scale);
-          expect((rich.text as TextSpan).children!.first.style!.fontFamily, 'Twemoji');
+          final text = tester.widgetList<Text>(find.byType(Text)).last;
+          final spans = (text.textSpan! as TextSpan).children!;
+          expect(spans.first.style?.fontFamily, 'Twemoji');
           expect(rich.maxLines, 1);
         }
       }
