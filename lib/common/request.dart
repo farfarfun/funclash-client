@@ -3,11 +3,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/state.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 
 class Request {
   late final Dio dio;
@@ -100,11 +101,39 @@ class Request {
   /// Null when this build is current; throws when GitHub cannot be asked.
   Future<Map<String, dynamic>?> checkForUpdate() async {
     final release = await latestRelease();
-    final remoteVersion = release['tag_name'] as String;
-    final version = globalState.packageInfo.version;
-    final hasUpdate =
-        compareVersions(remoteVersion.replaceAll('v', ''), version) > 0;
-    return hasUpdate ? release : null;
+    return newerStableRelease(release, globalState.packageInfo.version)
+        ? release
+        : null;
+  }
+
+  Future<Uint8List> downloadUpdate(
+    UpdateAsset asset,
+    CancelToken cancel,
+    ProgressCallback progress,
+  ) async {
+    final response = await dio.get<Uint8List>(
+      asset.url,
+      options: Options(
+        responseType: ResponseType.bytes,
+        receiveTimeout: downloadStallDuration,
+      ),
+      cancelToken: cancel,
+      onReceiveProgress: (received, _) {
+        if (received > asset.size) {
+          cancel.cancel('oversized');
+          return;
+        }
+        progress(received, asset.size);
+      },
+    );
+    final bytes = response.data;
+    if (bytes == null ||
+        bytes.length != asset.size ||
+        await compute(_checksum, bytes) != asset.digest) {
+      throw const FormatException('SHA-256');
+    }
+    if (cancel.isCancelled) throw cancel.cancelError!;
+    return bytes;
   }
 
   /// The release page redirect still answers once the hourly API quota is spent.
@@ -240,4 +269,50 @@ String _unquote(String value) {
     unescaped.write(body[index]);
   }
   return unescaped.toString();
+}
+
+String _checksum(Uint8List bytes) => 'sha256:${sha256.convert(bytes)}';
+
+bool newerStableRelease(Map<String, dynamic> release, String current) {
+  final tag = release['tag_name'];
+  return tag is String &&
+      RegExp(r'^v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$').hasMatch(tag) &&
+      release['draft'] != true &&
+      release['prerelease'] != true &&
+      compareVersions(tag.substring(1), current) > 0;
+}
+
+typedef UpdateAsset = ({String name, String url, String digest, int size});
+
+UpdateAsset? updateAsset(Map<String, dynamic> release, String abi) {
+  final suffix = switch (abi) {
+    'android_arm' => 'android-native-arm.apk',
+    'android_arm64' => 'android-native-arm64.apk',
+    'android_x64' => 'android-native-x64.apk',
+    'windows_x64' => 'windows-native-x64.zip',
+    'macos_arm64' => 'macos-native-arm64.dmg',
+    'macos_x64' => 'macos-native-x64.dmg',
+    'linux_arm64' => 'linux-native-arm64.tar.gz',
+    'linux_x64' => 'linux-native-x64.tar.gz',
+    _ => null,
+  };
+  final assets = release['assets'];
+  if (suffix == null || assets is! List ||
+      !newerStableRelease(release, '0.0.0')) return null;
+  final tag = release['tag_name'] as String;
+  final name = 'FunClash-${tag.substring(1)}-$suffix';
+  final url = 'https://github.com/$repository/releases/download/$tag/$name';
+  for (final asset in assets.whereType<Map>()) {
+    final digest = asset['digest'];
+    final size = asset['size'];
+    if (asset['name'] == name &&
+        asset['browser_download_url'] == url &&
+        asset['state'] == 'uploaded' &&
+        digest is String &&
+        RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest) &&
+        size is int && size > 0 && size <= 256 * 1024 * 1024) {
+      return (name: name, url: url, digest: digest, size: size);
+    }
+  }
+  return null;
 }

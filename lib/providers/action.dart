@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:funclash/widgets/update_download.dart';
 import 'package:funclash/common/app_data.dart';
 import 'package:funclash/common/boot_guard.dart';
 import 'package:funclash/common/common.dart';

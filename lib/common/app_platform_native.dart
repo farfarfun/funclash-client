@@ -1,7 +1,10 @@
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 /// The one place that knows the operating system; `system.is*` forwards here.
 abstract final class AppPlatform {
+  static String get abi => Abi.current().toString();
+
   static bool get isWindows => Platform.isWindows;
 
   static bool get isMacOS => Platform.isMacOS;

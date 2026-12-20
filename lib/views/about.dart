@@ -91,8 +91,8 @@ class AboutView extends ConsumerWidget {
               _buildLinkItem(
                 glyph: AppGlyphs.link,
                 title: appLocalizations.download,
-                url: 'https://farfarfun.github.io/packages/funclash/',
-                label: 'farfarfun.github.io/packages/funclash',
+                url: 'https://github.com/$repository/releases/latest',
+                label: 'github.com/$repository/releases/latest',
               ),
               _buildLinkItem(
                 glyph: AppGlyphs.code,

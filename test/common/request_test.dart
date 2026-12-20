@@ -69,6 +69,77 @@ void main() {
     );
   });
 
+  group('stable release downloads', () {
+    const digest =
+        'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    Map<String, dynamic> release(String suffix) {
+      final name = 'FunClash-3.0.10-$suffix';
+      return {
+        'tag_name': 'v3.0.10',
+        'draft': false,
+        'prerelease': false,
+        'assets': [
+          {
+            'name': name,
+            'browser_download_url':
+                'https://github.com/$repository/releases/download/v3.0.10/$name',
+            'digest': digest,
+            'state': 'uploaded',
+            'size': 3,
+          },
+        ],
+      };
+    }
+
+    test('matches only the expected platform and architecture', () {
+      const products = {
+        'android_arm': 'android-native-arm.apk',
+        'android_arm64': 'android-native-arm64.apk',
+        'android_x64': 'android-native-x64.apk',
+        'macos_x64': 'macos-native-x64.dmg',
+        'macos_arm64': 'macos-native-arm64.dmg',
+        'windows_x64': 'windows-native-x64.zip',
+        'linux_x64': 'linux-native-x64.tar.gz',
+        'linux_arm64': 'linux-native-arm64.tar.gz',
+      };
+      for (final entry in products.entries) {
+        final data = release(entry.value);
+        for (final abi in [...products.keys, 'unknown']) {
+          expect(updateAsset(data, abi) != null, abi == entry.key);
+        }
+      }
+    });
+
+    test('rejects previews, missing assets and untrusted links', () {
+      final data = release('android-native-arm.apk');
+      expect(newerStableRelease(data, '3.0.9'), isTrue);
+      expect(newerStableRelease(data, '3.0.10'), isFalse);
+      expect(newerStableRelease(data, '3.1.0'), isFalse);
+      for (final key in ['draft', 'prerelease']) {
+        expect(newerStableRelease({...data, key: true}, '3.0.1'), isFalse);
+      }
+      expect(newerStableRelease({'tag_name': 'v3.0.11-rc1'}, '3.0.1'), isFalse);
+      expect(updateAsset({'tag_name': 'v3.0.10'}, 'android_arm'), isNull);
+      data['assets'][0]['browser_download_url'] = 'https://example.org/app.apk';
+      expect(updateAsset(data, 'android_arm'), isNull);
+    });
+
+    test('only returns matching bytes and respects cancellation', () async {
+      final asset = updateAsset(release('windows-native-x64.zip'), 'windows_x64')!;
+      final client = Request();
+      var content = 'bad';
+      client.dio.httpClientAdapter = _HostAdapter({
+        'github.com': () => ResponseBody.fromString(content, 200),
+      });
+      Future<Uint8List> fetch(CancelToken token) =>
+          client.downloadUpdate(asset, token, (_, _) {});
+      await expectLater(fetch(CancelToken()), throwsFormatException);
+      content = 'abc';
+      await expectLater(fetch(CancelToken()..cancel()), throwsA(isA<DioException>()));
+      expect(await fetch(CancelToken()), utf8.encode(content));
+    });
+  });
+
   group('latestRelease', () {
     Request requestAnswering(Map<String, ResponseBody Function()> byHost) {
       return Request()..dio.httpClientAdapter = _HostAdapter(byHost);
