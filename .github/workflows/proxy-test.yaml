@@ -1,0 +1,23 @@
+name: System proxy regression
+on:
+  push:
+    branches: ['feature/305-proxy']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: plugins/proxy
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.47.6'
+          cache: true
+      - run: flutter pub get
+      - run: flutter test --reporter expanded
+      - run: flutter analyze --no-fatal-infos
