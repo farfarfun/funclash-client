@@ -87,7 +87,7 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
   Widget build(BuildContext context) {
     final coreStatus = _holdTimer != null ? CoreStatus.connecting : _status;
     final appLocalizations = context.appLocalizations;
-    if (coreStatus != CoreStatus.connected && devices.host.supported) {
+    if (coreStatus != CoreStatus.connected && devices.supportsLocal) {
       return ListenableBuilder(
         listenable: devices,
         builder: (context, _) => FilledButton.icon(

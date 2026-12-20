@@ -15,6 +15,8 @@ import 'package:funclash/views/backup_and_restore.dart'
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
+part 'remote_controls.dart';
+
 class RemotePanelView extends StatefulWidget {
   const RemotePanelView({super.key, this.backups = false});
 
@@ -393,7 +395,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 48),
             children: [
-              if (devices.host.supported && !devices.all.any((d) => d.local))
+              if (devices.supportsLocal && !devices.all.any((d) => d.local))
                 ListItem(
                   leading: const GlyphIcon(AppGlyphs.cpu),
                   title: Text(l.hostLocal),
@@ -483,191 +485,6 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Controls extends StatefulWidget {
-  const _Controls({
-    super.key,
-    required this.address,
-    required this.client,
-    required this.service,
-    required this.run,
-  });
-
-  final String address;
-  final PanelCoreClient client;
-  final PanelService service;
-  final Future<void> Function(Future<void> Function(PanelCoreClient client))
-  run;
-
-  @override
-  State<_Controls> createState() => _ControlsState();
-}
-
-class _ControlsState extends State<_Controls> {
-  late final ScrollController _scroll;
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll = sheetScrollController(context);
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  late Future<ProxiesData> _proxies = widget.client.getProxies();
-
-  @override
-  void didUpdateWidget(_Controls oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.service != widget.service && widget.service.active != null) {
-      _proxies = widget.client.getProxies();
-    }
-  }
-
-  Future<void> _import() async {
-    final l = context.appLocalizations;
-    final source = await dialogs.showNamedUrlInput(
-      title: '${l.importFromLink} · ${widget.address}',
-      urlValidator: (url) =>
-          url?.isSubscriptionUrl == true ? null : l.urlTip(l.link),
-    );
-    if (source == null || !mounted) return;
-    await widget.run(
-      (client) => client.importSubscription(source.url, source.label),
-    );
-  }
-
-  Future<void> _delete(RemoteProfile profile) async {
-    final l = context.appLocalizations;
-    if (await dialogs.showMessage(
-              title: l.delete,
-              message: TextSpan(text: '${widget.address}\n${profile.label}'),
-            ) !=
-            true ||
-        !mounted) {
-      return;
-    }
-    await widget.run((client) => client.deleteSubscription(profile.id));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
-    final service = widget.service;
-    final active = service.active;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListItem(
-          title: Text(widget.address),
-          subtitle: Text(l.remotePanel),
-          trailing: FilledButton(
-            onPressed: active == null
-                ? null
-                : () => widget.run(
-                    (client) => client.setRunning(!service.running),
-                  ),
-            child: Text(service.running ? l.stop : l.start),
-          ),
-        ),
-        ListItem(
-          title: Text(l.profiles),
-          trailing: TextButton(
-            onPressed: _import,
-            child: Text(l.importFromLink),
-          ),
-        ),
-        for (final profile in service.profiles)
-          ListItem(
-            title: Text(profile.label),
-            leading: profile.id == active
-                ? const GlyphIcon(AppGlyphs.check)
-                : null,
-            onTap: () =>
-                widget.run((client) => client.activateProfile(profile.id)),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: l.update,
-                  onPressed: () => widget.run(
-                    (client) => client.updateSubscription(profile.id),
-                  ),
-                  icon: const GlyphIcon(AppGlyphs.sync),
-                ),
-                IconButton(
-                  tooltip: l.delete,
-                  onPressed: () => _delete(profile),
-                  icon: const GlyphIcon(AppGlyphs.delete),
-                ),
-              ],
-            ),
-          ),
-        if (active != null) ...[
-          const Divider(),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            children: [
-              for (final mode in Mode.values)
-                ChoiceChip(
-                  label: Text(mode.label),
-                  selected: mode == service.mode,
-                  onSelected: (_) =>
-                      widget.run((client) => client.setMode(mode.name)),
-                ),
-            ],
-          ),
-          if (service.mode != Mode.direct)
-            FutureBuilder(
-              future: _proxies,
-              builder: (_, snapshot) {
-                if (snapshot.hasError) {
-                  return TextButton(
-                    onPressed: () =>
-                        setState(() => _proxies = widget.client.getProxies()),
-                    child: Text(l.retry),
-                  );
-                }
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator();
-                }
-                final group = snapshot.data?.proxies[service.group];
-                final names =
-                    (group?['all'] as List?)?.cast<String>() ??
-                    const <String>[];
-                return SizedBox(
-                  height: (names.length * 60.0).clamp(0, 420).toDouble(),
-                  child: ListView.builder(
-                    key: ValueKey((active, service.group)),
-                    controller: _scroll,
-                    itemCount: names.length,
-                    itemBuilder: (_, index) {
-                      final name = names[index];
-                      return ListItem(
-                        title: Text(name),
-                        trailing: name == group['now']
-                            ? const GlyphIcon(AppGlyphs.check)
-                            : null,
-                        onTap: () => widget.run(
-                          (client) =>
-                              client.selectProxy(active, service.group, name),
-                        ),
-                      );
-                    },
-                  ),
-                );
-              },
-            ),
-        ],
-      ],
     );
   }
 }

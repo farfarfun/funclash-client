@@ -5,7 +5,7 @@ import 'package:funclash/core/event.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/core/method.dart';
 import 'package:funclash/models/models.dart'
-    show DAVProps, Delay, TrackerInfo, Metadata, DnsQuery;
+    show DAVProps, Delay, TrackerInfo, Metadata, DnsQuery, ExternalProvider;
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_service.dart';
 import 'package:funclash/remote/panel_session.dart';
@@ -110,6 +110,72 @@ final class PanelCoreClient extends CoreHandlerInterface {
         },
       });
 
+  Future<List<ExternalProvider>> providers(int id) async {
+    final rows = (await _call<List<dynamic>>(
+      'panel.getProviders',
+      id.toString(),
+    ))!;
+    return [
+      for (final row in rows)
+        ExternalProvider(
+          name: row['name'] as String,
+          type: row['type'] as String,
+          count: row['count'] as int,
+          updateAt: DateTime.fromMillisecondsSinceEpoch(row['updated'] as int),
+          vehicleType: 'HTTP',
+        ),
+    ];
+  }
+
+  Future<void> refreshProvider(int id, ExternalProvider provider) =>
+      _call<Object?>('panel.updateProvider', {
+        'profileId': id.toString(),
+        'name': provider.name,
+        'type': provider.type,
+        'updated': provider.updateAt.millisecondsSinceEpoch,
+      });
+
+  Future<({int revision, Map<String, dynamic> dns})> dnsOverrides(
+    int id,
+  ) async {
+    final data = (await _call<Map<String, dynamic>>(
+      'panel.getDnsOverrides',
+      id.toString(),
+    ))!;
+    return (
+      revision: data['revision'] as int,
+      dns: data['dns'] as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> setDnsOverrides(
+    int id,
+    int revision,
+    Map<String, Object?> dns,
+  ) => _call<Object?>('panel.setDnsOverrides', {
+    'profileId': id.toString(),
+    'revision': revision,
+    'dns': dns,
+  });
+
+  Future<({int revision, List<String> rules})> addedRules(int id) async {
+    final data = (await _call<Map<String, dynamic>>(
+      'panel.getAddedRules',
+      id.toString(),
+    ))!;
+    return (
+      revision: data['revision'] as int,
+      rules: (data['rules'] as List).cast<String>(),
+    );
+  }
+
+  Future<void> setAddedRules(int id, int revision, List<String> rules) =>
+      _call<Object?>('panel.setAddedRules', {
+        'profileId': id.toString(),
+        'revision': revision,
+        'rules': rules,
+      });
+
   Future<void> updateSubscription(int id) =>
       _call<Object?>('panel.updateSubscription', id.toString());
 
@@ -164,8 +230,9 @@ final class PanelCoreClient extends CoreHandlerInterface {
       (await _call<String>('panel.pair', name))!;
 
   Future<List<Map<String, dynamic>>> controllers() async =>
-      (await _call<List<dynamic>>('panel.devices'))!
-          .cast<Map<String, dynamic>>();
+      (await _call<List<dynamic>>(
+        'panel.devices',
+      ))!.cast<Map<String, dynamic>>();
 
   Future<void> revoke(String id) => _call<Object?>('panel.revoke', id);
 

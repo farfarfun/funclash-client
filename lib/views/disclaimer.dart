@@ -26,9 +26,9 @@ class DisclaimerView extends StatelessWidget {
     (
       title: l.disclaimerSoftwareTitle,
       content:
-          '${l.disclaimerSoftwareContent}\n\n${l.disclaimerNoServiceStatement}',
+          '${l.controllerDisclaimerSoftwareContent}\n\n${l.disclaimerNoServiceStatement}',
     ),
-    (title: l.disclaimerUsageTitle, content: l.disclaimerUsageContent),
+    (title: l.disclaimerUsageTitle, content: l.controllerDisclaimerUsageContent),
     (
       title: l.disclaimerResponsibilityTitle,
       content: l.disclaimerResponsibilityContent,
@@ -42,7 +42,7 @@ class DisclaimerView extends StatelessWidget {
   ];
 
   List<({String title, String content})> _trailingTerms(AppLocalizations l) => [
-    (title: l.disclaimerLicenseTitle, content: l.disclaimerLicenseContent),
+    (title: l.disclaimerLicenseTitle, content: l.controllerDisclaimerLicenseContent),
     (title: l.disclaimerChangesTitle, content: l.disclaimerChangesContent),
     (title: l.disclaimerAcceptTitle, content: l.disclaimerAcceptContent),
   ];
@@ -144,7 +144,7 @@ class DisclaimerView extends StatelessWidget {
       _DisclaimerTerm(
         index: privacyIndex,
         title: appLocalizations.disclaimerPrivacyTitle,
-        content: appLocalizations.disclaimerPrivacyContent,
+        content: appLocalizations.controllerDisclaimerPrivacyContent,
       ),
       for (final (index, term) in trailingTerms.indexed)
         _DisclaimerTerm(

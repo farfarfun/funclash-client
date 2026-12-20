@@ -10,6 +10,7 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
+import 'package:funclash/remote/device.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/navigation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +29,8 @@ class Bootstrap {
     return _instance!;
   }
 
-  Future<ProviderContainer> init(int version) async {
+  Future<ProviderContainer> init(int version, {bool embedded = false}) async {
+    devices = DeviceDirectory(embedded: embedded);
     globalState.appEnv = 'stable';
     windowPort = window;
     trayPort = appTray;

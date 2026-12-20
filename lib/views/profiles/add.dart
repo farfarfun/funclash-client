@@ -8,7 +8,7 @@ import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> showAddProfilePage() async {
-  if (devices.active?.online != true && devices.host.supported) {
+  if (devices.active?.online != true && devices.supportsLocal) {
     if (devices.starting) return;
     await devices.startLocal();
     if (devices.active?.local != true || devices.active?.online != true) {
@@ -80,7 +80,7 @@ class AddProfileView extends StatelessWidget {
         ListItem(
           leading: const GlyphIcon(AppGlyphs.cloudDownload),
           title: Text(appLocalizations.link),
-          subtitle: Text(appLocalizations.linkDesc),
+          subtitle: Text(appLocalizations.controllerLinkDesc),
           onTap: () => _toAdd(context),
         ),
       ],

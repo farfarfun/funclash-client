@@ -10,7 +10,7 @@ import 'panel_linker.dart';
 import 'panel_protocol.dart';
 import 'panel_session.dart';
 
-final devices = DeviceDirectory();
+late final DeviceDirectory devices;
 final _offline = PanelCoreClient();
 PanelCoreClient get panelCoreClient => devices.active?.client ?? _offline;
 
@@ -100,7 +100,11 @@ final class Device extends ChangeNotifier {
 }
 
 final class DeviceDirectory extends ChangeNotifier {
-  DeviceDirectory({LocalHost? host}) : host = host ?? LocalHost();
+  DeviceDirectory({LocalHost? host, this.embedded = false})
+    : host = host ?? LocalHost();
+
+  final bool embedded;
+  bool get supportsLocal => !embedded && host.supported;
 
   final LocalHost host;
   final _items = <String, Device>{};
@@ -120,7 +124,7 @@ final class DeviceDirectory extends ChangeNotifier {
       if (endpoint != null) await add(endpoint);
       return;
     }
-    if (host.desktop) unawaited(startLocal());
+    if (supportsLocal && host.desktop) unawaited(startLocal());
     if (!host.canSave) return;
     try {
       final saved = await host.saved();
@@ -139,7 +143,7 @@ final class DeviceDirectory extends ChangeNotifier {
   }
 
   Future<void> startLocal() async {
-    if (_disposed || !host.supported || starting) return;
+    if (_disposed || !supportsLocal || starting) return;
     starting = true;
     localError = false;
     notifyListeners();

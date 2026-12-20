@@ -1,5 +1,5 @@
 import 'package:funclash/enum/enum.dart';
-
+import 'package:funclash/models/core.dart';
 import 'package:funclash/models/profile.dart';
 
 typedef RemoteProfile = Profile;
@@ -53,6 +53,14 @@ final class PanelService {
         final Map<String, dynamic> dav => PanelWebDav.fromJson(dav),
         _ => null,
       },
+      providerProfiles = {
+        if (data['supportsProviders'] == true)
+          for (final profile in data['profiles'] as List)
+            if (profile['hasProviders'] == true)
+              int.parse(profile['id'] as String),
+      },
+      supportsDnsOverrides = data['supportsDnsOverrides'] == true,
+      supportsAddedRules = data['supportsAddedRules'] == true,
       mode = Mode.values.byName(data['mode'] as String),
       startedAt = data['startedAt'] as int?;
 
@@ -60,8 +68,20 @@ final class PanelService {
   final int? active;
   final PanelWebDav? webDav;
   final Mode mode;
+  final bool supportsAddedRules;
+  final Set<int> providerProfiles;
+  final bool supportsDnsOverrides;
   final int? startedAt;
   bool get running => startedAt != null;
 
-  String get group => mode == Mode.global ? 'GLOBAL' : 'Proxy';
+  List<String> groups(ProxiesData data) {
+    if (mode == Mode.direct) return const [];
+    return [
+      for (final name in data.all)
+        if (data.proxies[name] case {'all': List _, 'now': String _}
+            when (name == 'GLOBAL') == (mode == Mode.global) &&
+                data.proxies[name]['hidden'] != true)
+          name,
+    ];
+  }
 }

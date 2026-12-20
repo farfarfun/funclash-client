@@ -29,6 +29,16 @@ class _Local extends LocalHost {
 }
 
 void main() {
+  test('an embedded directory never starts a second local service', () async {
+    final directory = DeviceDirectory(host: _Local(), embedded: true);
+    addTearDown(directory.dispose);
+    await directory.initialize();
+    await directory.startLocal();
+    expect(directory.supportsLocal, isFalse);
+    expect(directory.localError, isFalse);
+    expect(directory.all, isEmpty);
+  });
+
   test(
     'two devices keep traffic, errors and command results separate',
     () async {
@@ -54,7 +64,12 @@ void main() {
                     'welcome': {
                       'protocol': 2,
                       'config': {
-                        'service': {'mode': 'rule', 'profiles': []},
+                        'service': {
+                          'mode': 'rule',
+                          'profiles': [],
+                          'supportsAddedRules': accept,
+                          'supportsDnsOverrides': accept,
+                        },
                       },
                     },
                   }),
@@ -71,7 +86,41 @@ void main() {
                     },
                   }),
                 );
+              } else if (frame['p']['method'] == 'panel.getAddedRules' ||
+                  frame['p']['method'] == 'panel.getDnsOverrides') {
+                expect(frame['p']['arguments'], '12');
+                socket.add(
+                  jsonEncode({
+                    'c': 'core',
+                    'p': {
+                      'id': frame['p']['id'],
+                      'result': {
+                        'revision': 7,
+                        if (frame['p']['method'] == 'panel.getDnsOverrides')
+                          'dns': {'ipv6': true}
+                        else
+                          'rules': ['DOMAIN,example.org,MATCH'],
+                      },
+                    },
+                  }),
+                );
               } else {
+                if (frame['p']['method'] == 'panel.setDnsOverrides') {
+                  expect(accept, isTrue);
+                  expect(frame['p']['arguments'], {
+                    'profileId': '12',
+                    'revision': 7,
+                    'dns': {'ipv6': false},
+                  });
+                }
+                if (frame['p']['method'] == 'panel.setAddedRules') {
+                  expect(accept, isTrue);
+                  expect(frame['p']['arguments'], {
+                    'profileId': '12',
+                    'revision': 7,
+                    'rules': ['DOMAIN,example.org,REJECT'],
+                  });
+                }
                 socket.add(
                   jsonEncode({
                     'c': 'core',
@@ -116,6 +165,20 @@ void main() {
         throwsA(anything),
       );
       expect(await first, 3);
+      expect(hosts.first.client.service!.supportsAddedRules, isTrue);
+      expect(hosts.last.client.service!.supportsAddedRules, isFalse);
+      expect(hosts.first.client.service!.supportsDnsOverrides, isTrue);
+      expect(hosts.last.client.service!.supportsDnsOverrides, isFalse);
+      final dns = await hosts.first.client.dnsOverrides(12);
+      expect(dns.dns, {'ipv6': true});
+      await hosts.first.client.setDnsOverrides(12, dns.revision, {
+        'ipv6': false,
+      });
+      final rules = await hosts.first.client.addedRules(12);
+      expect(rules.rules, ['DOMAIN,example.org,MATCH']);
+      await hosts.first.client.setAddedRules(12, rules.revision, [
+        'DOMAIN,example.org,REJECT',
+      ]);
       expect((await traffic.timeout(const Duration(seconds: 3))).total.down, 4);
       expect(hosts.first.online, isTrue);
       directory.forget(hosts.last);
@@ -126,57 +189,60 @@ void main() {
     },
   );
 
-  test('transient loss retries once, rejection stops and forgetting cancels pending retries', () async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    final endpoint = Endpoint.parse(
-      'http://127.0.0.1:${server.port}/#token=test',
-    )!;
-    var calls = 0;
-    server.listen((request) async {
-      final socket = await WebSocketTransformer.upgrade(request);
-      await for (final text in socket) {
-        if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
-          continue;
-        }
-        calls++;
-        if (calls == 2) {
-          socket.add(
-            jsonEncode({
-              'reject': {'reason': 'badToken'},
-            }),
-          );
-        } else {
-          socket.add(
-            jsonEncode({
-              'welcome': {
-                'protocol': 2,
-                'config': {
-                  'service': {'mode': 'rule', 'profiles': []},
+  test(
+    'transient loss retries once, rejection stops and forgetting cancels pending retries',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final endpoint = Endpoint.parse(
+        'http://127.0.0.1:${server.port}/#token=test',
+      )!;
+      var calls = 0;
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        await for (final text in socket) {
+          if (!(jsonDecode(text as String) as Json).containsKey('hello')) {
+            continue;
+          }
+          calls++;
+          if (calls == 2) {
+            socket.add(
+              jsonEncode({
+                'reject': {'reason': 'badToken'},
+              }),
+            );
+          } else {
+            socket.add(
+              jsonEncode({
+                'welcome': {
+                  'protocol': 2,
+                  'config': {
+                    'service': {'mode': 'rule', 'profiles': []},
+                  },
                 },
-              },
-            }),
-          );
-          await socket.close();
+              }),
+            );
+            await socket.close();
+          }
         }
-      }
-    });
-    final first = Device(endpoint);
-    addTearDown(first.dispose);
-    final rejected = Completer<void>();
-    first.addListener(() {
-      if (first.rejected && !rejected.isCompleted) rejected.complete();
-    });
-    await first.open();
-    await rejected.future.timeout(const Duration(seconds: 6));
-    final second = Device(endpoint);
-    await second.open();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(second.online, isFalse);
-    second.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 1200));
-    expect(calls, 3);
-  });
+      });
+      final first = Device(endpoint);
+      addTearDown(first.dispose);
+      final rejected = Completer<void>();
+      first.addListener(() {
+        if (first.rejected && !rejected.isCompleted) rejected.complete();
+      });
+      await first.open();
+      await rejected.future.timeout(const Duration(seconds: 6));
+      final second = Device(endpoint);
+      await second.open();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(second.online, isFalse);
+      second.dispose();
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect(calls, 3);
+    },
+  );
 
   test(
     'a rotated TLS certificate blocks the connection before hello',

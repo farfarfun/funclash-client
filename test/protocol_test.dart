@@ -51,7 +51,8 @@ void main() {
         'mode': 'rule',
         'webDav': {'configured': false},
       });
-      expect(first.group, 'GLOBAL');
+      expect(first.mode.name, 'global');
+      expect(second.mode.name, 'rule');
       expect(first.running && first.webDav!.auto, isTrue);
       expect(second.running || second.webDav!.configured, isFalse);
       expect(first.active, 1);

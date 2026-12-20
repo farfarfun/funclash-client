@@ -27,7 +27,12 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
     super.initState();
     devices.addListener(_follow);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(devices.initialize());
+      if (!mounted) return;
+      if (devices.embedded) {
+        _follow();
+      } else {
+        unawaited(devices.initialize());
+      }
     });
     ref.listenManual(needUpdateGroupsProvider, (_, _) {
       ref.read(proxiesActionProvider.notifier).updateGroupsDebounce();
@@ -76,14 +81,14 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
   @override
   void dispose() {
     devices.removeListener(_follow);
-    devices.dispose();
+    if (!devices.embedded) devices.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_service == null &&
-        (!devices.host.supported || _device?.local == false)) {
+        (!devices.supportsLocal || _device?.local == false)) {
       return const RemotePanelView();
     }
     return HomePage(key: ObjectKey(_device));

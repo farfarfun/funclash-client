@@ -5,6 +5,8 @@ import 'package:funclash/models/common.dart';
 import 'package:funclash/remote/panel_core_client.dart';
 import 'package:funclash/remote/panel_service.dart';
 import 'package:funclash/state.dart';
+import 'package:funclash/views/config/dns.dart';
+import 'package:funclash/views/config/rules.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,6 +109,21 @@ class _EditProfileViewState extends State<EditProfileView> {
           onSaved: (value) => _airport = value!.trim(),
         ),
       ),
+      if (widget.client.service?.supportsDnsOverrides == true)
+        ListItem.open(
+          title: const Text('DNS'),
+          leading: const GlyphIcon(AppGlyphs.dns),
+          widget: DnsView(client: widget.client, profileId: widget.profile.id),
+        ),
+      if (widget.client.service?.supportsAddedRules == true)
+        ListItem.open(
+          title: Text(l.addedRules),
+          leading: const GlyphIcon(AppGlyphs.rules),
+          widget: AddedRulesView(
+            client: widget.client,
+            profileId: widget.profile.id,
+          ),
+        ),
       ListItem.toggle(
         title: Text(l.autoUpdate),
         value: _auto,
