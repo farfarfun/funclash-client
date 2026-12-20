@@ -4,22 +4,56 @@ import 'proxy_command.dart';
 
 class MacosProxy {
   final ProxyCommandRunner _commandRunner;
+  final _ports = <String, int>{};
 
   MacosProxy({required ProxyCommandRunner commandRunner})
     : _commandRunner = commandRunner;
 
   Future<bool> start(int port, List<String> bypassDomain) async {
     final services = await _networkServices();
-    return _commandRunner.run(
-      services.expand(
-        (service) => MacosProxyCommands.buildStart(service, port, bypassDomain),
-      ),
-    );
+    if (services.isEmpty) return false;
+    for (final service in services) {
+      _ports[service] = port;
+      if (!await _commandRunner.run(
+        MacosProxyCommands.buildStart(service, port, bypassDomain),
+      )) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<bool> stop() async {
-    final services = await _networkServices();
-    return _commandRunner.run(services.expand(MacosProxyCommands.buildStop));
+    var success = true;
+    for (final service in _ports.keys.toList()) {
+      var cleared = true;
+      for (final type in ['web', 'secureweb', 'socksfirewall']) {
+        const tool = '/usr/sbin/networksetup';
+        try {
+          final result = await _commandRunner.process(tool, [
+            '-get${type}proxy',
+            service,
+          ]);
+          if (result.exitCode != 0) {
+            cleared = false;
+            continue;
+          }
+          final lines = result.stdout.toString().split('\n').map((s) => s.trim());
+          if (lines.contains('Enabled: Yes') &&
+              lines.contains('Server: $proxyHost') &&
+              lines.contains('Port: ${_ports[service]}')) {
+            cleared &= await _commandRunner.run([
+              ProxyCommand(tool, ['-set${type}proxystate', service, 'off']),
+            ]);
+          }
+        } on ProcessException {
+          cleared = false;
+        }
+      }
+      if (cleared) _ports.remove(service);
+      success &= cleared;
+    }
+    return success;
   }
 
   Future<List<String>> _networkServices() async {
@@ -78,32 +112,6 @@ class MacosProxyCommands {
         service,
         'on',
       ]),
-    ];
-  }
-
-  static List<ProxyCommand> buildStop(String service) {
-    return [
-      ProxyCommand('/usr/sbin/networksetup', [
-        '-setautoproxystate',
-        service,
-        'off',
-      ]),
-      ProxyCommand('/usr/sbin/networksetup', [
-        '-setwebproxystate',
-        service,
-        'off',
-      ]),
-      ProxyCommand('/usr/sbin/networksetup', [
-        '-setsecurewebproxystate',
-        service,
-        'off',
-      ]),
-      ProxyCommand('/usr/sbin/networksetup', [
-        '-setsocksfirewallproxystate',
-        service,
-        'off',
-      ]),
-      buildProxyBypass(service, const []),
     ];
   }
 

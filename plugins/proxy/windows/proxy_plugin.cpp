@@ -168,23 +168,6 @@ bool startProxy(const int port, const flutter::EncodableList& bypassDomain)
   return optionsApplied && settingsNotified;
 }
 
-bool stopProxy()
-{
-  std::vector<INTERNET_PER_CONN_OPTION> options(1);
-
-  INTERNET_PER_CONN_OPTION_LIST list = {};
-  list.dwSize = sizeof(list);
-  list.dwOptionCount = 1;
-  list.pOptions = options.data();
-
-  options[0].dwOption = INTERNET_PER_CONN_FLAGS;
-  options[0].Value.dwValue = PROXY_TYPE_DIRECT;
-
-  const bool optionsApplied = ApplyOptionsToConnections(list);
-  const bool settingsNotified = NotifySettingsChanged();
-  return optionsApplied && settingsNotified;
-}
-
 std::optional<int> ProxyPort(const std::wstring& server)
 {
   const std::wstring prefix = kProxyServerPrefix;
@@ -276,9 +259,10 @@ bool IsPortReleased(int port)
   return false;
 }
 
-bool ClearStaleProxyForConnection(
+bool ClearProxyForConnection(
     LPTSTR connection,
-    std::map<int, bool>& releasedPorts)
+    std::map<int, bool>& releasedPorts,
+    std::optional<int> appliedPort)
 {
   std::vector<INTERNET_PER_CONN_OPTION> options(2);
   options[0].dwOption = INTERNET_PER_CONN_FLAGS;
@@ -310,14 +294,15 @@ bool ClearStaleProxyForConnection(
   {
     return true;
   }
-  auto [released, unchecked] = releasedPorts.try_emplace(*port, false);
-  if (unchecked)
+  if (appliedPort)
   {
-    released->second = IsPortReleased(*port);
+    if (*port != *appliedPort) return true;
   }
-  if (!released->second)
+  else
   {
-    return true;
+    auto [released, unchecked] = releasedPorts.try_emplace(*port, false);
+    if (unchecked) released->second = IsPortReleased(*port);
+    if (!released->second) return true;
   }
   INTERNET_PER_CONN_OPTION option = {};
   option.dwOption = INTERNET_PER_CONN_FLAGS;
@@ -332,16 +317,21 @@ bool ClearStaleProxyForConnection(
 namespace proxy
 {
 
-  bool ClearStaleProxy()
+  static bool ClearProxy(std::optional<int> appliedPort)
   {
     std::map<int, bool> releasedPorts;
     const bool cleared = ForEachConnection(
-        [&releasedPorts](LPTSTR connection)
+        [&releasedPorts, appliedPort](LPTSTR connection)
         {
-          return ClearStaleProxyForConnection(connection, releasedPorts);
+          return ClearProxyForConnection(connection, releasedPorts, appliedPort);
         });
     const bool settingsNotified = NotifySettingsChanged();
     return cleared && settingsNotified;
+  }
+
+  bool ClearStaleProxy()
+  {
+    return ClearProxy(std::nullopt);
   }
 
   // static
@@ -392,9 +382,9 @@ namespace proxy
   std::optional<LRESULT> ProxyPlugin::HandleWindowProc(
       HWND window, UINT message, WPARAM wparam, LPARAM lparam)
   {
-    if (proxy_applied_ && IsSessionEnding(message, wparam))
+    if (applied_port_ && IsSessionEnding(message, wparam) && ClearProxy(applied_port_))
     {
-      proxy_applied_ = !stopProxy();
+      applied_port_.reset();
     }
     return std::nullopt;
   }
@@ -405,8 +395,8 @@ namespace proxy
   {
     if (method_call.method_name() == "StopProxy")
     {
-      const bool stopped = stopProxy();
-      proxy_applied_ = proxy_applied_ && !stopped;
+      const bool stopped = !applied_port_ || ClearProxy(applied_port_);
+      if (stopped) applied_port_.reset();
       result->Success(stopped);
     }
     else if (method_call.method_name() == "StartProxy")
@@ -443,7 +433,7 @@ namespace proxy
         return;
       }
       // A start that reports failure can still have written the setting.
-      proxy_applied_ = true;
+      applied_port_ = *port;
       result->Success(startProxy(*port, *bypassDomain));
     }
     else

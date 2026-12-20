@@ -13,6 +13,8 @@ const _fallbackBackends = [LinuxProxyBackend.gnome, LinuxProxyBackend.kde];
 class LinuxProxy {
   final ProxyCommandRunner _commandRunner;
   final ProxyExecutableChecker _executableChecker;
+  List<ProxyCommand>? _applied;
+  late List<ProxyCommand> _stop;
 
   LinuxProxy({
     required ProxyCommandRunner commandRunner,
@@ -33,35 +35,51 @@ class LinuxProxy {
     if (selection == null) {
       return false;
     }
-    return _commandRunner.run(
-      LinuxProxyCommands.buildStartForBackend(
-        port: port,
-        bypassDomain: bypassDomain,
-        homeDir: homeDir,
-        backend: selection.backend,
-        kdeConfigWriter: selection.executable,
-      ),
+    final commands = LinuxProxyCommands.buildStartForBackend(
+      port: port,
+      bypassDomain: bypassDomain,
+      homeDir: homeDir,
+      backend: selection.backend,
+      kdeConfigWriter: selection.executable,
     );
+    if (!await _commandRunner.run(commands)) return false;
+    _applied = commands;
+    _stop = LinuxProxyCommands.buildStopForBackend(
+      homeDir: homeDir,
+      backend: selection.backend,
+      kdeConfigWriter: selection.executable,
+    );
+    return true;
   }
 
   Future<bool> stop({
     required String? desktop,
     required String? homeDir,
   }) async {
-    if (homeDir == null || homeDir.isEmpty) {
+    final commands = _applied;
+    if (commands == null) return true;
+    final kde = commands.first.executable.startsWith('kwriteconfig');
+    try {
+      for (final command in commands.skip(1)) {
+        if (command.optional) continue;
+        final args = command.args;
+        final result = await _commandRunner.process(
+          kde ? command.executable.replaceFirst('kwrite', 'kread') : 'gsettings',
+          kde ? args.sublist(0, args.length - 1) : ['get', args[1], args[2]],
+        );
+        if (result.exitCode != 0) return false;
+        final actual = result.stdout.toString().trim();
+        if (actual != args.last && actual != "'${args.last}'") {
+          _applied = null;
+          return true;
+        }
+      }
+    } on ProcessException {
       return false;
     }
-    final selection = await _resolveBackend(desktop);
-    if (selection == null) {
-      return false;
-    }
-    return _commandRunner.run(
-      LinuxProxyCommands.buildStopForBackend(
-        homeDir: homeDir,
-        backend: selection.backend,
-        kdeConfigWriter: selection.executable,
-      ),
-    );
+    if (!await _commandRunner.run(_stop)) return false;
+    _applied = null;
+    return true;
   }
 
   Future<_LinuxBackendSelection?> _resolveBackend(String? desktop) async {
