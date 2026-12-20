@@ -21,3 +21,33 @@ jobs:
       - run: flutter pub get
       - run: flutter test --reporter expanded
       - run: flutter analyze --no-fatal-infos
+  lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.47.6'
+          cache: true
+      - name: Generate both applications
+        run: |
+          yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
+          for package in controller .; do
+            (cd "$package" && flutter pub get --enforce-lockfile && dart run intl_utils:generate && dart run build_runner build)
+          done
+      - name: Exercise network, resume and exit paths
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test --no-pub --reporter expanded \
+            test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
+            test/providers/system_action_test.dart \
+            test/manager/{connectivity,core,proxy,vpn,android}_manager_test.dart
+      - name: Exercise Android service intent arbitration
+        if: always()
+        run: |
+          flutter build apk --config-only --debug
+          cd android
+          bash gradlew :app:testDebugUnitTest --tests '*ServiceStateMachineTest' -x :core:buildDebugCore -x :app:compileFlutterBuildDebug
