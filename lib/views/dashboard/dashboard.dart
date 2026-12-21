@@ -292,7 +292,7 @@ class _SessionOverview extends ConsumerWidget {
           ? add
           : () => ref.read(commonActionProvider.notifier).toggleRunning(),
       profileLabel: expired ? l.subscriptionExpired : l.profile,
-      profile: profile?.realLabel ?? l.addProfile,
+      profile: profile?.realLabel,
       onProfile: profile == null ? add : pages.toProfiles,
       group: group?.name,
       node: node == null || node.isEmpty ? l.proxies : node,

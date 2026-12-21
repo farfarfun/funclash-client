@@ -25,7 +25,7 @@ class ConnectionSummary extends StatelessWidget {
   final String action;
   final VoidCallback onAction;
   final String profileLabel;
-  final String profile;
+  final String? profile;
   final VoidCallback onProfile;
   final String? group;
   final String? node;
@@ -35,8 +35,13 @@ class ConnectionSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final ink = running ? colors.onPrimary : colors.onSurface;
-    final base = running ? colors.primary : colors.surfaceContainerHigh;
+    final dark = theme.brightness == Brightness.dark;
+    final ink = running
+        ? dark ? colors.onPrimaryContainer : colors.onPrimary
+        : colors.onSurface;
+    final base = running
+        ? dark ? colors.primaryContainer : colors.primary
+        : colors.surfaceContainerHigh;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final toggle = FilledButton(
       onPressed: onAction,
@@ -60,7 +65,7 @@ class ConnectionSummary extends StatelessWidget {
                   color: ink, fontWeight: FontWeight.w700,
                 )),
               ),
-              Text(device, maxLines: 1, overflow: TextOverflow.ellipsis,
+              Text(device, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodyMedium?.copyWith(color: ink)),
             ],
           ),
@@ -77,9 +82,10 @@ class ConnectionSummary extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(
-              spacing: 10,
+              spacing: 6,
               children: [
-                GlyphIcon(icon, color: ink, size: 20),
+                if (MediaQuery.sizeOf(context).width >= 600)
+                  GlyphIcon(icon, color: ink, size: 20),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,7 +106,7 @@ class ConnectionSummary extends StatelessWidget {
     }
 
     final links = [
-      link(AppGlyphs.profiles, profileLabel, profile, onProfile),
+      if (profile != null) link(AppGlyphs.profiles, profileLabel, profile!, onProfile),
       if (group != null && node != null)
         link(AppGlyphs.proxies, group!, node!, onNode),
     ];
@@ -125,7 +131,8 @@ class ConnectionSummary extends StatelessWidget {
                     Expanded(child: identity),
                     ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45), child: toggle),
                   ]);
-            final details = box.maxWidth < 500 * scale
+            if (links.isEmpty) return controls;
+            final details = box.maxWidth < 288 * scale
                 ? Column(spacing: 8, children: links)
                 : Row(spacing: 10, children: [
                     for (final item in links) Expanded(child: item),
