@@ -109,6 +109,18 @@ void main() {
       expect(state.list.length, 2);
     });
 
+    test('multiple levels combine with the text filter', () {
+      final state = LogsState(
+        logs: [
+          log(LogLevel.info, 'dial'), log(LogLevel.warning, 'dial'),
+          log(LogLevel.error, 'dial'), log(LogLevel.error, 'other'),
+        ],
+        keywords: ['warning', 'error'],
+        query: 'dial',
+      );
+      expect(state.list.map((item) => item.logLevel), [LogLevel.warning, LogLevel.error]);
+    });
+
     test('filters by keyword matching log level', () {
       final state = LogsState(
         logs: [

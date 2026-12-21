@@ -518,14 +518,16 @@ void _migrateLegacyProviderFile({
   } catch (_) {}
 }
 
-Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(_logSummary, logs);
+Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(_logSummary, [
+  for (final entry in logs) (entry.dateTime, entry.logLevel.name),
+]);
 
-Uint8List _logSummary(List<Log> logs) {
+Uint8List _logSummary(List<(String, String)> logs) {
   final counts = <String, int>{};
-  for (final entry in logs) {
-    final time = DateTime.tryParse(entry.dateTime);
+  for (final (date, level) in logs) {
+    final time = DateTime.tryParse(date);
     final minute = time == null ? '-' : time.toIso8601String().substring(0, 16);
-    final key = '$minute,${entry.logLevel.name}';
+    final key = '$minute,$level';
     counts[key] = (counts[key] ?? 0) + 1;
   }
   final csv = [

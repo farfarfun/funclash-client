@@ -202,10 +202,9 @@ extension LogsStateExt on LogsState {
     if (keywords.isEmpty && searchQuery.isEmpty) {
       return logs;
     }
+    final levels = keywords.toSet();
     return logs
-        .where(
-          (log) => keywords.every((keyword) => keyword == log.logLevel.name),
-        )
+        .where((log) => levels.isEmpty || levels.contains(log.logLevel.name))
         .whereMatches(
           searchQuery,
           (log) => [log.payload, log.logLevel.name],
