@@ -151,6 +151,13 @@ fn service_result<'a>(name: &str, result: &'a Value) -> (&'static str, &'a str) 
     (status, region)
 }
 
+fn unique_urls(values: &[Value]) -> Vec<&str> {
+    let mut seen = std::collections::HashSet::new();
+    values.iter().filter_map(Value::as_str)
+        .map(str::trim).filter(|url| !url.is_empty() && seen.insert(*url))
+        .collect()
+}
+
 pub async fn invoke(
     engine: &Engine,
     method: &str,
@@ -188,11 +195,9 @@ pub async fn invoke(
         )
         .await),
         "outboundIp" => {
-            let futures = list(&args["urls"])?
-                .iter()
-                .filter_map(Value::as_str)
-                .map(|url| probe(engine, args, url, &stamp, 4096))
-                .collect::<Vec<_>>();
+            let futures = unique_urls(list(&args["urls"])?)
+                .into_iter()
+                .map(|url| probe(engine, args, url, &stamp, 4096));
             let mut urls = stream::iter(futures).buffer_unordered(3);
             while let Some(result) = urls.next().await {
                 if result["status-code"] == 200
@@ -214,18 +219,19 @@ pub async fn invoke(
                 names.is_none_or(|n| n.is_empty() || n.iter().any(|v| v == name))
             });
             let stamp = &stamp;
-            let futures = filtered.map(|(name,url)|async move {
+            let futures = filtered.enumerate().map(|(index, (name,url))|async move {
                 let response=probe(engine,args,url,stamp,8<<20).await;
                 let (status,region)=service_result(name,&response);
-                json!({
+                (index, json!({
                     "name":name,"status":status,"region":region,
                     "delay":response["delay"],"chains":response["chains"],
                     "checked-at":SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_millis(),
                     "core-epoch":stamp["core-epoch"],"picks-version":stamp["picks-version"]
-                })
+                }))
             }).collect::<Vec<_>>();
-            let items = stream::iter(futures).buffered(4).collect::<Vec<_>>().await;
-            Ok(json!(items))
+            let mut items = stream::iter(futures).buffer_unordered(4).collect::<Vec<_>>().await;
+            items.sort_unstable_by_key(|(index, _)| *index);
+            Ok(Value::Array(items.into_iter().map(|(_, row)| row).collect()))
         }
         _ => bail!("not_implemented"),
     }
@@ -234,6 +240,12 @@ pub async fn invoke(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repeated_endpoints_do_not_consume_probe_slots() {
+        let urls = json!([" a ", "a", "", null, "b", "a"]);
+        assert_eq!(unique_urls(urls.as_array().unwrap()), ["a", "b"]);
+    }
 
     #[test]
     fn service_restrictions_can_arrive_with_http_success() {
