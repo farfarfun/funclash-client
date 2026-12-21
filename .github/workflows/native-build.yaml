@@ -179,7 +179,7 @@ jobs:
         working-directory: apps/funclash-client
         run: |
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
-          flutter test --no-pub --reporter expanded --dart-define="APP_ENV=$APP_ENV" --dart-define=SNAPSHOTS=true \
+          flutter test --no-pub --reporter expanded --dart-define=APP_ENV=stable --dart-define=SNAPSHOTS=true \
             test/bootstrap_test.dart test/manager/app_env_manager_test.dart test/controller_test.dart test/snapshots_test.dart test/remote \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
