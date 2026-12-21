@@ -32,10 +32,9 @@ Future<void> archivePanelBundle(
   String outputPath, {
   required String version,
 }) async {
-  final renderer = Directory(p.join(root.path, 'canvaskit'));
-  if (renderer.existsSync()) {
-    for (final file in renderer.listSync(recursive: true).whereType<File>()) {
-      if (file.path.endsWith('.symbols')) file.deleteSync();
+  for (final file in root.listSync(recursive: true).whereType<File>()) {
+    if (file.path.endsWith('.symbols') || file.path.endsWith('.map')) {
+      file.deleteSync();
     }
   }
   File(

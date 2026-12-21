@@ -79,6 +79,7 @@ void main() {
         'index.html': '<html></html>',
         'main.dart.wasm': 'application',
         'main.dart.js': 'fallback',
+        'flutter.js.map': 'source map',
         'canvaskit/skwasm.wasm': 'renderer',
         'canvaskit/skwasm_heavy.wasm': 'renderer fallback',
         'canvaskit/skwasm.js.symbols': 'debug symbols',
@@ -96,7 +97,7 @@ void main() {
       final archive = ZipDecoder().decodeBytes(File(output).readAsBytesSync());
       for (final entry in files.entries) {
         final file = archive.findFile(entry.key);
-        if (entry.key.endsWith('.symbols')) {
+        if (entry.key.endsWith('.symbols') || entry.key.endsWith('.map')) {
           expect(file, isNull);
           expect(File('${root.path}/${entry.key}').existsSync(), isFalse);
         } else {
