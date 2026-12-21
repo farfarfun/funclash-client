@@ -37,13 +37,19 @@ class Logs extends _$Logs with AutoDisposeNotifierMixin {
     this.value = state.append(value);
   }
 
-  Future<bool> exportLogs() async {
-    final logString = await encodeLogsTask(value.list);
+  Future<bool> exportLogs(List<Log> logs, {required bool summary}) async {
+    if (summary) {
+      final archive = await logSummaryArchive(logs);
+      return await picker.saveFile('$logFileName.zip', archive) != null;
+    }
+    final logString = await encodeLogsTask(logs);
     final tempFilePath = await appPath.tempFilePath;
-    await safeWritePathAsString(tempFilePath, logString);
-    bool res = false;
-    res = await picker.saveFileWithPath(logFileName, tempFilePath) != null;
-    return res;
+    try {
+      await safeWritePathAsString(tempFilePath, logString);
+      return await picker.saveFileWithPath(logFileName, tempFilePath) != null;
+    } finally {
+      await safeDeletePath(tempFilePath);
+    }
   }
 }
 

@@ -5,6 +5,7 @@ import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,6 +51,8 @@ class ProxyCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final favorites = nodeFavorites(ref.watch(favoriteScopeProvider));
+    final favorite = ref.watch(favorites.select((s) => s.names.contains(proxy.name)));
     final measure = globalState.measure;
     final delayText = _DelayText(proxy: proxy, testUrl: testUrl, type: type);
     final nameLines = type == ProxyCardType.min ? 1 : 2;
@@ -67,6 +70,12 @@ class ProxyCard extends ConsumerWidget {
         radius: AppCorner.lg,
         enterActionsOnRight: true,
         key: key,
+        onLongPress: () async {
+          final saved = await ref.read(favorites.notifier).toggle(proxy.name);
+          if (!saved && context.mounted) {
+            dialogs.showNotifier(context.appLocalizations.favoriteTransient);
+          }
+        },
         onPressed: () => selectGroupProxy(
           ref,
           groupName: groupName,
@@ -96,6 +105,8 @@ class ProxyCard extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    if (favorite)
+                      GlyphIcon(AppGlyphs.star, size: 16, color: context.colorScheme.primary),
                     if (isSelected || marked)
                       GlyphIcon(
                         isSelected ? AppGlyphs.checkCircle : AppGlyphs.check,

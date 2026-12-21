@@ -89,8 +89,24 @@ class _LogsViewState extends ConsumerState<LogsView>
 
   Future<void> _handleExport() async {
     final appLocalizations = context.appLocalizations;
+    final summary = await dialogs.showMessage(
+      title: appLocalizations.exportLogs,
+      message: TextSpan(text: appLocalizations.logSummarySafe),
+      confirmText: appLocalizations.logSummary,
+      cancelText: appLocalizations.logFull,
+    );
+    if (!mounted || summary == null) return;
+    if (!summary) {
+      final confirmed = await dialogs.showMessage(
+        title: appLocalizations.logFull,
+        message: TextSpan(text: appLocalizations.logSummarySafe),
+        confirmText: appLocalizations.exportLogs,
+      );
+      if (!mounted || confirmed != true) return;
+    }
+    final logs = _listController.value.list.toList();
     final res = await globalState.safeRun<bool>(() async {
-      return ref.read(logsProvider.notifier).exportLogs();
+      return ref.read(logsProvider.notifier).exportLogs(logs, summary: summary);
     }, title: appLocalizations.exportLogs);
     if (res != true) return;
     unawaited(

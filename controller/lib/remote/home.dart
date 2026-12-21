@@ -66,6 +66,7 @@ class _ServiceHomeState extends ConsumerState<ServiceHome> {
     final setup = ref.read(setupActionProvider.notifier);
     if (changed) {
       setup.resetHost();
+      ref.invalidate(favoriteScopeProvider);
       ref.read(currentPageLabelProvider.notifier).toPage(PageLabel.dashboard);
     }
     if (changed ||

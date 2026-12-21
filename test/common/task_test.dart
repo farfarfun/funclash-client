@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -861,6 +862,11 @@ void main() {
       ),
     ];
 
+    final bytes = await logSummaryArchive([...logs, logs.first]);
+    final archive = ZipDecoder().decodeBytes(bytes);
+    final text = String.fromCharCodes(archive.files.single.content);
+    expect(text, contains('2026-07-26T10:00,info,2'));
+    expect(text, isNot(contains('first')));
     final encoded = await encodeLogsTask(logs);
 
     expect(encoded, contains('first'));

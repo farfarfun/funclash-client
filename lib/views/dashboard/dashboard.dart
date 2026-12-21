@@ -310,11 +310,11 @@ class _SessionOverview extends ConsumerWidget {
         l.hostLocal,
         if (running && !suspended) ...[
           if (system.isAndroid && ref.watch(vpnSettingProvider.select((s) => s.enable)))
-            'VPN',
+            '${l.settings} · VPN',
           if (system.isDesktop && ref.watch(networkSettingProvider.select((s) => s.systemProxy)))
-            l.systemProxy,
+            '${l.settings} · ${l.systemProxy}',
           if (system.isDesktop && ref.watch(patchClashConfigProvider.select((s) => s.tun.enable)))
-            l.tun,
+            '${l.settings} · ${l.tun}',
         ],
       ].join(' · '),
       status: suspended ? l.suspended : running ? l.sessionRunning : l.sessionStopped,

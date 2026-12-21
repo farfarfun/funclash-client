@@ -82,24 +82,21 @@ class _ConnectivityManagerState extends ConsumerState<ConnectivityManager> {
     }
     try {
       final ssid = await _readSsid();
-      if (_publishSsid(requestId, ssid)) {
-        commonPrint.log('Wi-fi SSID: $ssid', logLevel: LogLevel.info);
-      }
-    } catch (error) {
+      _publishSsid(requestId, ssid);
+    } catch (_) {
       commonPrint.log(
-        'Unable to read the Wi-Fi SSID: $error',
+        'Unable to read the Wi-Fi SSID',
         logLevel: LogLevel.warning,
       );
       _publishSsid(requestId, null);
     }
   }
 
-  bool _publishSsid(int requestId, String? ssid) {
+  void _publishSsid(int requestId, String? ssid) {
     if (requestId != _ssidRequestId || !mounted) {
-      return false;
+      return;
     }
     ref.read(currentSSIDProvider.notifier).value = ssid;
-    return true;
   }
 
   @override

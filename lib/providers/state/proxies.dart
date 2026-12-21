@@ -103,19 +103,27 @@ GroupsState visibleGroupsState(Ref ref) {
   );
 }
 
+final favoriteScopeProvider = Provider<String>((ref) {
+  final id = ref.watch(currentProfileIdProvider);
+  return 'native:$id';
+});
+
 final _proxySearchTexts = Expando<String>();
 
 @riverpod
 GroupsState filterGroupsState(Ref ref, String query) {
   final currentGroups = ref.watch(visibleGroupsStateProvider);
   final searchQuery = SearchQuery(query);
-  if (searchQuery.isEmpty) {
+  final favorites = ref.watch(nodeFavorites(ref.watch(favoriteScopeProvider)));
+  if (searchQuery.isEmpty && !favorites.only) {
     return currentGroups;
   }
   final groups = currentGroups.value
       .map((group) {
         return group.copyWith(
-          all: group.all
+          all: (favorites.only
+                  ? group.all.where((node) => favorites.names.contains(node.name))
+                  : group.all)
               .whereMatches(
                 searchQuery,
                 (proxy) => proxy.searchFields,

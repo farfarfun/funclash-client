@@ -36,7 +36,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     verifyNever(() => core.probe(any()));
-    await tester.tap(find.byType(FilledButton));
+    await tester.tap(find.widgetWithText(FilledButton, 'Check'));
     await tester.pumpAndSettle();
     verify(() => core.probe(any())).called(2);
     expect(find.textContaining('HTTP 204'), findsNWidgets(2));

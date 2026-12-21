@@ -7,6 +7,7 @@ import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/views/proxies/list.dart';
 import 'package:funclash_controller/views/proxies/providers.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -30,7 +31,20 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final client = panelCoreClient;
     final service = client.service;
     final id = service?.active;
+    final favorites = nodeFavorites(ref.watch(favoriteScopeProvider));
+    final only = ref.watch(favorites.select((s) => s.only));
     return [
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.star,
+        label: only ? appLocalizations.allNodes : appLocalizations.favoriteNodes,
+        onPressed: () {
+          if (ref.read(favorites).names.isEmpty && !only) {
+            dialogs.showNotifier(appLocalizations.favoriteHint);
+            return;
+          }
+          ref.read(favorites.notifier).filter();
+        },
+      ),
       CommonPopupMenuItem(
         glyph: AppGlyphs.sliders,
         label: appLocalizations.settings,

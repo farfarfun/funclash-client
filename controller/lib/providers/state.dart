@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:funclash_controller/common/node_favorites.dart';
+import 'package:funclash_controller/remote/device.dart' show panelCoreClient;
 import 'package:collection/collection.dart';
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/database/database.dart';

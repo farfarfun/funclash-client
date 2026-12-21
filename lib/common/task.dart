@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:archive/archive.dart' show Archive, ArchiveFile, ZipEncoder;
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
@@ -524,6 +525,24 @@ void _migrateLegacyProviderFile({
   try {
     movePathSync(legacyPath, newPath);
   } catch (_) {}
+}
+
+Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(_logSummary, logs);
+
+Uint8List _logSummary(List<Log> logs) {
+  final counts = <String, int>{};
+  for (final entry in logs) {
+    final time = DateTime.tryParse(entry.dateTime);
+    final minute = time == null ? '-' : time.toIso8601String().substring(0, 16);
+    final key = '$minute,${entry.logLevel.name}';
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  final csv = [
+    'minute,level,count',
+    for (final row in counts.entries) '${row.key},${row.value}',
+  ].join('\n');
+  final archive = Archive()..addFile(ArchiveFile.string('summary.csv', csv));
+  return ZipEncoder().encodeBytes(archive);
 }
 
 Future<String> encodeLogsTask(List<Log> data) async {
