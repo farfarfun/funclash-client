@@ -39,6 +39,15 @@ void main() {
       expect(info.total, 100);
     });
 
+    test('retains valid counts and guards old out-of-range dates', () {
+      final info = SubscriptionInfo.formHString(
+        'upload=7;upload=-1;download=NaN;total=9007199254740992;expire=8640000000001',
+      );
+      expect(info, const SubscriptionInfo(upload: 7));
+      expect(info.copyWith(expire: 8640000000001).expireDate, isNull);
+      expect(info.copyWith(expire: -1).expireDate, isNull);
+    });
+
     test('truncates decimal and exponent counts', () {
       final info = SubscriptionInfo.formHString(
         'Upload=1.5; download=2.4e3; total=1.073741824E10; expire=Infinity',

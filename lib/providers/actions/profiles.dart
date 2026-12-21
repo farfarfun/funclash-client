@@ -228,6 +228,7 @@ class ProfilesAction extends _$ProfilesAction {
       ref.read(profilesProvider.notifier).put(profile);
       Profile? saved;
       await profile.update(
+        parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
             current() == null ? '' : _core.validateProfile(path, key),
         commit: (updated, stagedPath) => _fileWrites.run(() async {
@@ -525,6 +526,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<Profile> _download(Profile profile) {
     return profile.update(
+      parseQuota: _core.parseSubscriptionQuota,
       validate: (path, key) => _core.validateProfile(path, key),
     );
   }

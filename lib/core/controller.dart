@@ -88,6 +88,22 @@ class CoreController {
 
   FutureOr<bool> get isInit => _interface.isInit;
 
+  Future<SubscriptionInfo> parseSubscriptionQuota(String? header) async {
+    if (header == null || header.isEmpty) return const SubscriptionInfo();
+    if (!system.isWeb) {
+      try {
+        final quota = await _interface.invokeMethod<Map<String, dynamic>>(
+          method: CoreMethod.parseSubscriptionQuota,
+          arguments: header,
+        );
+        if (quota != null) return SubscriptionInfo.fromJson(quota);
+      } on CoreMethodException {
+        return SubscriptionInfo.formHString(header);
+      }
+    }
+    return SubscriptionInfo.formHString(header);
+  }
+
   Future<String> validateConfig(String path) async {
     final res = await _interface.validateConfig(path);
     return res;

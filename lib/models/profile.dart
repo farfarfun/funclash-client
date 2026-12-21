@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
+import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'clash_config.dart';
@@ -26,39 +27,15 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
   factory SubscriptionInfo.fromJson(Map<String, Object?> json) =>
       _$SubscriptionInfoFromJson(json);
 
-  factory SubscriptionInfo.formHString(String? info) {
-    if (info == null) return const SubscriptionInfo();
-    final Map<String, int> map = {};
-    for (final field in info.split(';')) {
-      final separator = field.indexOf('=');
-      if (separator == -1) continue;
-      final value = _parseCount(field.substring(separator + 1).trim());
-      if (value != null) {
-        map[field.substring(0, separator).trim().toLowerCase()] = value;
-      }
-    }
-    return SubscriptionInfo(
-      upload: map['upload'] ?? 0,
-      download: map['download'] ?? 0,
-      total: map['total'] ?? 0,
-      expire: map['expire'] ?? 0,
-    );
-  }
-
-  static int? _parseCount(String value) {
-    final count = int.tryParse(value);
-    if (count != null) return count;
-    final decimal = double.tryParse(value);
-    return decimal != null && decimal.isFinite ? decimal.truncate() : null;
-  }
+  factory SubscriptionInfo.formHString(String? info) =>
+      SubscriptionInfo.fromJson(parseSubscriptionQuota(info));
 }
 
 extension SubscriptionInfoExt on SubscriptionInfo {
   double? get usage =>
       total > 0 ? ((upload + download) / total).clamp(0.0, 1.0) : null;
 
-  DateTime? get expireDate =>
-      expire > 0 ? DateTime.fromMillisecondsSinceEpoch(expire * 1000) : null;
+  DateTime? get expireDate => subscriptionExpiry(expire);
 }
 
 @freezed
@@ -150,6 +127,7 @@ extension ProfileExtension on Profile {
   Future<String> get path => appPath.getProfilePath(id.toString());
 
   Future<Profile> update({
+    required Future<SubscriptionInfo> Function(String? header) parseQuota,
     required ValidateConfig validate,
     CommitProfile? commit,
   }) async {
@@ -165,7 +143,7 @@ extension ProfileExtension on Profile {
         getFileNameForDisposition(disposition),
         defaultLabel,
       ]),
-      subscriptionInfo: SubscriptionInfo.formHString(userinfo),
+      subscriptionInfo: await parseQuota(userinfo),
     ).saveFile(bytes, validate: validate, commit: commit);
   }
 

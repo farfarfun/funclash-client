@@ -7,6 +7,7 @@ import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
+import 'package:funclash/core/method.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/action.dart';
 import 'package:funclash/providers/config.dart';
@@ -93,6 +94,10 @@ void main() {
       url: 'http://127.0.0.1:${server.port}/profile',
     );
     core = _Core();
+    when(() => core.invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.parseSubscriptionQuota,
+      arguments: 'total=1024',
+    )).thenAnswer((_) async => {'total': 1024, 'upload': 7});
     when(() => core.validateConfig(any())).thenAnswer((_) async => '');
     when(() => core.clearEffect(any())).thenAnswer((_) async => '');
     container = ProviderContainer(
@@ -124,6 +129,17 @@ void main() {
     request.response.write(body);
     await request.response.close();
   }
+
+  test('older cores fall back to local quota parsing', () async {
+    when(() => core.invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.parseSubscriptionQuota,
+      arguments: 'Upload=2.4e3',
+    )).thenThrow(const CoreMethodException(code: 'unknown_method', message: ''));
+    final controller = CoreController.scoped(core);
+    final info = await controller.parseSubscriptionQuota('Upload=2.4e3');
+    expect(info.upload, 2400);
+    expect(await controller.parseSubscriptionQuota(null), const SubscriptionInfo());
+  });
 
   test('rollback validates the previous file and preserves user edits', () async {
     final original = File(await profile.path);
@@ -191,6 +207,7 @@ void main() {
       expect(saved.selectedMap, {'Group': 'New node'});
       expect(saved.autoUpdate, isFalse);
       expect(saved.subscriptionInfo?.total, 1024);
+      expect(saved.subscriptionInfo?.upload, 7);
       expect(saved.lastUpdateDate, isNotNull);
       expect(await readPathAsStringOrEmpty(await profile.path), 'proxies: []');
       expect(

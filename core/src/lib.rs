@@ -377,6 +377,9 @@ impl Core {
         ) {
             return files::invoke(method, a);
         }
+        if method == "parseSubscriptionQuota" {
+            return Ok(funclash_common::subscription::quota(string(a)?));
+        }
         if method == "getMemoryStats" {
             return Ok(
                 json!({"rss":memory_stats::memory_stats().map_or(0,|m|m.physical_mem),"heapInuse":0,"heapIdle":0,"stackInuse":0,"runtimeOther":0}),
