@@ -27,15 +27,25 @@ pub fn replace_system_dns(config: &mut Value, servers: &[String]) -> bool {
         let Some(entries) = dns.get_mut(key).and_then(Value::as_array_mut) else {
             continue;
         };
-        for i in (0..entries.len()).rev() {
-            if matches!(
-                entries[i].as_str(),
-                Some("system" | "system://" | "dhcp://system")
-            ) {
-                found = true;
-                if !servers.is_empty() {
-                    entries.splice(i..=i, servers.iter().cloned().map(Value::String));
-                }
+        let dynamic = |entry: &Value| {
+            matches!(entry.as_str(), Some("system" | "system://" | "dhcp://system"))
+        };
+        if !entries.iter().any(dynamic) {
+            continue;
+        }
+        found = true;
+        if servers.is_empty() {
+            continue;
+        }
+        let original = std::mem::take(entries);
+        entries.reserve(original.len() + servers.len());
+        let mut expanded = false;
+        for entry in original {
+            if !dynamic(&entry) {
+                entries.push(entry);
+            } else if !expanded {
+                entries.extend(servers.iter().cloned().map(Value::String));
+                expanded = true;
             }
         }
     }
@@ -422,7 +432,7 @@ mod tests {
 
     #[test]
     fn system_dns_replaces_only_dynamic_servers() {
-        let mut cfg = json!({"dns":{"nameserver":["1.1.1.1","system://"],"fallback":["dhcp://system"],"direct-nameserver":["tls://dns.example"]}});
+        let mut cfg = json!({"dns":{"nameserver":["1.1.1.1","system://","system","dhcp://system"],"fallback":["dhcp://system"],"direct-nameserver":["tls://dns.example"]}});
         assert!(replace_system_dns(
             &mut cfg,
             &["192.0.2.1:53".into(), "[2001:db8::1]:53".into()]
