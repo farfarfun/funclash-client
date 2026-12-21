@@ -38,13 +38,29 @@ class UpdateTransfer {
           .createTemp('funclash-update-');
       final file = File(p.join(_directory!.path, asset.name));
       var offset = await file.exists() ? await file.length() : 0;
-      if (offset >= asset.size) offset = 0;
+      if (cancel.isCancelled) throw cancel.cancelError!;
+      if (offset == asset.size && offset > 0) {
+        if (await compute(_digest, file.path) == asset.digest) {
+          if (cancel.isCancelled) throw cancel.cancelError!;
+          progress(offset, asset.size);
+          _verified = file;
+          return;
+        }
+        await file.safeDelete();
+        offset = 0;
+      } else if (offset > asset.size) {
+        await file.safeDelete();
+        offset = 0;
+      }
       final response = await client.get<ResponseBody>(
         asset.url,
         options: Options(
           responseType: ResponseType.stream,
           receiveTimeout: downloadStallDuration,
-          headers: {if (offset > 0) 'Range': 'bytes=$offset-'},
+          headers: {
+            'Accept-Encoding': 'identity',
+            if (offset > 0) 'Range': 'bytes=$offset-',
+          },
         ),
         cancelToken: cancel,
       );

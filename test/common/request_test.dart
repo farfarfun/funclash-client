@@ -151,6 +151,16 @@ void main() {
       await fetch(CancelToken());
       final file = root.listSync(recursive: true).whereType<File>().single;
       expect(await file.readAsString(), 'abc');
+      client.dio.httpClientAdapter = _HostAdapter({
+        'github.com': () => throw StateError('verified file was downloaded again'),
+      });
+      await fetch(CancelToken());
+      await file.writeAsString('bad');
+      client.dio.httpClientAdapter = _HostAdapter({
+        'github.com': () => ResponseBody.fromString('abc', 200),
+      });
+      await fetch(CancelToken());
+      expect(await file.readAsString(), 'abc');
       await transfer.dispose();
       expect(root.listSync(), isEmpty);
     });
