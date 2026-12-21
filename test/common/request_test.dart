@@ -259,6 +259,12 @@ void main() {
       expect(decompressUnlabeled(body), same(body));
     });
 
+    test('distinguishes a truncated gzip header from empty data', () {
+      final truncated = Uint8List.fromList([0x1f, 0x8b, 0x08, 0]);
+      expect(decompressUnlabeled(truncated), same(truncated));
+      expect(decompressUnlabeled(Uint8List.fromList(gzip.encode([]))), isEmpty);
+    });
+
     test('keeps a body that only starts like gzip', () {
       final body = Uint8List.fromList([0x1f, 0x8b, 1, 2, 3]);
 

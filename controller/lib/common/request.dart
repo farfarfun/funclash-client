@@ -145,7 +145,8 @@ final request = Request();
 /// Content-Encoding, which is the only signal an HTTP client decompresses on.
 Uint8List decompressUnlabeled(Uint8List bytes) {
   final inflate = switch (bytes) {
-    [0x1f, 0x8b, ...] => () => const GZipDecoder().decodeBytes(bytes),
+    [0x1f, 0x8b, 0x08, ...] when bytes.length >= 20 =>
+      () => const GZipDecoder().decodeBytes(bytes),
     [0x78, final flags, ...] when (0x78 << 8 | flags) % 31 == 0 =>
       () => const ZLibDecoder().decodeBytes(bytes),
     _ => null,
