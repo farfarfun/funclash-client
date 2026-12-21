@@ -32,7 +32,7 @@ jobs:
             '["checks","android-arm64","android-arm","android-x64","linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]' ||
             format('["{0}"]', inputs.platform)) }}
     runs-on: >-
-      ${{ startsWith(matrix.target, 'macos-') && (github.ref == 'refs/heads/feature/next' && 'macos-15' || 'macos-26') ||
+      ${{ startsWith(matrix.target, 'macos-') && 'macos-15' ||
           matrix.target == 'windows-x64' && 'windows-2022' ||
           matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     defaults:
@@ -119,9 +119,7 @@ jobs:
             macos-*)
               test "$(uname -m)" = arm64
               if [[ "$TARGET" == macos-x64 ]]; then rustup target add x86_64-apple-darwin; fi
-              if [[ "$GITHUB_REF" == refs/heads/feature/next ]]; then
-                sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
-              fi
+              sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
               xcodebuild -version
               ;;
           esac
