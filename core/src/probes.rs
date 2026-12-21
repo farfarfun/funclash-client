@@ -151,6 +151,19 @@ fn service_result<'a>(name: &str, result: &'a Value) -> (&'static str, &'a str) 
     (status, region)
 }
 
+fn valid_outbound(body: &str) -> bool {
+    let public = |ip: &str| ip.parse().is_ok_and(funclash_common::address::public);
+    if let Ok(data) = serde_json::from_str::<Value>(body) {
+        return data.get("ip").or_else(|| data.get("query"))
+            .and_then(Value::as_str).is_some_and(public)
+            && ["country", "country_code", "countryCode", "cc"].iter()
+                .map(|key| &data[*key]).chain([&data["location"]["country_code"]])
+                .any(|value| value.as_str().is_some_and(|code| !code.is_empty()));
+    }
+    body.lines().any(|line| line.strip_prefix("ip=").is_some_and(public))
+        && body.lines().any(|line| line.strip_prefix("loc=").is_some_and(|code| !code.is_empty()))
+}
+
 fn unique_urls(values: &[Value]) -> Vec<&str> {
     let mut seen = std::collections::HashSet::new();
     values.iter().filter_map(Value::as_str)
@@ -201,10 +214,7 @@ pub async fn invoke(
             let mut urls = stream::iter(futures).buffer_unordered(3);
             while let Some(result) = urls.next().await {
                 if result["status-code"] == 200
-                    && result["body"].as_str().is_some_and(|s| {
-                        s.split(|c: char| !c.is_ascii_hexdigit() && c != '.' && c != ':')
-                            .any(|word| word.parse::<std::net::IpAddr>().is_ok())
-                    })
+                    && result["body"].as_str().is_some_and(valid_outbound)
                 {
                     return Ok(result);
                 }
@@ -240,6 +250,15 @@ pub async fn invoke(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_valid_address_fields_win_the_probe_race() {
+        assert!(valid_outbound(r#"{"ip":"1.1.1.1","country":"AU"}"#));
+        assert!(valid_outbound("ip=2606:4700:4700::1111\nloc=US"));
+        assert!(!valid_outbound(r#"{"error":"try 1.1.1.1"}"#));
+        assert!(!valid_outbound("ip=::ffff:127.0.0.1\nloc=US"));
+        assert!(!valid_outbound("ip=1.1.1.1"));
+    }
 
     #[test]
     fn repeated_endpoints_do_not_consume_probe_slots() {
