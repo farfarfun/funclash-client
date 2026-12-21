@@ -4,6 +4,27 @@ import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('stable ties across groups respect URL and preserve selected timeouts', () {
+    final members = List.generate(80, (i) => Proxy(name: 'n$i', type: 'ss'));
+    final groups = [
+      Group(name: 'A', type: GroupType.Selector, all: members, now: 'n0'),
+      Group(name: 'B', type: GroupType.Selector, all: members, testUrl: 'b'),
+    ];
+    const delays = {'a': {'n0': -1, 'n1': -1}, 'b': {'n0': 10}};
+    final sorted = computeSort(
+      groups: groups, sortType: ProxiesSortType.delay, delayMap: delays,
+      selectedMap: {}, defaultTestUrl: 'a',
+    );
+    expect(sorted.first.all, [...members.skip(2), ...members.take(2)]);
+    expect(sorted.last.all, members);
+    final shown = computeHideTimeout(
+      groups: sorted, allGroups: groups, delayMap: delays,
+      selectedMap: {}, defaultTestUrl: 'a',
+    );
+    expect(shown.first.all, [...members.skip(2), members.first]);
+    expect(shown.last.all, members);
+  });
+
   group('computeRealSelectedProxyState', () {
     test('returns state unchanged when proxyName is empty', () {
       final state = computeRealSelectedProxyState(

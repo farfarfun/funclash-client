@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show mergeSort;
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -15,17 +16,22 @@ List<Group> computeSort({
     selectedMap: selectedMap,
   );
 
+  final delays = <String, Map<String, DelayState>>{};
   List<Proxy> sortOfDelay(List<Proxy> proxies, String testUrl) {
-    final delayStates = {
-      for (final proxy in proxies)
-        proxy.name: resolver.delayStateOf(
+    final states = delays.putIfAbsent(testUrl, () => {});
+    for (final proxy in proxies) {
+      states.putIfAbsent(
+        proxy.name,
+        () => resolver.delayStateOf(
           proxy.name,
           testUrl: testUrl,
           delayMap: delayMap,
         ),
-    };
-    return List.of(proxies)
-      ..sort((a, b) => delayStates[a.name]!.compareTo(delayStates[b.name]!));
+      );
+    }
+    final sorted = List.of(proxies);
+    mergeSort(sorted, compare: (a, b) => states[a.name]!.compareTo(states[b.name]!));
+    return sorted;
   }
 
   List<Proxy> sortOfName(List<Proxy> proxies) {
@@ -68,9 +74,10 @@ List<Group> computeHideTimeout({
     groups: allGroups,
     selectedMap: selectedMap,
   );
-  final proxyTypes = {
+  final unprobeable = {
     for (final group in allGroups)
-      for (final proxy in group.all) proxy.name: proxy.type,
+      for (final proxy in group.all)
+        if (_unprobeableProxyTypes.contains(proxy.type)) proxy.name,
   };
   return groups.map((group) {
     final groupTestUrl = group.testUrl.takeFirstValid([defaultTestUrl]);
@@ -83,7 +90,7 @@ List<Group> computeHideTimeout({
         return true;
       }
       final state = resolver.stateOf(proxy.name);
-      if (_unprobeableProxyTypes.contains(proxyTypes[state.proxyName])) {
+      if (unprobeable.contains(state.proxyName)) {
         return true;
       }
       final testUrl = state.testUrl.takeFirstValid([groupTestUrl]);
