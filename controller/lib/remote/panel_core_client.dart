@@ -37,17 +37,23 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   Future<List<Map<String, dynamic>>> activity(
     String page, {
+    String query = '',
     int offset = 0,
     int? limit,
   }) async =>
       (await _call<List<dynamic>>(
         'panel.activity',
         service?.supportsActivityPages == true
-            ? {'view': page, 'offset': offset, if (limit != null) 'limit': limit}
+            ? {
+                'view': page,
+                'offset': offset,
+                if (limit != null) 'limit': limit,
+                if (query.isNotEmpty && query.length <= 128) 'query': query,
+              }
             : page,
       ))!.cast<Map<String, dynamic>>();
 
-  // Protocol v2 does not expose event times or persistent connection IDs.
+  // Protocol v2 does not expose event times.
   static final _unknownTime = DateTime.fromMillisecondsSinceEpoch(0);
 
   Future<List<TrackerInfo>> connections(String page) async {
@@ -73,8 +79,8 @@ final class PanelCoreClient extends CoreHandlerInterface {
     ];
   }
 
-  Future<List<DnsQuery>> dnsQueries() async => [
-    for (final row in await activity('dns'))
+  Future<List<DnsQuery>> dnsQueries({String query = ''}) async => [
+    for (final row in await activity('dns', query: query))
       DnsQuery(
         domain: row['host'] as String? ?? '',
         type: row['type'] as String? ?? '',

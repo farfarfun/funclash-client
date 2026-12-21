@@ -78,10 +78,15 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    final result = await panelCoreClient.dnsQueries();
-    if (!isCurrent()) return;
+    final query = _listController.value.query;
+    final result = await panelCoreClient.dnsQueries(query: query);
+    if (!isCurrent() || query != _listController.value.query) return;
     _latest = result.reversed.toList();
-    updateWhenRouteSettled(() => _listController.setDnsQueries(_latest));
+    updateWhenRouteSettled(() {
+      if (isCurrent() && query == _listController.value.query) {
+        _listController.setDnsQueries(_latest);
+      }
+    });
   }
 
   @override
