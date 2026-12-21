@@ -2,11 +2,17 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/core/core.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
+import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:funclash_controller/widgets/connection_summary.dart';
+
+import '../profiles/add.dart';
+import '../remote_panel.dart';
+import '../controller.dart';
 import 'widget_metrics.dart';
 import 'widget_registry.dart';
 import 'widgets/core_status_button.dart';
@@ -67,6 +73,16 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   List<Widget> _buildActions(bool isEdit) {
     return [
       if (!isEdit && coreLib == null) const CoreStatusButton(),
+      if (!isEdit)
+        IconButton(
+          tooltip: context.appLocalizations.hostDevices,
+          onPressed: () => showExtend<void>(
+            context,
+            props: const ExtendProps(forceFull: true),
+            builder: (_) => system.isWeb ? const RemotePanelView() : const ControllerView(),
+          ),
+          icon: const GlyphIcon(AppGlyphs.devices),
+        ),
       if (isEdit)
         ValueListenableBuilder(
           valueListenable: _addedWidgetsNotifier,
@@ -181,9 +197,22 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               // SingleChildScrollView snaps a bounce back to its edge whenever a
               // card's refresh relays it out; a sliver viewport keeps the overscroll.
               child: CustomScrollView(
+                key: const PageStorageKey('dashboard'),
                 slivers: [
+                  if (!isEdit)
+                    SliverPadding(
+                      padding: padding.copyWith(bottom: spacing),
+                      sliver: SliverToBoxAdapter(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: dashboardMaxGridWidth),
+                            child: const _SessionOverview(),
+                          ),
+                        ),
+                      ),
+                    ),
                   SliverPadding(
-                    padding: padding,
+                    padding: padding.copyWith(top: isEdit ? padding.top : 0),
                     sliver: SliverToBoxAdapter(
                       child: Align(
                         alignment: Alignment.topCenter,
@@ -233,6 +262,49 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           },
         ),
       ),
+    );
+  }
+}
+
+class _SessionOverview extends ConsumerWidget {
+  const _SessionOverview();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final profile = ref.watch(currentProfileProvider);
+    final canSelect = profile == null &&
+        ref.watch(profilesProvider.select((items) => items.isNotEmpty));
+    final groups = ref.watch(currentGroupsStateProvider).value;
+    final group = groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
+        groups.firstOrNull;
+    final node = group == null ? null : ref.watch(selectedProxyNameProvider(group.name));
+    final running = ref.watch(isStartProvider);
+    final suspended = running && ref.watch(suspendProvider);
+    final expires = profile?.subscriptionInfo?.expireDate;
+    final expired = expires != null && expires.isBefore(DateTime.now());
+    final pages = ref.watch(currentPageLabelProvider.notifier);
+    void add() => showAddProfilePage(context);
+    return ConnectionSummary(
+      device: l.hostLocal,
+      status: suspended ? l.suspended : running ? l.sessionRunning : l.sessionStopped,
+      running: running && !suspended,
+      action: running
+          ? l.stop
+          : canSelect
+          ? l.switchProfile
+          : profile == null
+          ? l.addProfile
+          : l.start,
+      onAction: profile == null && !running
+          ? (canSelect ? pages.toProfiles : add)
+          : () => ref.read(commonActionProvider.notifier).toggleRunning(),
+      profileLabel: expired ? l.subscriptionExpired : l.profile,
+      profile: profile?.realLabel,
+      onProfile: pages.toProfiles,
+      group: group?.name,
+      node: node == null || node.isEmpty ? l.proxies : node,
+      onNode: () => pages.toPage(PageLabel.proxies),
     );
   }
 }

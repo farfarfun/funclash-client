@@ -39,12 +39,10 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     );
   }
 
-  Widget _getSettingList() {
+  Widget _getDevices() {
     return generateSectionV3(
-      title: context.appLocalizations.settings,
+      title: context.appLocalizations.devicesAndData,
       items: [
-        if (!devices.embedded) const _LocaleItem(),
-        if (!devices.embedded) const _ThemeItem(),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.devices),
           title: Text(context.appLocalizations.hostDevices),
@@ -53,6 +51,16 @@ class _ToolViewState extends ConsumerState<ToolsView> {
           forceFull: true,
         ),
         const _BackupItem(),
+      ],
+    );
+  }
+
+  Widget _getSettingList() {
+    return generateSectionV3(
+      title: context.appLocalizations.settings,
+      items: [
+        if (!devices.embedded) const _LocaleItem(),
+        if (!devices.embedded) const _ThemeItem(),
         ListItem.open(
           leading: const GlyphIcon(AppGlyphs.settings),
           title: Text(context.appLocalizations.general),
@@ -70,10 +78,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final more = navigationItems.isEmpty
         ? null
         : generateSectionV3(
-            title: context.appLocalizations.more,
+            title: context.appLocalizations.networkDiagnostics,
             items: navigationItems.map(_buildNavigationMenuItem).toList(),
           );
     final settings = _getSettingList();
+    final connections = _getDevices();
     final other = _getOtherList();
     return CommonScaffold(
       title: context.appLocalizations.tools,
@@ -94,7 +103,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 20,
                       children: [
-                        Expanded(flex: 3, child: settings),
+                        Expanded(flex: 3, child: Column(children: [connections, settings])),
                         Expanded(
                           flex: 2,
                           child: Column(children: [?more, other]),
@@ -102,7 +111,7 @@ class _ToolViewState extends ConsumerState<ToolsView> {
                       ],
                     ),
                   ]
-                : [?more, settings, other],
+                : [connections, settings, ?more, other],
           );
         },
       ),

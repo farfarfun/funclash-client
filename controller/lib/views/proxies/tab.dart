@@ -297,9 +297,20 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                               Tab(
                                 child: Builder(
                                   builder: (context) {
-                                    return EmojiText(
-                                      group.name,
-                                      style: DefaultTextStyle.of(context).style,
+                                    final l = context.appLocalizations;
+                                    final kind = switch (group.type) {
+                                      GroupType.URLTest => l.groupAutomatic,
+                                      GroupType.Fallback => l.groupFailover,
+                                      _ => null,
+                                    };
+                                    return ConstrainedBox(
+                                      constraints: const BoxConstraints(maxWidth: 260),
+                                      child: EmojiText(
+                                        [group.name, ?kind, group.all.length].join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: DefaultTextStyle.of(context).style,
+                                      ),
                                     );
                                   },
                                 ),

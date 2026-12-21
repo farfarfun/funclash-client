@@ -124,7 +124,7 @@ void main() {
   ) async {
     await pumpCards(tester, ProxyCardType.min);
     final check = find.byWidgetPredicate(
-      (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.check,
+      (widget) => widget is GlyphIcon && widget.glyph == AppGlyphs.checkCircle,
     );
     expect(check, findsOneWidget);
     expect(
