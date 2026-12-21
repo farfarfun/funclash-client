@@ -3,6 +3,19 @@ import 'package:funclash_controller/widgets/connection_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test('expiry takes priority over quota on both dashboards', () {
+    final now = DateTime.utc(2026);
+    String label(DateTime? end, double? usage) => ConnectionSummary.subscriptionLabel(
+      now: now, expires: end, usage: usage, normal: 'normal',
+      expired: 'expired', soon: 'soon', low: 'low',
+    );
+    expect(label(now, 1), 'expired');
+    expect(label(now.add(const Duration(days: 3)), 1), 'soon');
+    expect(label(null, 0.91), 'low');
+    expect(label(null, 0.9), 'normal');
+    expect(label(null, null), 'normal');
+  });
+
   testWidgets('session actions remain reachable at enlarged text sizes', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);

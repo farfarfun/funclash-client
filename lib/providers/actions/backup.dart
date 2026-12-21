@@ -23,7 +23,11 @@ class BackupAction extends _$BackupAction {
     });
   }
 
-  Future<bool> restore(RestoreOption option, BackupFetch fetch) {
+  Future<bool> restore(
+    RestoreOption option,
+    BackupFetch fetch, {
+    Future<bool> Function(int added, int replaced, int localOnly, RestoreStrategy strategy)? confirm,
+  }) {
     return _withWorkDir((workDir) async {
       final archivePath = await fetch(join(workDir, 'download.zip'));
       if (archivePath == null) {
@@ -31,6 +35,21 @@ class BackupAction extends _$BackupAction {
       }
       final stagingDirPath = join(workDir, 'staging');
       final data = await _readArchive(archivePath, stagingDirPath);
+      if (confirm != null) {
+        final current = await database.profilesDao.query().get();
+        final before = current.map((p) => p.id).toSet();
+        final incoming = data.profiles.map((p) => p.id).toSet();
+        final strategy = ref.read(appSettingProvider).restoreStrategy;
+        final matches = before.intersection(incoming).length;
+        if (!await confirm(incoming.length - matches, matches, before.length - matches, strategy)) {
+          return false;
+        }
+        final latest = await database.profilesDao.query().get();
+        if (!ref.mounted || !listEquals(current, latest) ||
+            strategy != ref.read(appSettingProvider).restoreStrategy) {
+          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+        }
+      }
       await applyRestore(data, option, stagingDirPath: stagingDirPath);
       return true;
     });
@@ -191,6 +210,7 @@ class BackupAction extends _$BackupAction {
       await putBack?.call();
       rethrow;
     }
+    ref.read(profilesActionProvider.notifier).clearRollbackHistory();
     await _clearReplacedProviderCaches(previousProviders);
     await _clearOutdatedCompiledRuleSets(data.clashProviders);
     if (config == null) {

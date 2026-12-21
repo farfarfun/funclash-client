@@ -89,8 +89,26 @@ class _BackupAndRestoreState extends ConsumerState<BackupAndRestore>
     return _run(
       title: appLocalizations.restore,
       successMessage: appLocalizations.restoreSuccess,
-      task: () =>
-          ref.read(backupActionProvider.notifier).restore(option, fetch),
+      task: () => ref.read(backupActionProvider.notifier).restore(
+        option,
+        fetch,
+        confirm: (added, replaced, localOnly, strategy) async {
+          if (!mounted) return false;
+          final l = context.appLocalizations;
+          return await dialogs.showMessage(
+            title: l.restore,
+            message: TextSpan(text: [
+              option == RestoreOption.all ? l.restoreAllData : l.restoreOnlyConfig,
+              '${l.restoreStrategy} · ${strategy.label}',
+              '${l.migrationAdded} · $added',
+              '${l.restoreMatching} · $replaced',
+              '${l.restoreLocalOnly} · $localOnly',
+              if (strategy == RestoreStrategy.override) l.restoreOverrideWarning,
+            ].join('\n')),
+            confirmText: l.restore,
+          ) == true;
+        },
+      ),
     );
   }
 

@@ -290,18 +290,18 @@ class _SessionOverview extends ConsumerWidget {
     final node = group == null ? null : ref.watch(selectedProxyNameProvider(group.name));
     final running = ref.watch(isStartProvider);
     final suspended = running && ref.watch(suspendProvider);
-    final expires = profile?.subscriptionInfo?.expireDate;
-    final now = DateTime.now();
     final delay = node == null ? null : ref.watch(
       delayProvider(proxyName: node, testUrl: group?.testUrl),
     );
-    final usage = profile?.subscriptionInfo?.usage;
-    final profileLabel = switch (expires) {
-      final end? when end.isBefore(now) => l.subscriptionExpired,
-      final end? when end.difference(now) <= const Duration(days: 3) => l.expiresSoon,
-      _ when usage != null && usage > 0.9 => l.quotaLow,
-      _ => l.profile,
-    };
+    final profileLabel = ConnectionSummary.subscriptionLabel(
+      now: DateTime.now(),
+      expires: profile?.subscriptionInfo?.expireDate,
+      usage: profile?.subscriptionInfo?.usage,
+      normal: l.profile,
+      expired: l.subscriptionExpired,
+      soon: l.expiresSoon,
+      low: l.quotaLow,
+    );
     final pages = ref.watch(currentPageLabelProvider.notifier);
     void add() => showAddProfilePage();
     return ConnectionSummary(

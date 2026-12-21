@@ -12,6 +12,8 @@ class ProfilesAction extends _$ProfilesAction {
     ({int size, DateTime? lastModified}) stat,
   })>{};
 
+  void clearRollbackHistory() => _history.clear();
+
   bool canRollback(Profile profile) {
     final entry = _history[profile.id];
     return entry != null && profile.type == ProfileType.url &&

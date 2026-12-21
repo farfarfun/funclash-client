@@ -157,6 +157,28 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
+    test('restore preview can cancel and rejects a changed local list', () async {
+      final action = actionOf(buildContainer());
+      await testDatabase.profilesDao.putAll([_profile(1, 'In backup').toCompanion(0)]);
+      final path = await backupToKept(action);
+      await testDatabase.profilesDao.putAll([_profile(2, 'Local').toCompanion(1)]);
+      Future<bool> preview(bool proceed) => action.restore(
+        RestoreOption.all,
+        (_) async => path,
+        confirm: (added, replaced, local, _) async {
+          expect([added, replaced, local], [0, 1, 1]);
+          if (proceed) {
+            await testDatabase.profilesDao.putAll([_profile(3, 'Changed').toCompanion(2)]);
+          }
+          return proceed;
+        },
+      );
+      expect(await preview(false), isFalse);
+      await expectLater(preview(true), throwsA(isA<MessageException>()));
+      expect(await testDatabase.profilesDao.ids().get(), unorderedEquals([1, 2, 3]));
+      expect(workDirs(), isEmpty);
+    });
+
     test('restores the rows, files and settings a backup carries', () async {
       await testDatabase.profilesDao.putAll([
         _profile(1, 'Backed up').toCompanion(0),
