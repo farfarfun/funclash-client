@@ -60,16 +60,20 @@ Future<List<Group>> buildGroups(ComputeGroupsState state) async {
   final proxies = proxiesData.proxies;
   if (proxies.isEmpty) return [];
   final groups = <Group>[];
+  final members = <String, Proxy>{};
   for (final groupName in all) {
     final raw = proxies[groupName];
     if (raw is! Map) continue;
     if (!GroupTypeExtension.valueList.contains(raw['type'])) continue;
     final memberNames = raw['all'];
     final group = Map<String, dynamic>.from(raw);
-    group['all'] = memberNames is List
-        ? memberNames.map((name) => proxies[name]).nonNulls.toList()
-        : const [];
-    groups.add(Group.fromJson(group));
+    group.remove('all');
+    groups.add(Group.fromJson(group).copyWith(all: [
+      if (memberNames is List)
+        for (final name in memberNames.whereType<String>())
+          if (proxies[name] case final Map<String, dynamic> proxy)
+            members.putIfAbsent(name, () => Proxy.fromJson(proxy)),
+    ]));
   }
   return computeSort(
     groups: groups,

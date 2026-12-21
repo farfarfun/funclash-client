@@ -478,7 +478,9 @@ impl Core {
                 let Some(engine) = &s.engine else {
                     return Ok(json!({"proxies":{},"all":[]}));
                 };
-                return Ok(routing::proxies(engine.proxies(), &s.config));
+                let response = routing::proxies(engine.proxies(), &s.config);
+                drop(s);
+                return routing::snapshot(response, a);
             }
             "changeProxy" => {
                 let (name, member) = (string(&a["group-name"])?, string(&a["proxy-name"])?);

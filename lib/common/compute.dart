@@ -9,7 +9,8 @@ List<Group> computeSort({
   required Map<String, String> selectedMap,
   required String defaultTestUrl,
 }) {
-  final resolver = SelectedProxyResolver(
+  if (sortType == ProxiesSortType.none) return groups;
+  late final resolver = SelectedProxyResolver(
     groups: groups,
     selectedMap: selectedMap,
   );

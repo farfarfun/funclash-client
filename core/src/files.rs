@@ -10,11 +10,7 @@ use std::{io::Write, net::IpAddr};
 use url::Url;
 
 pub fn read_config(path: &Path) -> Result<Value> {
-    let mut options = serde_saphyr::Options::default();
-    options.with_snippet = false;
-    let config: Value = serde_saphyr::from_str_with_options(&fs::read_to_string(path)?, options)?;
-    ensure!(config.is_object(), "expected a YAML mapping");
-    Ok(config)
+    routing::read_mapping(&fs::read_to_string(path)?)
 }
 
 pub fn replace_system_dns(config: &mut Value, servers: &[String]) -> bool {
@@ -200,7 +196,10 @@ pub fn invoke(method: &str, a: &Value) -> Result<Value> {
                 })
                 .collect::<Vec<_>>()
         ),
-        "convertProxies" => json!(Engine::subscription(&fs::read_to_string(string(a)?)?)?),
+        "convertProxies" => {
+            let text = fs::read_to_string(string(a)?)?;
+            funclash_common::subscription::decode(&text, Engine::subscription)?.0
+        }
         "decodeShareLinks" => json!(
             list(a)?
                 .iter()

@@ -98,6 +98,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
   }
 
   Future<void> unbind() async {
+    clearProxySnapshot();
     if (_session != null && _service != null) _services.add(null);
     _session = null;
     await _frames?.cancel();

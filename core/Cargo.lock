@@ -1660,7 +1660,9 @@ name = "funclash-common"
 version = "3.0.13"
 dependencies = [
  "anyhow",
+ "serde-saphyr",
  "serde_json",
+ "sha2 0.10.9",
  "tokio",
  "url",
 ]

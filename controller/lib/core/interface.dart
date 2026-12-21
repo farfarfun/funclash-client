@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:funclash_controller/common/proxy_snapshot.dart';
+
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
@@ -341,10 +343,17 @@ abstract class CoreHandlerInterface with CoreInterface {
     return await _invokeMethod<bool>(method: CoreMethod.crash) ?? false;
   }
 
+  final _snapshot = ProxySnapshot();
+
+  void clearProxySnapshot() => _snapshot.clear();
+
   @override
   Future<ProxiesData> getProxies() async {
-    final data = await _invokeMethod<Map<String, dynamic>>(
-      method: CoreMethod.getProxies,
+    final data = await _snapshot.fetch(
+      (arguments) => _invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.getProxies,
+        arguments: arguments,
+      ),
     );
     return data != null
         ? ProxiesData.fromJson(data)
