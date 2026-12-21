@@ -5,6 +5,7 @@ import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/common/rust_runtime.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
+import 'package:funclash_controller/common/rule_target.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
@@ -186,10 +187,7 @@ _ProfileParts _profileParts(MakeRealProfileState data) {
     added: [
       if (!custom)
         for (final rule in data.addedRules)
-          (
-            rule.rawValue,
-            rule.ruleAction != RuleAction.SUB_RULE && _placeholder(rule),
-          ),
+          (rule.rawValue, _placeholder(rule)),
     ],
   );
 }
@@ -413,7 +411,9 @@ Map<String, dynamic> _profileConfig(MakeRealProfileState data) {
   return rawConfig;
 }
 
-bool _placeholder(Rule rule) => rule.ruleTarget?.toUpperCase() == 'MATCH';
+bool _placeholder(Rule rule) =>
+    rule.ruleAction != RuleAction.SUB_RULE &&
+    rule.ruleTarget?.trim().toUpperCase() == 'MATCH';
 
 List<String> _profileRules(MakeRealProfileState data) {
   if (data.rules.isNotEmpty) {
@@ -422,21 +422,12 @@ List<String> _profileRules(MakeRealProfileState data) {
   final rules = List<String>.from(data.rawConfig['rules'] ?? const []);
   if (data.addedRules.isEmpty) return rules;
 
-  var target = data.matchTarget?.trim();
-  if ((target == null || target.isEmpty) && data.addedRules.any(_placeholder)) {
-    for (final line in rules.reversed) {
-      final comma = line.indexOf(',');
-      if (comma < 0 ||
-          line.substring(0, comma).trim().toUpperCase() != 'MATCH') {
-        continue;
-      }
-      target = Rule.parse(line, id: 0).ruleTarget;
-      if (target != null) break;
-    }
-  }
+  final target = data.addedRules.any(_placeholder)
+      ? resolveMatchTarget(data.matchTarget, rules)
+      : null;
   return [
     for (final rule in data.addedRules)
-      if (target?.isNotEmpty == true && _placeholder(rule))
+      if (target != null && _placeholder(rule))
         rule.copyWith(ruleTarget: target).rawValue
       else
         rule.rawValue,

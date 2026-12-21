@@ -38,7 +38,7 @@ pub fn assemble(
             let fields = line.strip_suffix(",no-resolve").unwrap_or(&line);
             let fields = fields.strip_suffix(",src").unwrap_or(fields);
             let start = fields.rfind(',')? + 1;
-            if !fields[start..].eq_ignore_ascii_case("MATCH") {
+            if !trim(&fields[start..]).eq_ignore_ascii_case("MATCH") {
                 return None;
             }
             line.replace_range(start..fields.len(), target);
@@ -100,6 +100,26 @@ mod tests {
             "rules:\n  - \"IP-CIDR,MATCH,last,src,no-resolve\"\n  - \"DOMAIN,MATCH,DIRECT\"\n"
         ));
         assert!(text.ends_with("  - \"DOMAIN,x,DIRECT\"\ndns: {}\n"));
+    }
+
+    #[test]
+    fn explicit_target_overrides_only_marked_rules() {
+        let yaml = assemble(
+            vec![],
+            b"MATCH,Original",
+            1,
+            &[],
+            vec![
+                ("DOMAIN-REGEX,^a{1,3}$, match ".into(), true),
+                ("SUB-RULE,(NETWORK,TCP),MATCH".into(), false),
+            ],
+            Some(" Work "),
+        )
+        .unwrap();
+        assert_eq!(
+            String::from_utf8(yaml).unwrap(),
+            "rules:\n  - \"DOMAIN-REGEX,^a{1,3}$,Work\"\n  - \"SUB-RULE,(NETWORK,TCP),MATCH\"\n  - \"MATCH,Original\"\n"
+        );
     }
 
     #[test]
