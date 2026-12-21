@@ -8,6 +8,7 @@ class SearchQuery {
           .toLowerCase()
           .split(_termSeparator)
           .where((term) => term.isNotEmpty)
+          .toSet()
           .toList(growable: false);
 
   bool get isEmpty => terms.isEmpty;

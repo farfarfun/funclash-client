@@ -13,11 +13,20 @@ class ProxySnapshot {
     final generation = ++_generation;
     final base = _data;
     final revision = base?['revision'];
+    final selection = base?['selectionRevision'];
     final response = await send({
       'compact': true,
       if (revision is String) 'revision': revision,
+      if (selection is String) 'selectionRevision': selection,
     });
     if (response == null) return null;
+    if (response['unchanged'] == true) {
+      if (selection is! String || response['selectionRevision'] != selection ||
+          response['revision'] != revision) {
+        throw const FormatException('Stale proxy snapshot');
+      }
+      return base;
+    }
     var next = response;
     if (response['selections'] case final Map picks) {
       if (base == null || revision is! String || response['revision'] != revision) {
@@ -32,7 +41,10 @@ class ProxySnapshot {
           nodes[name] = {...node, 'now': picks[name]};
         }
       }
-      next = nodes == null ? base : {...base, 'proxies': nodes};
+      final token = response['selectionRevision'];
+      next = nodes == null && token == selection
+          ? base
+          : {...base, 'proxies': nodes ?? original, 'selectionRevision': token};
     }
     if (generation == _generation) {
       _data = next['revision'] is String ? next : null;
