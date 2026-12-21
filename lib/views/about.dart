@@ -176,7 +176,7 @@ class _AboutHero extends StatelessWidget {
                 foregroundColor: colorScheme.onPrimary,
               ),
               _Pill(
-                label: 'GPL-3.0',
+                label: 'MIT',
                 color: colorScheme.surfaceContainerHighest,
                 foregroundColor: colorScheme.onSurfaceVariant,
               ),

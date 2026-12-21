@@ -11,4 +11,4 @@ PRODUCT_NAME = FunClash
 PRODUCT_BUNDLE_IDENTIFIER = com.farfarfun.funclash
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 FunClash contributors. Licensed under GPL-3.0.
+PRODUCT_COPYRIGHT = Copyright © 2026 FunClash contributors. Licensed under MIT.

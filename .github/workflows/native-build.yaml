@@ -158,9 +158,10 @@ jobs:
           if [[ "$TARGET" == checks ]]; then exit 0; fi
           mkdir -p dist
           cmp ../../licenses/FunClash-LICENSE LICENSE
-          cat ../../licenses/GPL-3.0.txt LICENSE > dist/FunClash-LICENSE
+          cp LICENSE dist/FunClash-LICENSE
           cat controller/NOTICE controller/LICENSE > dist/Controller-LICENSE
-          grep -q 'GNU GENERAL PUBLIC LICENSE' dist/FunClash-LICENSE
+          grep -Fxq 'MIT License' dist/FunClash-LICENSE
+          grep -Fxq 'MIT License' dist/Controller-LICENSE
           grep -q 'FlClash contributors' dist/Controller-LICENSE
           cp ../../apps/funroute/LICENSE dist/FunRoute-LICENSE
           IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"

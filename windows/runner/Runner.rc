@@ -93,7 +93,7 @@ BEGIN
             VALUE "FileDescription", "FunClash" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "FunClash" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 FunClash contributors. Licensed under GPL-3.0." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 FunClash contributors. Licensed under MIT." "\0"
             VALUE "OriginalFilename", "FunClash.exe" "\0"
             VALUE "ProductName", "FunClash" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
