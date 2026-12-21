@@ -304,8 +304,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         : !client.isLinked
         ? l.disconnected
         : client.service!.running
-        ? l.enabled
-        : l.disabled;
+        ? l.sessionRunning
+        : l.sessionStopped;
+    final blocked = device.rejected || device.fingerprintChanged;
     return Semantics(
       selected: _current == address,
       child: ListItem(
@@ -333,7 +334,10 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           stream: client.traffic,
           builder: (_, sample) => Text(
             [
+              if (device == devices.active) l.dashboard,
               status,
+              if (!device.online && !device.connecting)
+                blocked ? l.hostAdd : l.retry,
               ?_results[address],
               if (client.isLinked && client.service!.running && sample.hasData)
                 sample.data!.rate.speedText,
@@ -361,9 +365,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
               ),
         onTap: () {
           setState(() => _current = address);
-          if (!device.online &&
-              !device.rejected &&
-              !device.fingerprintChanged) {
+          if (blocked) {
+            if (!_connecting) unawaited(_connect());
+          } else if (!device.online) {
             unawaited(device.local ? devices.startLocal() : device.open());
           }
         },
@@ -446,7 +450,11 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                   leading: const GlyphIcon(AppGlyphs.devices),
                   onTap: _connecting ? null : _connect,
                 ),
-              for (final item in devices.all) _host(item),
+              if (devices.all.isNotEmpty)
+                generateSectionV3(
+                  title: '${l.connected} · ${devices.all.where((d) => d.online).length}/${devices.all.length}',
+                  items: [for (final item in devices.all) _host(item)],
+                ),
               if (device != null && device.online && _selected.isEmpty) ...[
                 if (device != devices.active)
                   FilledButton(

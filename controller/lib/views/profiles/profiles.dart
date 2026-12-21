@@ -67,9 +67,17 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         );
       }
     });
-    await Future.wait(updateProfiles);
-    dialogs.showFailures(messages);
-    _isUpdating = false;
+    try {
+      await Future.wait(updateProfiles);
+      if (!mounted) return;
+      if (messages.isNotEmpty) {
+        dialogs.showFailures(messages);
+      } else if (profiles.any((p) => p.type == ProfileType.url)) {
+        dialogs.showNotifier('${appLocalizations.update} · ${appLocalizations.hostDone}');
+      }
+    } finally {
+      _isUpdating = false;
+    }
   }
 
   List<IconButtonData> _buildActions(List<Profile> profiles) {
@@ -423,7 +431,13 @@ class ProfileItem extends ConsumerWidget {
                   : () => _handleShowSubscriptionInfo(context),
             ),
             trailing: profile.airportUrl.isEmpty
-                ? null
+                ? profile.type == ProfileType.url
+                    ? IconButton(
+                        tooltip: context.appLocalizations.sync,
+                        onPressed: isUpdating ? null : () => updateProfile(ref),
+                        icon: const GlyphIcon(AppGlyphs.sync),
+                      )
+                    : null
                 : IconButton(
                     tooltip: context.appLocalizations.visitAirport,
                     icon: const GlyphIcon(AppGlyphs.openExternal),

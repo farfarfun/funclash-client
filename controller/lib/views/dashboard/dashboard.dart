@@ -1,9 +1,9 @@
-import 'package:funclash_controller/models/config.dart';
 import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/core/core.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/icons/icons.dart';
+import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funclash_controller/widgets/connection_summary.dart';
 
 import '../profiles/add.dart';
+import '../remote_panel.dart';
 import 'widget_metrics.dart';
 import 'widget_registry.dart';
 import 'widgets/core_status_button.dart';
@@ -73,6 +74,16 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     return [
       if (!isEdit && (coreLib == null || devices.active?.online != true))
         const CoreStatusButton(),
+      if (!isEdit)
+        IconButton(
+          tooltip: context.appLocalizations.hostDevices,
+          onPressed: () => showExtend<void>(
+            context,
+            props: const ExtendProps(forceFull: true),
+            builder: (_) => const RemotePanelView(),
+          ),
+          icon: const GlyphIcon(AppGlyphs.devices),
+        ),
       if (isEdit)
         ValueListenableBuilder(
           valueListenable: _addedWidgetsNotifier,
@@ -269,7 +280,7 @@ class _SessionOverview extends ConsumerWidget {
     final suspended = running && ref.watch(suspendProvider);
     final expires = profile?.subscriptionInfo?.expireDate;
     final expired = expires != null && expires.isBefore(DateTime.now());
-    final pages = ref.read(currentPageLabelProvider.notifier);
+    final pages = ref.watch(currentPageLabelProvider.notifier);
     void add() => showAddProfilePage();
     return ConnectionSummary(
       device: devices.active?.local == false
@@ -280,7 +291,7 @@ class _SessionOverview extends ConsumerWidget {
       action: running ? l.stop : profile == null ? l.addProfile : l.start,
       onAction: profile == null && !running
           ? add
-          : ref.read(commonActionProvider.notifier).toggleRunning,
+          : () => ref.read(commonActionProvider.notifier).toggleRunning(),
       profileLabel: expired ? l.subscriptionExpired : l.profile,
       profile: profile?.realLabel ?? l.addProfile,
       onProfile: profile == null ? add : pages.toProfiles,
