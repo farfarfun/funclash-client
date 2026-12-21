@@ -490,20 +490,21 @@ List<String> shakeOrphanFiles({
     }
   }
 
-  bool Function(String) isLiveId(Iterable<int> ids) =>
-      (baseName) => ids.contains(int.tryParse(baseName));
+  final profiles = profileIds.toSet();
+  final scripts = scriptIds.toSet();
+  bool isProfile(String name) => profiles.contains(int.tryParse(name));
 
-  scanDirectory(profilesDirPath, isLiveId(profileIds));
+  scanDirectory(profilesDirPath, isProfile);
   scanDirectory(
     providersDirPath,
-    isLiveId(profileIds),
+    isProfile,
     includeDirectories: true,
   );
   scanDirectory(
     join(providerCacheDirPath, rulesProviderDirectoryName),
     providerFileNames.toSet().contains,
   );
-  scanDirectory(scriptsDirPath, isLiveId(scriptIds));
+  scanDirectory(scriptsDirPath, (name) => scripts.contains(int.tryParse(name)));
   return targets;
 }
 
