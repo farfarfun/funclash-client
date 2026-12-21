@@ -14,4 +14,4 @@ The native application lives here. The source tree starts from the integrated v3
 
 Use the [workspace](https://github.com/farfarfun/funclash-dev) to dispatch the [native workflow](.github/workflows/native-build.yaml). It runs code generation in both Flutter packages. UI tests use public sources only. Packaging also uses the workspace revisions of the shared routing module and private FunRoute engine. Enable stable builds through the release target.
 
-The native project retains its [GPLv3 license](COPYING). The embedded controller retains its [MIT license](controller/LICENSE). Third-party components and assets retain their own licenses.
+The native project retains its [GPLv3 license](https://github.com/farfarfun/funclash-dev/blob/master/licenses/FunClash-LICENSE). The embedded controller retains its [MIT license](https://github.com/farfarfun/funclash-dev/blob/master/licenses/Controller-LICENSE). Third-party components and assets retain their own licenses.
