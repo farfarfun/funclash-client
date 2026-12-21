@@ -37,10 +37,12 @@ class ConnectionSummary extends StatelessWidget {
     final colors = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final ink = running
-        ? dark ? colors.onPrimaryContainer : colors.onPrimary
+        ? (dark ? colors.onSurface : colors.onPrimary)
         : colors.onSurface;
     final base = running
-        ? dark ? colors.primaryContainer : colors.primary
+        ? (dark
+            ? Color.lerp(colors.primaryContainer, colors.surface, 0.45)!
+            : colors.primary)
         : colors.surfaceContainerHigh;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final toggle = FilledButton(
@@ -74,7 +76,7 @@ class ConnectionSummary extends StatelessWidget {
     );
     Widget link(Glyph icon, String label, String value, VoidCallback onTap) {
       return Material(
-        color: ink.withValues(alpha: running ? 0.13 : 0.06),
+        color: ink.withValues(alpha: running ? 0.08 : 0.06),
         shape: AppShape.md,
         child: InkWell(
           customBorder: AppShape.md,
@@ -114,7 +116,7 @@ class ConnectionSummary extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: AppShape.xl,
         gradient: LinearGradient(
-          colors: [base, Color.lerp(base, colors.secondary, 0.24)!],
+          colors: [base, Color.lerp(base, colors.secondary, dark ? 0.08 : 0.2)!],
           end: Alignment.bottomRight,
         ),
       ),

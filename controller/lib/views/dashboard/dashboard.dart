@@ -272,6 +272,8 @@ class _SessionOverview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
+    final canSelect = profile == null &&
+        ref.watch(profilesProvider.select((items) => items.isNotEmpty));
     final groups = ref.watch(currentGroupsStateProvider).value;
     final group = groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
         groups.firstOrNull;
@@ -288,13 +290,19 @@ class _SessionOverview extends ConsumerWidget {
           : l.hostLocal,
       status: suspended ? l.suspended : running ? l.sessionRunning : l.sessionStopped,
       running: running && !suspended,
-      action: running ? l.stop : profile == null ? l.addProfile : l.start,
+      action: running
+          ? l.stop
+          : canSelect
+          ? l.switchProfile
+          : profile == null
+          ? l.addProfile
+          : l.start,
       onAction: profile == null && !running
-          ? add
+          ? (canSelect ? pages.toProfiles : add)
           : () => ref.read(commonActionProvider.notifier).toggleRunning(),
       profileLabel: expired ? l.subscriptionExpired : l.profile,
       profile: profile?.realLabel,
-      onProfile: profile == null ? add : pages.toProfiles,
+      onProfile: pages.toProfiles,
       group: group?.name,
       node: node == null || node.isEmpty ? l.proxies : node,
       onNode: () => pages.toPage(PageLabel.proxies),
