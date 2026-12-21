@@ -79,8 +79,7 @@ void main(List<String> args) {
           }
           system.forceExit();
         }
-        await initRustRuntime();
-        final version = await system.init();
+        final (_, version) = await (initRustRuntime(), system.init()).wait;
         final container = await bootstrap.init(version);
         attachHttpOverrides(container);
         request.attach(container.read);

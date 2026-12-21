@@ -23,14 +23,16 @@ class ProxySnapshot {
       if (base == null || revision is! String || response['revision'] != revision) {
         throw const FormatException('Stale proxy snapshot');
       }
-      final nodes = Map<String, dynamic>.of(base['proxies'] as Map<String, dynamic>);
+      final original = base['proxies'] as Map<String, dynamic>;
+      Map<String, dynamic>? nodes;
       for (final name in base['all'] as List) {
-        final node = nodes[name] as Map<String, dynamic>;
+        final node = original[name] as Map<String, dynamic>;
         if (node['now'] != picks[name]) {
+          nodes ??= Map<String, dynamic>.of(original);
           nodes[name] = {...node, 'now': picks[name]};
         }
       }
-      next = {...base, 'proxies': nodes};
+      next = nodes == null ? base : {...base, 'proxies': nodes};
     }
     if (generation == _generation) {
       _data = next['revision'] is String ? next : null;

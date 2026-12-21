@@ -20,6 +20,9 @@ void main() {
     });
     expect(first!['proxies']['group']['now'], 'one');
     expect(second!['proxies']['group']['now'], 'two');
+    final unchanged = await snapshot.fetch((_) async =>
+        {'revision': 'a', 'selections': {'group': 'two'}});
+    expect(unchanged, same(second));
     snapshot.clear();
     await expectLater(
       snapshot.fetch((_) async => {'revision': 'a', 'selections': {}}),
