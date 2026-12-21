@@ -1,3 +1,4 @@
+import 'package:funclash_controller/common/selection_path.dart';
 import 'package:collection/collection.dart' show mergeSort;
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
@@ -116,10 +117,21 @@ final class SelectedProxyResolver {
 
   Group? groupOf(String groupName) => _groups[groupName];
 
-  SelectedProxyState stateOf(String proxyName) => _states.putIfAbsent(
-    proxyName,
-    () => _resolve(SelectedProxyState(proxyName: proxyName)),
-  );
+  late final _paths = SelectionPath((name) {
+    final group = _groups[name];
+    if (group == null) return null;
+    final child = group.getCurrentSelectedName(_selectedMap[name] ?? '');
+    return child.isEmpty ? null : (name: child, testUrl: group.testUrl);
+  });
+
+  SelectedProxyState stateOf(String proxyName) => _states.putIfAbsent(proxyName, () {
+    final leaf = _paths.resolve(proxyName);
+    return SelectedProxyState(
+      proxyName: leaf.name,
+      group: proxyName.isNotEmpty,
+      testUrl: leaf.testUrl,
+    );
+  });
 
   DelayState delayStateOf(
     String proxyName, {
@@ -132,21 +144,6 @@ final class SelectedProxyResolver {
     return DelayState(delay: delays[state.proxyName] ?? 0, group: state.group);
   }
 
-  SelectedProxyState _resolve(SelectedProxyState state) {
-    if (state.proxyName.isEmpty) return state;
-    final group = _groups[state.proxyName];
-    final newState = state.copyWith(group: true);
-    if (group == null) return newState;
-    final currentSelectedName = group.getCurrentSelectedName(
-      _selectedMap[newState.proxyName] ?? '',
-    );
-    if (currentSelectedName.isEmpty) {
-      return newState;
-    }
-    return _resolve(
-      newState.copyWith(proxyName: currentSelectedName, testUrl: group.testUrl),
-    );
-  }
 }
 
 SelectedProxyState computeRealSelectedProxyState(
