@@ -304,14 +304,14 @@ void main() {
         addedRules: [
           Rule.parse('IP-CIDR,MATCH,match,src,no-resolve'),
           Rule.parse('SUB-RULE,(NETWORK,TCP),MATCH'),
-          Rule.parse('DOMAIN-REGEX,^a{1,3}$,MATCH'),
+          Rule.parse(r'DOMAIN-REGEX,^a{1,3}$,MATCH'),
           Rule.parse('DOMAIN,MATCH,DIRECT'),
         ],
       ));
       expect((loadYaml(nested.yaml) as YamlMap)['rules'], [
         'IP-CIDR,MATCH,Work,src,no-resolve',
         'SUB-RULE,(NETWORK,TCP),MATCH',
-        'DOMAIN-REGEX,^a{1,3}$,Work',
+        r'DOMAIN-REGEX,^a{1,3}$,Work',
         'DOMAIN,MATCH,DIRECT',
         'MATCH,first',
         ' match , Work ,extra',
