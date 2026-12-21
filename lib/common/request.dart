@@ -3,12 +3,11 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/state.dart';
-import 'package:flutter/foundation.dart' show compute, visibleForTesting;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 
 class Request {
   late final Dio dio;
@@ -104,36 +103,6 @@ class Request {
     return newerStableRelease(release, globalState.packageInfo.version)
         ? release
         : null;
-  }
-
-  Future<Uint8List> downloadUpdate(
-    UpdateAsset asset,
-    CancelToken cancel,
-    ProgressCallback progress,
-  ) async {
-    final response = await dio.get<Uint8List>(
-      asset.url,
-      options: Options(
-        responseType: ResponseType.bytes,
-        receiveTimeout: downloadStallDuration,
-      ),
-      cancelToken: cancel,
-      onReceiveProgress: (received, _) {
-        if (received > asset.size) {
-          cancel.cancel('oversized');
-          return;
-        }
-        progress(received, asset.size);
-      },
-    );
-    final bytes = response.data;
-    if (bytes == null ||
-        bytes.length != asset.size ||
-        await compute(_checksum, bytes) != asset.digest) {
-      throw const FormatException('SHA-256');
-    }
-    if (cancel.isCancelled) throw cancel.cancelError!;
-    return bytes;
   }
 
   /// The release page redirect still answers once the hourly API quota is spent.
@@ -270,8 +239,6 @@ String _unquote(String value) {
   }
   return unescaped.toString();
 }
-
-String _checksum(Uint8List bytes) => 'sha256:${sha256.convert(bytes)}';
 
 bool newerStableRelease(Map<String, dynamic> release, String current) {
   final tag = release['tag_name'];

@@ -39,6 +39,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.Result
 import io.flutter.plugin.common.PluginRegistry
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,6 +49,7 @@ import kotlinx.coroutines.launch
 class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware {
 
     private var activity: Activity? = null
+    private var pendingUpdate: Pair<File, Result>? = null
 
     private var activityBinding: ActivityPluginBinding? = null
 
@@ -126,6 +128,31 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
     override fun onMethodCall(call: MethodCall, rawResult: Result) {
         val result = MainThreadResult(rawResult)
         when (call.method) {
+            "saveUpdate" -> {
+                val host = activity
+                if (host == null || pendingUpdate != null) {
+                    result.error("UNAVAILABLE", "Cannot open document picker", null)
+                    return
+                }
+                try {
+                    val file = File(call.arguments as String).canonicalFile
+                    val parent = requireNotNull(file.parentFile)
+                    require(parent.parentFile == host.cacheDir.canonicalFile)
+                    require(parent.name.startsWith("funclash-update-"))
+                    require(file.isFile && file.name.endsWith(".apk"))
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/vnd.android.package-archive"
+                        putExtra(Intent.EXTRA_TITLE, file.name)
+                    }
+                    pendingUpdate = file to result
+                    host.startActivityForResult(intent, UPDATE_DOCUMENT_REQUEST_CODE)
+                } catch (_: Exception) {
+                    pendingUpdate = null
+                    result.error("SAVE_FAILED", "Cannot save update", null)
+                }
+            }
+
             "moveTaskToBack" -> {
                 activity?.moveTaskToBack(true)
                 result.success(true)
@@ -420,6 +447,8 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         invokeRequestNotificationCallback(false)
         invokeRequestLocalNetworkCallback(false)
         invokeRequestInstalledAppsCallback(false)
+        pendingUpdate?.second?.success(false)
+        pendingUpdate = null
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
@@ -457,9 +486,30 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
         invokeRequestNotificationCallback(false)
         invokeRequestLocalNetworkCallback(false)
         invokeRequestInstalledAppsCallback(false)
+        pendingUpdate?.second?.success(false)
+        pendingUpdate = null
     }
 
     private fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == UPDATE_DOCUMENT_REQUEST_CODE) {
+            val (file, result) = pendingUpdate ?: return false
+            pendingUpdate = null
+            val uri = data?.data
+            if (resultCode != Activity.RESULT_OK || uri == null || uri.scheme != "content") {
+                result.success(false)
+                return true
+            }
+            reply(result) {
+                val resolver = GlobalState.application.contentResolver
+                file.inputStream().use { input ->
+                    requireNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                true
+            }
+            return true
+        }
         if (requestCode != VPN_PERMISSION_REQUEST_CODE) {
             return false
         }
@@ -500,6 +550,7 @@ class AppPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware 
 
     private companion object {
         val SHORTCUT_ORDER = listOf(QuickAction.START, QuickAction.STOP, QuickAction.TOGGLE)
+        const val UPDATE_DOCUMENT_REQUEST_CODE = 1005
         const val VPN_PERMISSION_REQUEST_CODE = 1001
         const val NOTIFICATION_PERMISSION_REQUEST_CODE = 1002
         const val INSTALLED_APPS_PERMISSION_REQUEST_CODE = 1003

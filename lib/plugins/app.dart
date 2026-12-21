@@ -36,6 +36,9 @@ class App {
     return _instance!;
   }
 
+  Future<bool> saveUpdate(String path) async =>
+      await methodChannel.invokeMethod<bool>('saveUpdate', path) ?? false;
+
   Future<bool?> moveTaskToBack() async {
     return methodChannel.invokeMethod<bool>('moveTaskToBack');
   }

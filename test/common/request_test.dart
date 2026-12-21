@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:funclash/common/constant.dart';
 import 'package:funclash/common/request.dart';
+import 'package:funclash/common/update_transfer_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _StalledHttpClient extends Fake implements HttpClient {
@@ -131,12 +132,27 @@ void main() {
       client.dio.httpClientAdapter = _HostAdapter({
         'github.com': () => ResponseBody.fromString(content, 200),
       });
-      Future<Uint8List> fetch(CancelToken token) =>
-          client.downloadUpdate(asset, token, (_, _) {});
+      final root = await Directory.systemTemp.createTemp();
+      addTearDown(() => root.delete(recursive: true));
+      final transfer = UpdateTransfer(asset, tempRoot: root.path);
+      Future<void> fetch(CancelToken token) =>
+          transfer.download(client.dio, token, (_, _) {});
       await expectLater(fetch(CancelToken()), throwsFormatException);
       content = 'abc';
       await expectLater(fetch(CancelToken()..cancel()), throwsA(isA<DioException>()));
-      expect(await fetch(CancelToken()), utf8.encode(content));
+      await expectLater(transfer.save(), throwsStateError);
+      content = 'a';
+      await expectLater(fetch(CancelToken()), throwsFormatException);
+      client.dio.httpClientAdapter = _HostAdapter({
+        'github.com': () => ResponseBody.fromString('bc', 206, headers: {
+          'content-range': ['bytes 1-2/3'],
+        }),
+      });
+      await fetch(CancelToken());
+      final file = root.listSync(recursive: true).whereType<File>().single;
+      expect(await file.readAsString(), 'abc');
+      await transfer.dispose();
+      expect(root.listSync(), isEmpty);
     });
   });
 

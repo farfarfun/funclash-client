@@ -9,6 +9,7 @@ import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/common/refresh_subscriptions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,57 +40,71 @@ class ProfilesView extends ConsumerStatefulWidget {
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
   Function? applyConfigDebounce;
-  bool _isUpdating = false;
-
-  @override
-  void initState() {
-    super.initState();
-  }
+  int? _remaining;
 
   Future<void> _updateProfiles(List<Profile> profiles) async {
-    if (_isUpdating == true) {
-      return;
-    }
-    _isUpdating = true;
-    final appLocalizations = context.appLocalizations;
-    final profilesAction = ref.read(profilesActionProvider.notifier);
-    final List<UpdatingMessage> messages = [];
-    final updateProfiles = profiles.map<Future>((profile) async {
-      if (profile.type != ProfileType.url) return;
-      try {
-        await profilesAction.updateProfile(profile, showLoading: true);
-      } catch (e) {
-        messages.add(
-          UpdatingMessage(
-            label: profile.realLabel,
-            message: userFacingErrorMessage(e, appLocalizations),
-          ),
-        );
-      }
-    });
+    if (_remaining != null) return;
+    final client = panelCoreClient;
+    final sameSession = client.sessionGuard();
+    bool valid() => mounted && client == panelCoreClient && sameSession();
+    final l = context.appLocalizations;
+    final action = ref.read(profilesActionProvider.notifier);
     try {
-      await Future.wait(updateProfiles);
-      if (!mounted) return;
-      if (messages.isNotEmpty) {
-        dialogs.showFailures(messages);
-      } else if (profiles.any((p) => p.type == ProfileType.url)) {
-        dialogs.showNotifier('${appLocalizations.update} · ${appLocalizations.hostDone}');
-      }
+      final done = await refreshSubscriptions(
+        profiles.where((p) => p.type == ProfileType.url),
+        valid: valid,
+        remaining: (count) => setState(() => _remaining = count),
+        update: (original) async {
+          final item = ref.read(profilesProvider).getProfile(original.id);
+          if (item == null ||
+              item.type != ProfileType.url ||
+              item.url != original.url ||
+              item.lastUpdateDate != original.lastUpdateDate ||
+              ref.read(isUpdatingProvider(item.updatingKey))) {
+            return false;
+          }
+          await action.updateProfile(item, showLoading: true);
+          return true;
+        },
+        retry: (failed) async {
+          final failures = [
+            for (final (profile, error) in failed)
+              UpdatingMessage(
+                label: profile.realLabel,
+                message: userFacingErrorMessage(error, l),
+              ),
+          ];
+          final again = await dialogs.showMessage(
+            title: l.failedCount(failures.length),
+            message: TextSpan(
+              text: failures.take(5).map((f) => '${f.label} · ${f.message}').join('\n'),
+            ),
+            confirmText: l.retry,
+            cancelText: l.view,
+          );
+          if (valid() && again == false) await dialogs.showFailureDetails(failures);
+          return again == true;
+        },
+      );
+      if (valid() && done) dialogs.showNotifier('${l.update} · ${l.hostDone}');
     } finally {
-      _isUpdating = false;
+      if (mounted) setState(() => _remaining = null);
     }
   }
 
   List<IconButtonData> _buildActions(List<Profile> profiles) {
     return profiles.isNotEmpty
         ? [
-            IconButtonData(
-              glyph: AppGlyphs.sync,
-              onPressed: () {
-                _updateProfiles(profiles);
-              },
-              tooltip: context.appLocalizations.update,
-            ),
+            if (profiles.any((p) => p.type == ProfileType.url))
+              IconButtonData(
+                glyph: AppGlyphs.sync,
+                isLoading: _remaining != null,
+                onPressed: _remaining == null ? () => _updateProfiles(profiles) : null,
+                tooltip: [
+                  context.appLocalizations.update,
+                  if (_remaining != null) '$_remaining',
+                ].join(' · '),
+              ),
             IconButtonData(
               glyph: AppGlyphs.sort,
               onPressed: () {

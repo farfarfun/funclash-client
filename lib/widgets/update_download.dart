@@ -1,7 +1,9 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/update_transfer_native.dart'
+    if (dart.library.js_interop) 'package:funclash/common/update_transfer_web.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'dialog.dart';
@@ -17,9 +19,10 @@ class UpdateDownload extends StatefulWidget {
 
 class _UpdateDownloadState extends State<UpdateDownload> {
   CancelToken? _cancel;
-  Uint8List? _verified;
+  late final _transfer = UpdateTransfer(widget.asset);
+  bool _verified = false;
   int _percent = 0;
-  bool _failed = false;
+  String? _failure;
   bool _saving = false;
 
   Future<void> _download() async {
@@ -27,16 +30,20 @@ class _UpdateDownloadState extends State<UpdateDownload> {
     setState(() {
       _cancel = token;
       _percent = 0;
-      _failed = false;
+      _failure = null;
     });
     try {
-      final bytes = await request.downloadUpdate(widget.asset, token, (n, size) {
+      await _transfer.download(request.dio, token, (n, size) {
         final next = n * 100 ~/ size;
         if (mounted && next != _percent) setState(() => _percent = next);
       });
-      if (mounted) setState(() => _verified = bytes);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted) setState(() => _verified = true);
+    } catch (error) {
+      if (!mounted) return;
+      final l = context.appLocalizations;
+      setState(() => _failure = error is DioException
+          ? userFacingErrorMessage(error, l)
+          : l.updateVerifyError);
     } finally {
       if (mounted) setState(() => _cancel = null);
     }
@@ -45,10 +52,12 @@ class _UpdateDownloadState extends State<UpdateDownload> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final saved = await picker.saveFile(widget.asset.name, _verified!);
-      if (mounted && saved != null) Navigator.of(context).pop();
-    } catch (_) {
-      if (mounted) dialogs.showNotifier(context.appLocalizations.error);
+      final saved = await _transfer.save();
+      if (mounted && saved) Navigator.of(context).pop();
+    } catch (error) {
+      if (mounted) {
+        dialogs.showNotifier(userFacingErrorMessage(error, context.appLocalizations));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -57,6 +66,7 @@ class _UpdateDownloadState extends State<UpdateDownload> {
   @override
   void dispose() {
     _cancel?.cancel();
+    unawaited(_transfer.dispose());
     super.dispose();
   }
 
@@ -79,8 +89,8 @@ class _UpdateDownloadState extends State<UpdateDownload> {
           ),
         if (_cancel == null)
           TextButton(
-            onPressed: _saving ? null : _verified != null ? _save : _download,
-            child: Text(_verified != null ? l.save : _failed ? l.retry : l.download),
+            onPressed: _saving ? null : _verified ? _save : _download,
+            child: Text(_verified ? l.save : _failure != null ? l.retry : l.download),
           ),
       ],
       child: Column(
@@ -93,8 +103,8 @@ class _UpdateDownloadState extends State<UpdateDownload> {
             LinearProgressIndicator(value: _percent / 100),
             Text('$_percent%'),
           ],
-          if (_failed) Text(l.updateVerifyError),
-          if (_verified != null) Text(l.updateVerified),
+          if (_failure case final message?) Text(message),
+          if (_verified) Text(l.updateVerified),
         ],
       ),
     );
