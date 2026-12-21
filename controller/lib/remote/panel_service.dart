@@ -57,6 +57,7 @@ final class PanelService {
         final Map<String, dynamic> dav => PanelWebDav.fromJson(dav),
         _ => null,
       },
+      supportsActivityPages = data['supportsActivityPages'] == true,
       supportsDelayDetails = data['supportsDelayDetails'] == true,
       supportsProviders = data['supportsProviders'] == true,
       rollbackProfiles = {
@@ -81,6 +82,7 @@ final class PanelService {
   final PanelWebDav? webDav;
   final Mode mode;
   final bool supportsAddedRules;
+  final bool supportsActivityPages;
   final bool supportsDelayDetails;
   final bool supportsProviders;
   final Map<int, int> rollbackProfiles;

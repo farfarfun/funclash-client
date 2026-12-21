@@ -35,10 +35,16 @@ final class PanelCoreClient extends CoreHandlerInterface {
   int requests = 0;
   int dns = 0;
 
-  Future<List<Map<String, dynamic>>> activity(String page) async =>
+  Future<List<Map<String, dynamic>>> activity(
+    String page, {
+    int offset = 0,
+    int? limit,
+  }) async =>
       (await _call<List<dynamic>>(
         'panel.activity',
-        page,
+        service?.supportsActivityPages == true
+            ? {'view': page, 'offset': offset, if (limit != null) 'limit': limit}
+            : page,
       ))!.cast<Map<String, dynamic>>();
 
   // Protocol v2 does not expose event times or persistent connection IDs.
@@ -49,7 +55,9 @@ final class PanelCoreClient extends CoreHandlerInterface {
     return [
       for (final (index, row) in rows.indexed)
         TrackerInfo(
-          id: '$index',
+          id: row['id'] as String? ?? '$index',
+          uploadSpeed: row['uploadSpeed'] as int?,
+          downloadSpeed: row['downloadSpeed'] as int?,
           metadata: Metadata(
             host: row['host'] as String? ?? '',
             destinationPort: row['port']?.toString() ?? '',

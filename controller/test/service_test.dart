@@ -11,6 +11,10 @@ void main() {
       if (version != null) 'serviceVersion': version,
     });
     expect(host().version, isNull);
+    expect(host().supportsActivityPages, isFalse);
+    expect(PanelService.fromJson({
+      'mode': 'rule', 'profiles': [], 'supportsActivityPages': true,
+    }).supportsActivityPages, isTrue);
     expect(host('3.0.13').version, '3.0.13');
     expect(host('https://invalid/#token').version, isNull);
     expect(host(2).version, isNull);
