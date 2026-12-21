@@ -383,6 +383,7 @@ class ProfileItem extends ConsumerWidget {
   List<CommonPopupMenuItem> _menuItems(BuildContext context, WidgetRef ref) {
     final appLocalizations = context.appLocalizations;
     final client = panelCoreClient;
+    final sameSession = client.sessionGuard();
     return [
       CommonPopupMenuItem(
         glyph: AppGlyphs.edit,
@@ -399,6 +400,19 @@ class ProfileItem extends ConsumerWidget {
           updateProfile(ref);
         },
       ),
+      if (client.service?.rollbackProfiles[profile.id] case final int updated)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.undo,
+          label: appLocalizations.rollbackSubscription,
+          onPressed: () async {
+            final confirmed = await dialogs.showMessage(
+              title: appLocalizations.rollbackSubscription,
+              message: TextSpan(text: appLocalizations.rollbackSubscriptionHint),
+            );
+            if (confirmed != true || !context.mounted || !sameSession() || panelCoreClient != client) return;
+            await globalState.safeRun(() => client.rollbackSubscription(profile.id, updated));
+          },
+        ),
       CommonPopupMenuItem(
         danger: true,
         glyph: AppGlyphs.delete,

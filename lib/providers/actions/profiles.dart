@@ -5,6 +5,56 @@ class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   final _updates = <int, Object>{};
   final _fileWrites = SerialTaskScheduler();
+  final _history = <int, ({
+    Profile old,
+    DateTime? updated,
+    Uint8List bytes,
+    ({int size, DateTime? lastModified}) stat,
+  })>{};
+
+  bool canRollback(Profile profile) {
+    final entry = _history[profile.id];
+    return entry != null && profile.type == ProfileType.url &&
+        entry.updated == profile.lastUpdateDate &&
+        entry.old.url == profile.url &&
+        entry.old.ageSecretKey == profile.ageSecretKey;
+  }
+
+  Future<void> rollback(Profile profile) => _fileWrites.run(() async {
+    final id = profile.id;
+    final entry = _history[id];
+    bool valid() {
+      if (!ref.mounted || _updates.containsKey(id)) return false;
+      final latest = ref.read(profilesProvider).getProfile(id);
+      return latest != null && _history[id] == entry &&
+          canRollback(latest) && canRollback(profile);
+    }
+    if (entry == null || !valid()) throw StateError('History unavailable');
+    final path = await profile.path;
+    await writePathAtomically(path, (temp) async {
+      await safeWritePathAsBytes(temp, entry.bytes, flush: true);
+      final error = await _core.validateConfig(temp);
+      if (error.isNotEmpty) throw Exception(error);
+      if (await readPathStat(path) != entry.stat || !valid()) {
+        throw StateError('Subscription changed');
+      }
+    });
+    _history.remove(id);
+    if (!ref.mounted) return;
+    final latest = ref.read(profilesProvider).getProfile(id);
+    if (latest == null || latest.url != profile.url) return;
+    ref.read(profilesProvider.notifier).put(latest.copyWith(
+      lastUpdateDate: entry.old.lastUpdateDate,
+      subscriptionInfo: entry.old.subscriptionInfo,
+    ));
+    if (ref.read(currentProfileIdProvider) == id) {
+      ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+    } else {
+      final label = ref.read(profilesProvider.notifier).labeled(latest).realLabel;
+      await ref.read(clashProvidersActionProvider.notifier)
+          .applyIfReferenced(ProviderKind.proxy, {label}, force: true);
+    }
+  });
 
   @override
   void build() {}
@@ -34,6 +84,7 @@ class ProfilesAction extends _$ProfilesAction {
 
   Future<void> deleteProfile(int id) async {
     _updates.remove(id);
+    _history.remove(id);
     await _fileWrites.run(() async {
       await ref.read(profilesProvider.notifier).del(id);
       await safeDeletePath(await appPath.getProfilePath(id.toString()));
@@ -180,7 +231,18 @@ class ProfilesAction extends _$ProfilesAction {
         commit: (updated, stagedPath) => _fileWrites.run(() async {
           final path = await profile.path;
           if (current() == null) return;
-          await safeCopyPath(stagedPath, path);
+          Uint8List? bytes;
+          if (system.isWeb) {
+            await safeCopyPath(stagedPath, path);
+          } else {
+            final stat = await readPathStat(path);
+            if (stat != null && stat.size > 0 && stat.size <= 2 * 1024 * 1024) {
+              bytes = await readPathAsBytesOrNull(path);
+            }
+            if (current() == null) return;
+            await writePathAtomically(path, (temp) => safeCopyPath(stagedPath, temp));
+          }
+          final written = bytes == null ? null : await readPathStat(path);
           final latest = current();
           if (latest == null) return;
           saved = latest.copyWith(
@@ -188,6 +250,13 @@ class ProfilesAction extends _$ProfilesAction {
             subscriptionInfo: updated.subscriptionInfo,
             lastUpdateDate: updated.lastUpdateDate,
           );
+          _history.remove(profile.id);
+          if (bytes != null && written != null && written.lastModified != null) {
+            if (_history.length == 8) _history.remove(_history.keys.first);
+            _history[profile.id] = (
+              old: latest, updated: updated.lastUpdateDate, bytes: bytes, stat: written,
+            );
+          }
           ref.read(profilesProvider.notifier).put(saved!);
         }),
       );

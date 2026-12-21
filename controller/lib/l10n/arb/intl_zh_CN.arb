@@ -960,6 +960,8 @@
   "hostLastSeen": "最近在线",
   "hostCapabilities": "主机能力",
   "hostVersion": "主机版本",
+  "rollbackSubscription": "回退到上次订阅",
+  "rollbackSubscriptionHint": "恢复上次下载的内容并保留当前设置？回退后将清除这份历史快照。",
   "hostDenied": "授权失效，请重新添加设备",
   "hostPinChanged": "证书已变更，请核实后重新添加",
   "hostSkipped": "已跳过",

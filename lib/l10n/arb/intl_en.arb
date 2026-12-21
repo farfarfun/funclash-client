@@ -960,6 +960,8 @@
   "hostLastSeen": "Last online",
   "hostCapabilities": "Host capabilities",
   "hostVersion": "Host version",
+  "rollbackSubscription": "Restore previous subscription",
+  "rollbackSubscriptionHint": "Restore the previous download and keep your settings? This removes the saved snapshot.",
   "hostDenied": "Access denied. Add the device again.",
   "hostPinChanged": "Certificate changed. Verify before adding again.",
   "hostSkipped": "Skipped",

@@ -448,6 +448,7 @@ class ProfileItem extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     final isUrl = profile.type == ProfileType.url;
     final isCustom = profile.type == ProfileType.custom;
+    final action = ref.read(profilesActionProvider.notifier);
     return [
       CommonPopupMenuItem(
         glyph: AppGlyphs.edit,
@@ -483,6 +484,19 @@ class ProfileItem extends ConsumerWidget {
           label: appLocalizations.sync,
           onPressed: () {
             updateProfile(ref);
+          },
+        ),
+      if (isUrl && action.canRollback(profile))
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.undo,
+          label: appLocalizations.rollbackSubscription,
+          onPressed: () async {
+            final confirmed = await dialogs.showMessage(
+              title: appLocalizations.rollbackSubscription,
+              message: TextSpan(text: appLocalizations.rollbackSubscriptionHint),
+            );
+            if (confirmed != true || !context.mounted) return;
+            await globalState.safeRun(() => action.rollback(profile));
           },
         ),
       if (!isCustom)

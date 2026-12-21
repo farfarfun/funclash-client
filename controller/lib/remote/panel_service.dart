@@ -59,6 +59,11 @@ final class PanelService {
       },
       supportsDelayDetails = data['supportsDelayDetails'] == true,
       supportsProviders = data['supportsProviders'] == true,
+      rollbackProfiles = {
+        for (final profile in data['profiles'] as List)
+          if (profile['canRollback'] == true && profile['updated'] is int)
+            int.parse(profile['id'] as String): profile['updated'] as int,
+      },
       providerProfiles = {
         if (data['supportsProviders'] == true)
           for (final profile in data['profiles'] as List)
@@ -78,6 +83,7 @@ final class PanelService {
   final bool supportsAddedRules;
   final bool supportsDelayDetails;
   final bool supportsProviders;
+  final Map<int, int> rollbackProfiles;
   final Set<int> providerProfiles;
   final bool supportsDnsOverrides;
   final int? startedAt;

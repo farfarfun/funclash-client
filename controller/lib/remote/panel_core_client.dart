@@ -189,6 +189,12 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<void> updateSubscription(int id) =>
       _call<Object?>('panel.updateSubscription', id.toString());
 
+  Future<void> rollbackSubscription(int id, int updated) =>
+      _call<Object?>('panel.rollbackSubscription', {
+        'profileId': id.toString(),
+        'updated': updated,
+      });
+
   Future<void> deleteSubscription(int id) =>
       _call<Object?>('panel.deleteSubscription', id.toString());
 

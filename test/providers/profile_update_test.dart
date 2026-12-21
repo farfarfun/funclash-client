@@ -125,6 +125,25 @@ void main() {
     await request.response.close();
   }
 
+  test('rollback validates the previous file and preserves user edits', () async {
+    final original = File(await profile.path);
+    await original.parent.create(recursive: true);
+    await original.writeAsString('rules: ["MATCH,DIRECT"]');
+    final pending = action().updateProfile(profile);
+    await answer(await nextRequest(), 'proxies: []');
+    await pending;
+    final saved = container.read(profilesProvider).single;
+    expect(action().canRollback(saved), isTrue);
+    expect(action().canRollback(saved.copyWith(url: 'https://other')), isFalse);
+    container.read(profilesProvider.notifier).updateProfile(
+      saved.id, (p) => p.copyWith(label: 'Renamed'),
+    );
+    await action().rollback(saved);
+    expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
+    expect(container.read(profilesProvider).single.label, 'Renamed');
+    await expectLater(action().rollback(saved), throwsStateError);
+  });
+
   for (final failure in ['empty', 'invalid', 'timeout']) {
     test('$failure response keeps the last usable subscription', () async {
       final original = File(await profile.path);
