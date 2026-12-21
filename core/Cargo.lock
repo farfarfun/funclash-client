@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "funclash-common"
-version = "3.0.13"
+version = "3.0.14"
 dependencies = [
  "anyhow",
  "serde-saphyr",
@@ -1690,7 +1690,7 @@ dependencies = [
 
 [[package]]
 name = "funroute"
-version = "3.0.13"
+version = "3.0.14"
 dependencies = [
  "aes 0.9.4",
  "age",
