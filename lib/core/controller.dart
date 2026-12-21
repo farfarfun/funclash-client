@@ -200,11 +200,16 @@ class CoreController {
     if (preloadInvoke == null) {
       return _interface.setupConfig(params);
     }
-    final (result, _) = await (
-      _interface.setupConfig(params),
-      preloadInvoke(),
-    ).wait;
-    return result;
+    try {
+      final (result, _) = await (
+        _interface.setupConfig(params),
+        preloadInvoke(),
+      ).wait;
+      return result;
+    } on ParallelWaitError<Object?, (AsyncError?, AsyncError?)> catch (e) {
+      final failure = e.errors.$1 ?? e.errors.$2!;
+      Error.throwWithStackTrace(failure.error, failure.stackTrace);
+    }
   }
 
   Future<List<Group>> getProxiesGroups({

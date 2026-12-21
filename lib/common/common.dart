@@ -37,6 +37,7 @@ export 'mixin.dart';
 export 'motion.dart';
 export 'navigator.dart';
 export 'network.dart';
+export 'port_conflict.dart';
 export 'network_error.dart';
 export 'num.dart';
 export 'package.dart';

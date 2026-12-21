@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'common/common.dart';
+import 'core/method.dart' show CoreMethodException;
 import 'enum/enum.dart';
 import 'models/models.dart';
 
 import 'package:funclash/common/theme.dart';
 import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/config.dart';
+import 'package:funclash/providers/panel.dart' show panelSettingProvider;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,6 +104,41 @@ class GlobalState {
     dialogs.showFailures(failures.nonNulls.toList());
   }
 
+  MessageActionState? _portAction(Object error, String message) {
+    if (kIsWeb || (error is! CoreMethodException && error is! MessageException)) {
+      return null;
+    }
+    final conflict = PortConflict.parse(message);
+    if (conflict == null) return null;
+    final config = container.read(patchClashConfigProvider);
+    final updated = conflict.change(config);
+    if (updated == null) return null;
+    final next = conflict.next;
+    final l10n = currentAppLocalizations;
+    return MessageActionState(
+      actionText: l10n.switchPort(next),
+      action: () {
+        unawaited(safeRun(() async {
+          if (config != container.read(patchClashConfigProvider) ||
+              !await canBindPort(
+                conflict.host,
+                next,
+                udp: conflict.udp || config.port != conflict.port,
+              )) {
+            throw MessageException(l10n.portUnavailable(next));
+          }
+          final panel = container.read(panelSettingProvider);
+          if ((panel.isUsable && panel.port == next) ||
+              config != container.read(patchClashConfigProvider)) {
+            throw MessageException(l10n.portUnavailable(next));
+          }
+          container.read(patchClashConfigProvider.notifier).update((_) => updated);
+          dialogs.showNotifier(l10n.portSaved(next));
+        }));
+      },
+    );
+  }
+
   Future<T?> safeRun<T>(
     FutureOr<T> Function() futureFunction, {
     String? title,
@@ -120,8 +157,13 @@ class GlobalState {
         logLevel: LogLevel.warning,
       );
       final message = userFacingErrorMessage(e, currentAppLocalizations);
-      if (silence) {
-        dialogs.showNotifier(message, level: MessageLevel.error);
+      final action = _portAction(e, message);
+      if (silence || action != null) {
+        dialogs.showNotifier(
+          message,
+          level: MessageLevel.error,
+          actionState: action,
+        );
       } else {
         unawaited(
           dialogs.showMessage(

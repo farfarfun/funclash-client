@@ -184,7 +184,7 @@ jobs:
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
           flutter test --no-pub --reporter expanded --dart-define=APP_ENV=stable --dart-define=SNAPSHOTS=true \
             test/bootstrap_test.dart test/manager/app_env_manager_test.dart test/controller_test.dart test/snapshots_test.dart test/remote \
-            test/common/{compute,filter,cidr,ip_address,migration}_test.dart test/models/{profile,rule}_test.dart \
+            test/common/{compute,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/{task_dns_override,search,network,task,task_pool}_test.dart test/widgets/proxy_card_focus_test.dart \

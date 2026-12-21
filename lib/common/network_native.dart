@@ -70,3 +70,22 @@ Future<String?> getLocalIpAddress() async {
   }
   return '';
 }
+
+Future<bool> canBindPort(String host, int port, {required bool udp}) async {
+  final address = InternetAddress.tryParse(host);
+  if (address == null) return false;
+  ServerSocket? server;
+  RawDatagramSocket? datagram;
+  try {
+    server = await ServerSocket.bind(address, port);
+    if (udp) {
+      datagram = await RawDatagramSocket.bind(address, port, reuseAddress: false);
+    }
+    return true;
+  } on SocketException {
+    return false;
+  } finally {
+    datagram?.close();
+    await server?.close();
+  }
+}
