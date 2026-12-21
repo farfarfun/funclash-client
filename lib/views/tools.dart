@@ -19,6 +19,7 @@ import 'config/advanced.dart';
 import 'config/custom_resources.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
+import 'network_review.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
@@ -92,12 +93,24 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final navigationItems = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
-    final more = navigationItems.isEmpty
-        ? null
-        : generateSectionV3(
-            title: context.appLocalizations.networkDiagnostics,
-            items: navigationItems.map(_buildNavigationMenuItem).toList(),
-          );
+    final more = generateSectionV3(
+      title: context.appLocalizations.networkDiagnostics,
+      items: [
+        if (!system.isWeb) ...[
+          ListItem.open(
+            title: Text(context.appLocalizations.networkDetection),
+            leading: const GlyphIcon(AppGlyphs.networkCheck),
+            widget: const NetworkReview(),
+          ),
+          ListItem.open(
+            title: Text(context.appLocalizations.trafficHistoryTitle),
+            leading: const GlyphIcon(AppGlyphs.dataUsage),
+            widget: const TrafficHistoryView(),
+          ),
+        ],
+        ...navigationItems.map(_buildNavigationMenuItem),
+      ],
+    );
     final settings = _getSettingList();
     final connections = _getDevices();
     final other = _getOtherList(appSetting.developerMode);
@@ -123,12 +136,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
                         Expanded(flex: 3, child: Column(children: [connections, settings])),
                         Expanded(
                           flex: 2,
-                          child: Column(children: [?more, other]),
+                          child: Column(children: [more, other]),
                         ),
                       ],
                     ),
                   ]
-                : [connections, settings, ?more, other],
+                : [connections, settings, more, other],
           );
         },
       ),

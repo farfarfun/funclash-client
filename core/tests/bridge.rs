@@ -217,6 +217,8 @@ async fn direct_download_is_excluded_from_proxy_totals_and_reset() {
     for proxy_only in [false, true] {
         let sample = call(&core, "getTrafficSnapshot", json!(proxy_only)).await;
         assert!(sample["rate"]["down"].is_number());
+        let history = call(&core, "getTotalTraffic", json!({"history":proxy_only})).await;
+        assert_eq!(history[0]["down"], sample["total"]["down"]);
         assert_eq!(
             sample["total"],
             call(&core, "getTotalTraffic", json!(proxy_only)).await

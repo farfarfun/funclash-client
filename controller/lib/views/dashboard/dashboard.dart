@@ -27,6 +27,7 @@ class DashboardView extends ConsumerStatefulWidget {
 }
 
 class _DashboardViewState extends ConsumerState<DashboardView> {
+  bool _compact = false;
   final key = GlobalKey<SuperGridState>();
   final _isEditNotifier = ValueNotifier<bool>(false);
   final _addedWidgetsNotifier = ValueNotifier<List<GridItem>>([]);
@@ -74,6 +75,14 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     return [
       if (!isEdit && (coreLib == null || devices.active?.online != true))
         const CoreStatusButton(),
+      if (!isEdit)
+        IconButton(
+          tooltip: _compact
+              ? context.appLocalizations.expandDashboard
+              : context.appLocalizations.compactDashboard,
+          onPressed: () => setState(() => _compact = !_compact),
+          icon: GlyphIcon(_compact ? AppGlyphs.chevronDown : AppGlyphs.chevronUp),
+        ),
       if (!isEdit)
         IconButton(
           tooltip: context.appLocalizations.hostDevices,
@@ -196,7 +205,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               // SingleChildScrollView snaps a bounce back to its edge whenever a
               // card's refresh relays it out; a sliver viewport keeps the overscroll.
               child: CustomScrollView(
-                key: const PageStorageKey('dashboard'),
+                key: PageStorageKey(_compact && !isEdit ? 'summary' : 'dashboard'),
                 slivers: [
                   if (!isEdit)
                     SliverPadding(
@@ -210,7 +219,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                         ),
                       ),
                     ),
-                  SliverPadding(
+                  if (!_compact || isEdit)
+                    SliverPadding(
                     padding: padding.copyWith(top: isEdit ? padding.top : 0),
                     sliver: SliverToBoxAdapter(
                       child: Align(
@@ -281,7 +291,17 @@ class _SessionOverview extends ConsumerWidget {
     final running = ref.watch(isStartProvider);
     final suspended = running && ref.watch(suspendProvider);
     final expires = profile?.subscriptionInfo?.expireDate;
-    final expired = expires != null && expires.isBefore(DateTime.now());
+    final now = DateTime.now();
+    final delay = node == null ? null : ref.watch(
+      delayProvider(proxyName: node, testUrl: group?.testUrl),
+    );
+    final usage = profile?.subscriptionInfo?.usage;
+    final profileLabel = switch (expires) {
+      final end? when end.isBefore(now) => l.subscriptionExpired,
+      final end? when end.difference(now) <= const Duration(days: 3) => l.expiresSoon,
+      _ when usage != null && usage > 0.9 => l.quotaLow,
+      _ => l.profile,
+    };
     final pages = ref.watch(currentPageLabelProvider.notifier);
     void add() => showAddProfilePage();
     return ConnectionSummary(
@@ -300,10 +320,10 @@ class _SessionOverview extends ConsumerWidget {
       onAction: profile == null && !running
           ? (canSelect ? pages.toProfiles : add)
           : () => ref.read(commonActionProvider.notifier).toggleRunning(),
-      profileLabel: expired ? l.subscriptionExpired : l.profile,
+      profileLabel: profileLabel,
       profile: profile?.realLabel,
       onProfile: pages.toProfiles,
-      group: group?.name,
+      group: delay != null && delay > 0 ? '${group?.name} · $delay ms' : group?.name,
       node: node == null || node.isEmpty ? l.proxies : node,
       onNode: () => pages.toPage(PageLabel.proxies),
     );

@@ -319,6 +319,14 @@ class CoreController {
     return _interface.getTotalTraffic(onlyStatisticsProxy);
   }
 
+  Future<List<Map<String, dynamic>>> trafficHistory(bool proxyOnly) async {
+    final values = await _interface.invokeMethod<List<dynamic>>(
+      method: CoreMethod.getTotalTraffic,
+      arguments: {'history': proxyOnly},
+    );
+    return values?.cast<Map<String, dynamic>>() ?? const [];
+  }
+
   Future<CoreMemoryStats?> getMemoryStats() async {
     return _interface.getMemoryStats();
   }
