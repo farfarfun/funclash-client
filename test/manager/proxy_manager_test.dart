@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:funclash/manager/proxy_manager.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/app.dart';
@@ -49,6 +51,29 @@ void main() {
     expect(tester.takeException(), null);
 
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('only the latest proxy request follows an in-flight platform call', (tester) async {
+    final gate = Completer<void>();
+    final applied = <int>[];
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: ProxyManager(
+        apply: (state) async {
+          applied.add(state.isStart ? state.port : 0);
+          await gate.future;
+        },
+        child: const SizedBox(),
+      ),
+    ));
+    await tester.pump();
+    enableSystemProxy(running: true);
+    await tester.pump();
+    enableSystemProxy(running: true, mixedPort: 7891);
+    await tester.pump();
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(applied, [0, 7891]);
   });
 
   testWidgets('platform failures never escape the update chain', (

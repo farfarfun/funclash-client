@@ -44,6 +44,9 @@ class _ConnectivityManagerState extends ConsumerState<ConnectivityManager> {
     final stream =
         widget.connectivityStream ?? Connectivity().onConnectivityChanged;
     subscription = stream.listen(_handleResults);
+    ref.listenManual(appVisibleProvider, (_, visible) {
+      if (visible && _onWifi) unawaited(_updateSsid());
+    });
     ref.listenManual(excludeSSIDsProvider.select((state) => state.isNotEmpty), (
       previous,
       next,

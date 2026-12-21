@@ -163,9 +163,20 @@ class SystemAction extends _$SystemAction {
     );
   }
 
+  int _networkRevision = 0;
+
   Future<void> updateLocalIp() async {
+    final revision = ++_networkRevision;
     ref.read(localIpProvider.notifier).value = null;
     await Future.delayed(commonDuration);
-    ref.read(localIpProvider.notifier).value = await getLocalIpAddress();
+    if (!ref.mounted || revision != _networkRevision) return;
+    try {
+      final address = await getLocalIpAddress();
+      if (ref.mounted && revision == _networkRevision) {
+        ref.read(localIpProvider.notifier).value = address;
+      }
+    } catch (_) {
+      commonPrint.log('Local address unavailable', logLevel: LogLevel.warning);
+    }
   }
 }

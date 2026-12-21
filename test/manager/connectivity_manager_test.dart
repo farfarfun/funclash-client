@@ -63,6 +63,19 @@ void main() {
     expect(currentSsid(), 'Home');
   });
 
+  testWidgets('resume rechecks Wi-Fi exclusions without a network event', (tester) async {
+    var ssid = 'Home';
+    await pumpManager(tester, readSsid: () async => ssid);
+    connectivity.add([ConnectivityResult.wifi]);
+    await tester.pumpAndSettle();
+    expect(currentSsid(), 'Home');
+    container.read(appVisibleProvider.notifier).value = false;
+    ssid = 'Office';
+    container.read(appVisibleProvider.notifier).value = true;
+    await tester.pumpAndSettle();
+    expect(currentSsid(), 'Office');
+  });
+
   testWidgets('clears the SSID when Wi-Fi drops', (tester) async {
     await pumpManager(tester, readSsid: () async => 'Home');
 

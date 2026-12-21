@@ -9,13 +9,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class ProxyManager extends ConsumerStatefulWidget {
   final Widget child;
 
-  const ProxyManager({super.key, required this.child});
+  final Future<void> Function(ProxyState)? apply;
+
+  const ProxyManager({super.key, this.apply, required this.child});
 
   @override
   ConsumerState createState() => _ProxyManagerState();
 }
 
 class _ProxyManagerState extends ConsumerState<ProxyManager> {
+  int _revision = 0;
   Future<void> _pendingUpdate = Future.value();
 
   Future<void> _updateProxy(ProxyState proxyState) async {
@@ -34,8 +37,12 @@ class _ProxyManagerState extends ConsumerState<ProxyManager> {
   }
 
   void _scheduleUpdateProxy(ProxyState proxyState) {
+    final revision = ++_revision;
     _pendingUpdate = _pendingUpdate
-        .then((_) => _updateProxy(proxyState))
+        .then((_) async {
+          if (!mounted || revision != _revision) return;
+          await (widget.apply ?? _updateProxy)(proxyState);
+        })
         .catchError((Object error) {
           commonPrint.log(
             'update system proxy failed: $error',

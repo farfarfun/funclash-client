@@ -16,11 +16,13 @@ class AndroidManager extends ConsumerStatefulWidget {
   const AndroidManager({super.key, required this.child});
 
   @override
-  ConsumerState<AndroidManager> createState() => _AndroidContainerState();
+  ConsumerState<AndroidManager> createState() => AndroidManagerState();
 }
 
-class _AndroidContainerState extends ConsumerState<AndroidManager>
+class AndroidManagerState extends ConsumerState<AndroidManager>
     with ServiceListener {
+  bool _packagesDirty = false;
+
   @override
   void initState() {
     super.initState();
@@ -46,17 +48,23 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
       }
     });
     service?.addListener(this);
-    app?.onPackagesChanged = _reloadPackages;
+    app?.onPackagesChanged = packagesChanged;
+    ref.listenManual(appVisibleProvider, (_, visible) {
+      if (visible && _packagesDirty) packagesChanged();
+    });
   }
 
   /// A reload reads every installed app's label, and a round of store updates
   /// reports each app on its own.
-  void _reloadPackages() {
+  void packagesChanged() {
     if (ref.read(packagesProvider).isEmpty) {
       return;
     }
+    _packagesDirty = true;
+    if (!ref.read(appVisibleProvider)) return;
     debouncer.call(FunctionTag.reloadPackages, () async {
-      if (mounted) {
+      if (mounted && ref.read(appVisibleProvider)) {
+        _packagesDirty = false;
         await ref.read(systemActionProvider.notifier).getPackages();
       }
     }, duration: const Duration(seconds: 2));
@@ -65,7 +73,7 @@ class _AndroidContainerState extends ConsumerState<AndroidManager>
   @override
   void dispose() {
     debouncer.cancel(FunctionTag.reloadPackages);
-    if (app?.onPackagesChanged == _reloadPackages) {
+    if (app?.onPackagesChanged == packagesChanged) {
       app?.onPackagesChanged = null;
     }
     service?.removeListener(this);

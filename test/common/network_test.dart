@@ -1,4 +1,9 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:funclash/providers/action.dart';
+import 'package:funclash/providers/app.dart';
 
 import 'package:funclash/common/network.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,6 +74,25 @@ void main() {
   test('isIPv4 reads the address type', () {
     expect(_v4('10.0.0.2').isIPv4, isTrue);
     expect(_v6('fe80::1').isIPv4, isFalse);
+  });
+
+  test('late address lookup cannot overwrite the new network', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final started = Completer<void>();
+    final old = Completer<List<NetworkInterface>>();
+    listNetworkInterfaces = ({bool includeLoopback = false}) {
+      started.complete();
+      return old.future;
+    };
+    final action = container.read(systemActionProvider.notifier);
+    final pending = action.updateLocalIp();
+    await started.future;
+    listing([_FakeInterface('en0', [_v4('10.0.0.2')])]);
+    await action.updateLocalIp();
+    old.complete([_FakeInterface('en0', [_v4('10.0.0.1')])]);
+    await pending;
+    expect(container.read(localIpProvider), '10.0.0.2');
   });
 
   group('getLocalIpAddress', () {

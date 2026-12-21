@@ -227,7 +227,12 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
 
   @override
   Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
+    final wasHidden = !ref.read(appVisibleProvider);
     _updateVisible(state);
+    if (wasHidden && ref.read(appVisibleProvider)) {
+      unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
+      unawaited(systemDnsCoordinator?.resync() ?? Future.value());
+    }
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(locationPermissionsProvider.notifier).refresh());
       WidgetsBinding.instance.addPostFrameCallback((_) {

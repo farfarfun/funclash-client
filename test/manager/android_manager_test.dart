@@ -4,6 +4,7 @@ import 'package:funclash/manager/android_manager.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/plugins/service.dart';
 import 'package:funclash/providers/action.dart';
+import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/providers/database.dart';
 import 'package:funclash/providers/state.dart';
@@ -72,6 +73,24 @@ void main() {
     expect(find.byKey(const Key('child')), findsOneWidget);
     expect(tester.takeException(), null);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('package updates wait for the foreground', (tester) async {
+    await pumpAndroidManager(tester);
+    container.read(packagesProvider.notifier).value = [
+      const Package(packageName: 'test.app', label: 'App', system: false,
+          internet: true, lastUpdateTime: 0),
+    ];
+    final state = tester.state<AndroidManagerState>(find.byType(AndroidManager));
+    container.read(appVisibleProvider.notifier).value = false;
+    state.packagesChanged();
+    state.packagesChanged();
+    await tester.pump(const Duration(seconds: 3));
+    expect(container.read(packagesProvider), isNotEmpty);
+    container.read(appVisibleProvider.notifier).value = true;
+    await tester.pump(const Duration(seconds: 3));
+    expect(container.read(packagesProvider), isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
