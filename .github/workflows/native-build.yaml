@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
-          flutter-version: '3.47.6'
+          flutter-version: '3.50.3'
           cache: true
       - run: |
           (cd controller && flutter pub get)
@@ -106,13 +106,13 @@ jobs:
           test -s apps/funroute/LICENSE
       - if: matrix.target == 'linux-arm64'
         run: |
-          git clone --depth 1 --branch 3.47.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          git clone --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - if: matrix.target != 'linux-arm64'
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           channel: stable
-          flutter-version: '3.47.6'
+          flutter-version: '3.50.3'
           cache: true
           pub-cache: false
       - if: startsWith(matrix.target, 'android-')
