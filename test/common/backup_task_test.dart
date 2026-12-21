@@ -464,6 +464,24 @@ void main() {
       expect(configMap['proxiesStyleProps'], configMap['proxiesStyle']);
     });
 
+    test('migration isolates legacy IDs and leaves the input reusable', () async {
+      const original = {
+        'profiles': [
+          {'id': 'same', 'autoUpdateDuration': 0},
+        ],
+        'rules': [
+          {'id': 'same', 'value': 'MATCH,DIRECT'},
+        ],
+        'currentProfileId': 'same',
+      };
+      final data = await migrateLegacyConfig(
+        configMap: original, sourcePath: source.path, targetPath: target.path,
+      );
+      expect(data.rules.single.id, isNot(data.profiles.single.id));
+      expect(data.configMap?['currentProfileId'], data.profiles.single.id);
+      expect(original['currentProfileId'], 'same');
+    });
+
     test('skips a profile entry without an id', () async {
       final data = await migrateLegacyConfig(
         configMap: legacyConfig(

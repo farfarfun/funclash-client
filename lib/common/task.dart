@@ -572,6 +572,12 @@ Future<MigrationData> migrateLegacyConfig({
   required String sourcePath,
   required String targetPath,
 }) async {
+  configMap = Map.of(configMap);
+  for (final key in ['vpnProps', 'accessControl', 'appSetting']) {
+    if (configMap[key] case final Map value) {
+      configMap[key] = Map<String, dynamic>.from(value);
+    }
+  }
   final accessControlMap = configMap['accessControl'];
   final isAccessControl = configMap['isAccessControl'];
   if (accessControlMap != null) {
@@ -598,7 +604,9 @@ Future<MigrationData> migrateLegacyConfig({
       rawScripts = scriptPropsJson['scripts'] as List<dynamic>? ?? [];
     }
   }
-  final Map<String, int> idMap = {};
+  final scriptIds = <String, int>{};
+  final ruleIds = <String, int>{};
+  final profileIds = <String, int>{};
   final List<Script> scripts = [];
   for (final rawScript in rawScripts) {
     final id = rawScript['id'] as String?;
@@ -607,7 +615,7 @@ Future<MigrationData> migrateLegacyConfig({
     if (id == null || content == null || label == null) {
       continue;
     }
-    final newId = idMap.updateCacheValue(rawScript['id'], () => snowflake.id);
+    final newId = scriptIds.updateCacheValue(id, () => snowflake.id);
     final path = BackupEntries.resolve(targetPath, BackupEntries.script(newId));
     await safeWritePathAsString(path, content);
     scripts.add(
@@ -618,34 +626,35 @@ Future<MigrationData> migrateLegacyConfig({
   final List<Rule> rules = [];
   final List<DisabledRule> disabledRules = [];
   for (final rawRule in rawRules) {
-    final id = idMap.updateCacheValue(rawRule['id'], () => snowflake.id);
-    rawRule['id'] = id;
+    final id = ruleIds.updateCacheValue(rawRule['id'], () => snowflake.id);
     final value = rawRule['value'] ?? '';
     rules.add(Rule.parse(value, id: id));
   }
   final List rawProfiles = configMap['profiles'] as List<dynamic>? ?? [];
   final List<Profile> profiles = [];
-  for (final rawProfile in rawProfiles) {
+  for (final entry in rawProfiles) {
+    final rawProfile = Map<String, dynamic>.from(entry as Map);
     final rawId = rawProfile['id'] as String?;
     if (rawId == null) {
       continue;
     }
-    final profileId = idMap.updateCacheValue(rawId, () => snowflake.id);
+    final profileId = profileIds.updateCacheValue(rawId, () => snowflake.id);
     rawProfile['id'] = profileId;
     final overwrite = rawProfile['overwrite'] as Map?;
     if (overwrite != null) {
       final standardOverwrite = overwrite['standardOverwrite'] as Map?;
       if (standardOverwrite != null) {
         final addedRules = standardOverwrite['addedRules'] as List? ?? [];
+        final localIds = <String, int>{};
         for (final addRule in addedRules) {
-          final id = idMap.updateCacheValue(addRule['id'], () => snowflake.id);
+          final id = localIds.updateCacheValue(addRule['id'], () => snowflake.id);
           final value = addRule['value'] ?? '';
           rules.add(Rule.parse(value, id: id).copyWith(profileId: profileId));
         }
         final disabledRuleIds = standardOverwrite['disabledRuleIds'] as List?;
         if (disabledRuleIds != null) {
           for (final disabledRuleId in disabledRuleIds) {
-            final newDisabledRuleId = idMap[disabledRuleId];
+            final newDisabledRuleId = localIds[disabledRuleId] ?? ruleIds[disabledRuleId];
             if (newDisabledRuleId != null) {
               disabledRules.add(
                 DisabledRule(profileId: profileId, ruleId: newDisabledRuleId),
@@ -657,7 +666,7 @@ Future<MigrationData> migrateLegacyConfig({
       final scriptOverwrite = overwrite['scriptOverwrite'] as Map?;
       if (scriptOverwrite != null) {
         final scriptId = scriptOverwrite['scriptId'] as String?;
-        rawProfile['scriptId'] = scriptId != null ? idMap[scriptId] : null;
+        rawProfile['scriptId'] = scriptId != null ? scriptIds[scriptId] : null;
       }
       rawProfile['extendType'] = overwrite['type'] == ExtendType.script.name
           ? ExtendType.script.name
@@ -681,7 +690,7 @@ Future<MigrationData> migrateLegacyConfig({
   }
   final currentProfileId = configMap['currentProfileId'];
   configMap['currentProfileId'] = currentProfileId != null
-      ? idMap[currentProfileId]
+      ? profileIds[currentProfileId]
       : null;
   return MigrationData(
     configMap: configMap,
