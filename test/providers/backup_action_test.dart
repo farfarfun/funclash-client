@@ -159,7 +159,10 @@ void main() {
 
     test('restore preview can cancel and rejects a changed local list', () async {
       final action = actionOf(buildContainer());
-      await testDatabase.profilesDao.putAll([_profile(1, 'In backup').toCompanion(0)]);
+      await testDatabase.profilesDao.putAll([
+        Profile.normal(id: 1, label: 'In backup', url: 'https://example.invalid/sub')
+            .toCompanion(0),
+      ]);
       final path = await backupToKept(action);
       await testDatabase.profilesDao.putAll([_profile(2, 'Local').toCompanion(1)]);
       Future<bool> preview(bool proceed) => action.restore(

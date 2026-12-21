@@ -32,7 +32,7 @@ jobs:
             '["checks","android-arm64","android-arm","android-x64","linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]' ||
             format('["{0}"]', inputs.platform)) }}
     runs-on: >-
-      ${{ startsWith(matrix.target, 'macos-') && 'macos-26' ||
+      ${{ startsWith(matrix.target, 'macos-') && (github.ref == 'refs/heads/feature/next' && 'macos-15' || 'macos-26') ||
           matrix.target == 'windows-x64' && 'windows-2022' ||
           matrix.target == 'linux-arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     defaults:
@@ -157,10 +157,11 @@ jobs:
           flutter analyze --no-pub --no-fatal-infos
           if [[ "$TARGET" == checks ]]; then exit 0; fi
           mkdir -p dist
-          cp ../../licenses/FunClash-LICENSE dist/
-          printf "\n" >> dist/FunClash-LICENSE
-          cat LICENSE >> dist/FunClash-LICENSE
-          cp controller/LICENSE dist/Controller-LICENSE
+          cmp ../../licenses/FunClash-LICENSE LICENSE
+          cat ../../licenses/GPL-3.0.txt LICENSE > dist/FunClash-LICENSE
+          cat controller/NOTICE controller/LICENSE > dist/Controller-LICENSE
+          grep -q 'GNU GENERAL PUBLIC LICENSE' dist/FunClash-LICENSE
+          grep -q 'FlClash contributors' dist/Controller-LICENSE
           cp ../../apps/funroute/LICENSE dist/FunRoute-LICENSE
           IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"
           test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../Cargo.toml)"
