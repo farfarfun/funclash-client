@@ -10,3 +10,10 @@ beforeSettings { settings ->
 beforeProject { project ->
     project.buildscript.repositories.maven { url = uri(mirror) }
 }
+gradle.projectsLoaded {
+    if (gradle.rootProject.projectDir.name == 'android') {
+        gradle.rootProject.allprojects { project ->
+            project.repositories.maven { url = uri(mirror) }
+        }
+    }
+}
