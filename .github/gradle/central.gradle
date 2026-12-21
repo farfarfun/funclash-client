@@ -1,5 +1,6 @@
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
 beforeSettings { settings ->
+    settings.dependencyResolutionManagement.repositories.maven { url = uri(mirror) }
     settings.pluginManagement.repositories {
         google()
         maven { url = uri(mirror) }
@@ -8,5 +9,4 @@ beforeSettings { settings ->
 }
 beforeProject { project ->
     project.buildscript.repositories.maven { url = uri(mirror) }
-    project.repositories.maven { url = uri(mirror) }
 }
