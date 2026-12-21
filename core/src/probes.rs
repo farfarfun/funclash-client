@@ -210,7 +210,8 @@ pub async fn invoke(
         "outboundIp" => {
             let futures = unique_urls(list(&args["urls"])?)
                 .into_iter()
-                .map(|url| probe(engine, args, url, &stamp, 4096));
+                .map(|url| probe(engine, args, url, &stamp, 4096))
+                .collect::<Vec<_>>();
             let mut urls = stream::iter(futures).buffer_unordered(3);
             while let Some(result) = urls.next().await {
                 if result["status-code"] == 200
