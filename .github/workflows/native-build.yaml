@@ -412,11 +412,7 @@ jobs:
           echo "$WORKSPACE funclash-dev" >> commits.txt
           if [[ "$RUNNER_OS" == macOS ]]; then
             shasum -a 256 "$NAME".* > SHA256SUMS
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              shasum -a 256 -c SHA256SUMS
-            else
-              sha256sum -c SHA256SUMS
-            fi
+            shasum -a 256 -c SHA256SUMS
           else
             sha256sum "$NAME".* > SHA256SUMS
             sha256sum -c SHA256SUMS
