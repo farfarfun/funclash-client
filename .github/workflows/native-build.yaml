@@ -9,18 +9,41 @@ on:
       platform:
         description: Build target
         type: choice
-        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release, locks]
+        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release, locks, pub-locks]
         default: checks
 permissions:
   contents: read
+  actions: read
 env:
   APP_ENV: ${{ (inputs.platform == 'release' || inputs.platform == 'checks') && 'stable' || 'pre' }}
   NATIVE_RELEASE: ${{ inputs.platform == 'release' }}
   WORKSPACE: ${{ inputs.workspace }}
 jobs:
+  pub-locks:
+    if: inputs.platform == 'pub-locks' && github.ref == 'refs/heads/feature/next'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.47.6'
+          cache: true
+      - run: |
+          (cd controller && flutter pub get)
+          flutter pub get
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: pub-locks
+          path: |
+            pubspec.lock
+            controller/pubspec.lock
+          retention-days: 1
+          if-no-files-found: error
   package:
     if: >-
-      github.repository == 'farfarfun/funclash-client' &&
+      github.repository == 'farfarfun/funclash-client' && inputs.platform != 'pub-locks' &&
       (github.ref == 'refs/heads/master' ||
        (github.ref == 'refs/heads/feature/next' &&
         contains(fromJSON('["checks","all","android-arm64","android-arm","android-x64","linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]'), inputs.platform)))
@@ -42,6 +65,7 @@ jobs:
     env:
       PYTHONUTF8: '1'
       TARGET: ${{ matrix.target }}
+      PLATFORM: ${{ inputs.platform }}
       CARGO_PROFILE_RELEASE_LTO: 'false'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       CARGO_BUILD_JOBS: '3'
@@ -55,10 +79,17 @@ jobs:
         with:
           repository: farfarfun/funclash-dev
           ref: ${{ github.ref_name }}
+          fetch-depth: 0
           persist-credentials: false
       - name: Select the reviewed public modules
         run: |
-          test "$(git rev-parse HEAD)" = "$WORKSPACE"
+          [[ "$WORKSPACE" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]; then
+            test "$(git rev-parse HEAD)" = "$WORKSPACE"
+          else
+            git merge-base --is-ancestor "$WORKSPACE" HEAD
+            git checkout --detach "$WORKSPACE"
+          fi
           test "$(git rev-parse HEAD:apps/funclash-client)" = "$GITHUB_SHA"
           git submodule update --init --depth 1 apps/funclash-client apps/funclash-api
           diff -qr apps/funclash-client/lib/l10n/arb apps/funclash-client/controller/lib/l10n/arb
@@ -82,7 +113,8 @@ jobs:
         with:
           channel: stable
           flutter-version: '3.47.6'
-          cache: false
+          cache: true
+          pub-cache: false
       - if: startsWith(matrix.target, 'android-')
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
         with:
@@ -156,7 +188,9 @@ jobs:
           flutter pub get --enforce-lockfile
           dart run intl_utils:generate
           dart run build_runner build
-          flutter analyze --no-pub --no-fatal-infos
+          if [[ "$TARGET" == checks || ( "$PLATFORM" != all && "$PLATFORM" != release ) ]]; then
+            flutter analyze --no-pub --no-fatal-infos
+          fi
           if [[ "$TARGET" == checks ]]; then exit 0; fi
           mkdir -p dist
           cmp ../../licenses/FunClash-LICENSE LICENSE
@@ -177,6 +211,23 @@ jobs:
             name="FunClash-$version-${TARGET%-*}-native-${TARGET#*-}"
           fi
           echo "NAME=$name" >> "$GITHUB_ENV"
+      - name: Build the desktop panel once per matrix
+        if: matrix.target == 'checks' && (inputs.platform == 'all' || inputs.platform == 'release')
+        working-directory: apps/funclash-client
+        run: |
+          dart tool/build_panel.dart
+          cd assets/panel
+          sha256sum panel.zip > SHA256SUMS
+          echo "$GITHUB_SHA" > revision
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.target == 'checks' && (inputs.platform == 'all' || inputs.platform == 'release')
+        with:
+          name: desktop-panel
+          path: apps/funclash-client/assets/panel/
+          compression-level: 0
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
       - name: Check the native controller session and local UI
         if: matrix.target == 'checks'
         working-directory: apps/funclash-client
@@ -194,11 +245,33 @@ jobs:
             test/providers/backup_action_test.dart test/views/backup_and_restore_test.dart test/common/backup_task_test.dart \
             test/views/{network_review,dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
             test/features/{rule_dialog,rule_preset}_test.dart test/widgets/{core_status_button,scaffold_back,navigation_dock}_test.dart test/views/theme_test.dart
-      - name: Build the matching native Web panel
+      - name: Stage the matching native Web panel
         if: matrix.target != 'checks' && matrix.target != 'locks' && !startsWith(matrix.target, 'android-')
         working-directory: apps/funclash-client
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          dart tool/build_panel.dart > "$RUNNER_TEMP/panel.log" 2>&1
+          if [[ "$PLATFORM" == all || "$PLATFORM" == release ]]; then
+            cd assets/panel
+            for attempt in {1..60}; do
+              if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n desktop-panel -D incoming 2> "$RUNNER_TEMP/panel.log"; then
+                break
+              fi
+              rm -rf incoming
+              sleep 10
+            done
+            cd incoming
+            test "$(cat revision)" = "$GITHUB_SHA"
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              shasum -a 256 -c SHA256SUMS
+            else
+              sha256sum -c SHA256SUMS
+            fi
+            mv panel.zip ..
+            cd ../../..
+          else
+            dart tool/build_panel.dart > "$RUNNER_TEMP/panel.log" 2>&1
+          fi
           unzip -tq assets/panel/panel.zip
       - name: Compile the native app with the selected channel
         if: matrix.target != 'checks' && matrix.target != 'locks'
@@ -339,7 +412,11 @@ jobs:
           echo "$WORKSPACE funclash-dev" >> commits.txt
           if [[ "$RUNNER_OS" == macOS ]]; then
             shasum -a 256 "$NAME".* > SHA256SUMS
-            shasum -a 256 -c SHA256SUMS
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              shasum -a 256 -c SHA256SUMS
+            else
+              sha256sum -c SHA256SUMS
+            fi
           else
             sha256sum "$NAME".* > SHA256SUMS
             sha256sum -c SHA256SUMS
@@ -348,6 +425,7 @@ jobs:
         if: matrix.target != 'checks' && matrix.target != 'locks'
         with:
           name: ${{ env.NAME }}
+          compression-level: 0
           path: |
             apps/funclash-client/dist/FunClash-*.apk
             apps/funclash-client/dist/FunClash-*.tar.gz
@@ -409,10 +487,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-android
+          compression-level: 0
           path: android/
           retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-desktop
+          compression-level: 0
           path: desktop/
           retention-days: 3
