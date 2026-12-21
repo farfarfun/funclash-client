@@ -91,12 +91,14 @@ class ProxyCard extends ConsumerWidget {
                         proxy.name,
                         maxLines: nameLines,
                         overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.bodyMedium?.toSoftBold,
+                        style: context.textTheme.bodyMedium?.toSoftBold.copyWith(
+                          color: isSelected ? context.colorScheme.primary : null,
+                        ),
                       ),
                     ),
-                    if (marked)
+                    if (isSelected || marked)
                       GlyphIcon(
-                        AppGlyphs.check,
+                        isSelected ? AppGlyphs.checkCircle : AppGlyphs.check,
                         size: 16,
                         color: context.colorScheme.primary,
                       ),

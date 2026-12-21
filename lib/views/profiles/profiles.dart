@@ -547,6 +547,7 @@ class ProfileItem extends ConsumerWidget {
                     onPressed: () => dialogs.openUrl(profile.airportUrl),
                   ),
             title: _ProfileCardTitle(
+              selected: selected,
               label: profile.realLabel,
               info: subscriptionInfo,
               status: isUpdating || profile.lastUpdateDate != null
@@ -562,11 +563,13 @@ class ProfileItem extends ConsumerWidget {
 
 class _ProfileCardTitle extends StatelessWidget {
   const _ProfileCardTitle({
+    required this.selected,
     required this.label,
     required this.info,
     required this.status,
   });
 
+  final bool selected;
   final String label;
   final SubscriptionInfo? info;
   final Widget? status;
@@ -580,10 +583,19 @@ class _ProfileCardTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: _infoGap,
       children: [
-        ChipTitle(
-          title: label,
-          expire: info?.expireDate,
-          style: context.textTheme.titleMedium,
+        Row(
+          spacing: 6,
+          children: [
+            if (selected)
+              GlyphIcon(AppGlyphs.checkCircle, size: 18, color: context.colorScheme.primary),
+            Expanded(
+              child: ChipTitle(
+                title: label,
+                expire: info?.expireDate,
+                style: context.textTheme.titleMedium,
+              ),
+            ),
+          ],
         ),
         if (info != null && info.total > 0) ...[
           Row(
