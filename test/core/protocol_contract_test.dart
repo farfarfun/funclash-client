@@ -42,6 +42,8 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
       },
       CoreMethod.getTraffic ||
       CoreMethod.getTotalTraffic => {'up': 12, 'down': 34},
+      CoreMethod.asyncTestDelay when arguments is Map && arguments['nodes'] != null =>
+        {'A': 22, 'B': -2},
       CoreMethod.asyncTestDelay => {
         'name': 'DIRECT',
         'url': 'https://example.com',
@@ -364,6 +366,11 @@ void main() {
       await handler.asyncTestDelay('https://example.com', 'DIRECT'),
       const Delay(name: 'DIRECT', url: 'https://example.com', value: 42),
     );
+    final pair = await Future.wait([
+      for (final node in ['A', 'B']) handler.asyncTestDelay('https://example.com', node),
+    ]);
+    expect(pair.map((d) => d?.value), [22, -2]);
+    expect((handler.calls[CoreMethod.asyncTestDelay] as Map)['nodes'], ['A', 'B']);
     expect(
       await handler.probe(
         const ProbeParams(url: 'https://example.com', timeout: 1000),

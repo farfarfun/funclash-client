@@ -34,7 +34,10 @@ final class Device extends ChangeNotifier {
   int _attempt = 0;
   bool connecting = false;
   bool fingerprintChanged = false;
-  bool rejected = false;
+  PanelRejectReason? refusal;
+  bool get rejected => refusal == PanelRejectReason.badToken;
+  bool get incompatible => refusal == PanelRejectReason.protocolMismatch;
+  bool get timedOut => refusal == PanelRejectReason.timeout;
   bool owner = false;
   bool _disposed = false;
 
@@ -48,6 +51,7 @@ final class Device extends ChangeNotifier {
     if (_disposed ||
         local ||
         rejected ||
+        incompatible ||
         fingerprintChanged ||
         online ||
         _retry?.isActive == true) {
@@ -62,7 +66,8 @@ final class Device extends ChangeNotifier {
     if (_disposed || connecting || online) return;
     _retry?.cancel();
     connecting = true;
-    owner = rejected = fingerprintChanged = false;
+    refusal = null;
+    owner = fingerprintChanged = false;
     notifyListeners();
     try {
       final result = await PanelLinker(
@@ -80,10 +85,10 @@ final class Device extends ChangeNotifier {
           owner = config['owner'] == true;
           _attempt = 0;
         case PanelRefused(:final reason):
-          rejected =
-              reason == PanelRejectReason.badToken ||
-              reason == PanelRejectReason.protocolMismatch;
+          refusal = reason;
       }
+    } on TimeoutException {
+      refusal = PanelRejectReason.timeout;
     } catch (_) {
       owner = false;
     } finally {

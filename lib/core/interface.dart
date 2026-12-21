@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:funclash_controller/common/probe_batch.dart';
+
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -123,7 +125,7 @@ abstract class CoreHandlerInterface with CoreInterface {
     return await handleWatch(
       onStart: () {
         commonPrint.log(
-          'Invoke method ${method.name} ${DateTime.now()} $arguments',
+          'Invoke method ${method.name} ${DateTime.now()}',
         );
       },
       function: () async {
@@ -543,8 +545,31 @@ abstract class CoreHandlerInterface with CoreInterface {
     return await _invokeMethod<bool>(method: CoreMethod.stopListener) ?? false;
   }
 
+  bool get supportsProbeBatches => true;
+  final _probes = ProbeBatch();
+
   @override
   Future<Delay?> asyncTestDelay(String url, String proxyName) async {
+    if (!supportsProbeBatches) return _singleDelay(url, proxyName);
+    final value = await _probes.enqueue(url, proxyName, (names) async {
+      if (names.length == 1) {
+        final result = await _singleDelay(url, names.single);
+        return {names.single: result?.value};
+      }
+      return _invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.asyncTestDelay,
+        arguments: {
+          'nodes': names,
+          'timeout': delayTestTimeoutDuration.inMilliseconds,
+          'test-url': url,
+        },
+        timeout: delayTestGuardDuration,
+      );
+    });
+    return value == null ? null : Delay(name: proxyName, url: url, value: value);
+  }
+
+  Future<Delay?> _singleDelay(String url, String proxyName) async {
     final delayParams = {
       'proxy-name': proxyName,
       'timeout': delayTestTimeoutDuration.inMilliseconds,

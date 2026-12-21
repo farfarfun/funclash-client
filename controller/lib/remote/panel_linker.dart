@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:funclash_controller/remote/panel_address.dart';
 import 'package:funclash_controller/remote/panel_core_client.dart';
 import 'package:funclash_controller/remote/panel_dialer.dart';
@@ -33,7 +35,7 @@ final class PanelLinker {
       panelHandshakeTimeout,
       onTimeout: () {
         dial.then((lateSocket) => lateSocket.close()).ignore();
-        throw StateError('Connection timed out');
+        throw TimeoutException('Connection timed out');
       },
     );
     final result = await linkPanel(socket, token: token);

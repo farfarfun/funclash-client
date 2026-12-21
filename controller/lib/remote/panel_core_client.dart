@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:funclash_controller/common/probe_batch.dart';
+
 import 'package:funclash_controller/core/desktop/model.dart';
 import 'package:funclash_controller/core/event.dart';
 import 'package:funclash_controller/core/interface.dart';
@@ -80,19 +82,27 @@ final class PanelCoreClient extends CoreHandlerInterface {
   @override
   Future<int> getConnectionCount() async => live;
 
+  final _probes = ProbeBatch();
+
   @override
   Future<Delay?> asyncTestDelay(String url, String proxyName) async {
     final id = service?.active;
-    if (id == null) return null;
-    final map = await _call<Map<String, dynamic>>('panel.delays', {
-      'profileId': id.toString(),
-      'nodes': [proxyName],
+    final session = _session;
+    if (id == null || session == null) return null;
+    bool current() => identical(session, _session) && service?.active == id;
+    final value = await _probes.enqueue((session, id, url), proxyName, (names) {
+      if (!current()) throw _disconnected;
+      return _call<Map<String, dynamic>>('panel.delays', {
+        'profileId': id.toString(),
+        'nodes': names,
+        if (service?.supportsDelayDetails == true) ...{
+          'details': true,
+          'timeout': 8000,
+        },
+      });
     });
-    return Delay(
-      name: proxyName,
-      url: url,
-      value: map?[proxyName] as int? ?? -1,
-    );
+    if (!current()) return null;
+    return Delay(name: proxyName, url: url, value: value ?? -1);
   }
 
   Future<void> importSubscription(String url, String label) =>

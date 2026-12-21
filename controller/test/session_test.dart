@@ -226,6 +226,8 @@ void main() {
                         'service': {
                           'mode': 'rule',
                           'profiles': [],
+                          'active': '12',
+                          'supportsDelayDetails': accept,
                           'supportsProviders': accept,
                           'supportsAddedRules': accept,
                           'supportsDnsOverrides': accept,
@@ -246,6 +248,19 @@ void main() {
                     },
                   }),
                 );
+              } else if (frame['p']['method'] == 'panel.delays') {
+                expect(frame['p']['arguments'], {
+                  'profileId': '12',
+                  'nodes': ['A', 'B'],
+                  if (accept) ...{'details': true, 'timeout': 8000},
+                });
+                socket.add(jsonEncode({
+                  'c': 'core',
+                  'p': {
+                    'id': frame['p']['id'],
+                    'result': {'A': 11, 'B': accept ? -2 : null},
+                  },
+                }));
               } else if (frame['p']['method'] == 'panel.getAddedRules' ||
                   frame['p']['method'] == 'panel.getDnsOverrides') {
                 expect(frame['p']['arguments'], '12');
@@ -311,6 +326,12 @@ void main() {
       }
 
       final hosts = await Future.wait([host(true), host(false)]);
+      for (final host in hosts) {
+        final delays = await Future.wait([
+          for (final name in ['A', 'B']) host.client.asyncTestDelay('', name),
+        ]);
+        expect(delays.map((d) => d?.value), [11, host.local ? -2 : -1]);
+      }
       expect(hosts.first.local, isTrue);
       expect(local.savedLinks, [hosts.last.endpoint.link]);
       directory.select(hosts.first);
@@ -465,7 +486,11 @@ void main() {
             continue;
           }
           calls++;
-          if (calls == 2) {
+          if (calls == 3) {
+            socket.add(jsonEncode({
+              'welcome': {'protocol': 99, 'config': {}},
+            }));
+          } else if (calls == 2) {
             socket.add(
               jsonEncode({
                 'reject': {'reason': 'badToken'},
@@ -496,13 +521,19 @@ void main() {
       await rejected.future.timeout(const Duration(seconds: 6));
       directory.retryOffline();
       expect(first.connecting, isFalse);
+      expect(first.incompatible, isFalse);
+      await first.open();
+      expect(first.incompatible, isTrue);
+      expect(first.rejected, isFalse);
+      directory.retryOffline();
+      expect(first.connecting, isFalse);
       final second = Device(endpoint);
       await second.open();
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(second.online, isFalse);
       second.dispose();
       await Future<void>.delayed(const Duration(milliseconds: 1200));
-      expect(calls, 3);
+      expect(calls, 4);
     },
   );
 

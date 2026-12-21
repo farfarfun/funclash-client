@@ -941,6 +941,8 @@
   "hostStorageError": "Cannot read or save devices. Unlock the system keyring and retry.",
   "hostDevices": "Devices",
   "hostAdd": "Connect device",
+  "hostIncompatible": "Protocol mismatch. Update the app or host, then retry.",
+  "hostTimedOut": "Connection timed out. Check the network.",
   "hostDenied": "Access denied. Add the device again.",
   "hostPinChanged": "Certificate changed. Verify before adding again.",
   "hostSkipped": "Skipped",

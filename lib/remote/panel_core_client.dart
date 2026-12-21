@@ -21,6 +21,9 @@ const _hostOwnsIt = CoreLifecycleResult(
 );
 
 final class PanelCoreClient extends CoreHandlerInterface {
+  @override
+  bool get supportsProbeBatches => false;
+
   PanelService? _service;
   PanelService? get service => _service;
   final _services = StreamController<PanelService?>.broadcast();

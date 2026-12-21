@@ -79,12 +79,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
       );
       if (!mounted) return;
       if (devices[endpoint.name] != device) {
-        final reason = device.fingerprintChanged
-            ? l.hostPinChanged
-            : device.rejected
-            ? l.hostDenied
-            : l.disconnected;
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(reason)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_status(device))),
+        );
         return;
       }
       setState(() => _current = device.endpoint.name);
@@ -291,21 +288,22 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     );
   }
 
+  String _status(Device device) {
+    final l = context.appLocalizations;
+    if (device.connecting) return l.hostConnecting;
+    if (device.fingerprintChanged) return l.hostPinChanged;
+    if (device.incompatible) return l.hostIncompatible;
+    if (device.rejected) return l.hostDenied;
+    if (device.timedOut) return l.hostTimedOut;
+    if (!device.online) return l.disconnected;
+    return device.client.service!.running ? l.sessionRunning : l.sessionStopped;
+  }
+
   Widget _host(Device device) {
     final address = device.endpoint.name;
     final client = device.client;
     final l = context.appLocalizations;
-    final status = device.connecting
-        ? l.hostConnecting
-        : device.rejected
-        ? l.hostDenied
-        : device.fingerprintChanged
-        ? l.hostPinChanged
-        : !client.isLinked
-        ? l.disconnected
-        : client.service!.running
-        ? l.sessionRunning
-        : l.sessionStopped;
+    final status = _status(device);
     final blocked = device.rejected || device.fingerprintChanged;
     return Semantics(
       selected: _current == address,
