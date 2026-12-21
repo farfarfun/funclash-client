@@ -114,10 +114,8 @@ async fn shared_engine_serves_probes_and_keeps_selection_on_failed_reload() {
     assert_eq!(call(&core, "startListener", Value::Null).await, true);
     let target = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = target.local_addr().unwrap().port();
-    assert_ne!(
-        call(&core, "updateConfig", json!({"mixed-port":port})).await,
-        ""
-    );
+    let conflict = call(&core, "updateConfig", json!({"mixed-port":port})).await;
+    assert_eq!(conflict, format!("Address already in use (TCP 127.0.0.1:{port})"));
     assert!(TcpListener::bind(address).await.is_err());
     let server = tokio::spawn(async move {
         let (mut stream, _) = target.accept().await.unwrap();
