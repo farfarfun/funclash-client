@@ -117,6 +117,7 @@ void main() {
     final updated = await directory.add(next);
     await directory.syncStorage();
     expect(updated.online, isTrue);
+    expect(updated.lastSeen, isNotNull);
     expect(directory.storageError, isTrue);
     expect(host.savedLinks, [old.link]);
     host.locked = false;

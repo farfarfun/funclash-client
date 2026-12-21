@@ -4,6 +4,18 @@ import 'package:funclash_controller/remote/panel_address.dart';
 import 'package:funclash_controller/remote/panel_service.dart';
 
 void main() {
+  test('only display explicit numeric service versions', () {
+    PanelService host([Object? version]) => PanelService.fromJson({
+      'mode': 'rule',
+      'profiles': [],
+      if (version != null) 'serviceVersion': version,
+    });
+    expect(host().version, isNull);
+    expect(host('3.0.13').version, '3.0.13');
+    expect(host('https://invalid/#token').version, isNull);
+    expect(host(2).version, isNull);
+  });
+
   test(
     'remote controls preserve group order and skip non-selectable entries',
     () {

@@ -10,6 +10,7 @@ import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/remote/endpoint.dart';
 import 'package:funclash_controller/views/sharing.dart';
 import 'package:funclash_controller/remote/panel_service.dart';
+import 'package:funclash_controller/remote/panel_version.dart';
 import 'package:funclash_controller/views/backup_and_restore.dart'
     show WebDAVFormDialog, BackupCredentials;
 import 'package:funclash_controller/widgets/widgets.dart';
@@ -334,10 +335,12 @@ class _RemotePanelViewState extends State<RemotePanelView> {
             [
               if (device == devices.active) l.dashboard,
               status,
+              if (!device.online && device.lastSeen != null)
+                '${l.hostLastSeen} ${device.lastSeen.toString().substring(0, 16)}',
               if (!device.online && !device.connecting)
                 blocked ? l.hostAdd : l.retry,
               ?_results[address],
-              if (client.isLinked && client.service!.running && sample.hasData)
+              if (client.service?.running == true && sample.hasData)
                 sample.data!.rate.speedText,
             ].join(' · '),
           ),
@@ -454,6 +457,19 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                   items: [for (final item in devices.all) _host(item)],
                 ),
               if (device != null && device.online && _selected.isEmpty) ...[
+                if (device.client.service case final PanelService service)
+                  ListItem(
+                    title: Text('${l.hostVersion} ${service.version ?? l.unknown} · '
+                        '${l.protocol} v$panelProtocolVersion'),
+                    subtitle: Text([
+                      l.hostCapabilities,
+                      if (service.supportsDelayDetails) l.delay,
+                      if (service.supportsProviders) l.proxyProviders,
+                      if (service.supportsDnsOverrides) 'DNS',
+                      if (service.supportsAddedRules) l.rules,
+                      if (service.webDav != null) 'WebDAV',
+                    ].join(' · ')),
+                  ),
                 if (device != devices.active)
                   FilledButton(
                     onPressed: () => devices.select(device),

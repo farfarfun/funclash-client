@@ -31,17 +31,6 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
     final only = ref.watch(favorites.select((s) => s.only));
     return [
       CommonPopupMenuItem(
-        glyph: AppGlyphs.star,
-        label: only ? appLocalizations.allNodes : appLocalizations.favoriteNodes,
-        onPressed: () {
-          if (ref.read(favorites).names.isEmpty && !only) {
-            dialogs.showNotifier(appLocalizations.favoriteHint);
-            return;
-          }
-          ref.read(favorites.notifier).filter();
-        },
-      ),
-      CommonPopupMenuItem(
         glyph: AppGlyphs.sliders,
         label: appLocalizations.settings,
         onPressed: () {
@@ -69,6 +58,17 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             );
           },
         ),
+      CommonPopupMenuItem(
+        glyph: AppGlyphs.star,
+        label: only ? appLocalizations.allNodes : appLocalizations.favoriteNodes,
+        onPressed: () {
+          if (ref.read(favorites).names.isEmpty && !only) {
+            dialogs.showNotifier(appLocalizations.favoriteHint);
+            return;
+          }
+          ref.read(favorites.notifier).filter();
+        },
+      ),
     ];
   }
 

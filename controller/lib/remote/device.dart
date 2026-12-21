@@ -18,6 +18,7 @@ final class Device extends ChangeNotifier {
   Device(this.endpoint, {this.local = false}) {
     _updates = client.services.listen((service) {
       if (_disposed) return;
+      if (service != null) lastSeen = DateTime.now();
       if (service == null) {
         owner = false;
         _scheduleRetry();
@@ -32,6 +33,7 @@ final class Device extends ChangeNotifier {
   late final StreamSubscription<Object?> _updates;
   Timer? _retry;
   int _attempt = 0;
+  DateTime? lastSeen;
   bool connecting = false;
   bool fingerprintChanged = false;
   PanelRejectReason? refusal;
@@ -82,6 +84,7 @@ final class Device extends ChangeNotifier {
       if (_disposed) return;
       switch (result) {
         case PanelLinked(:final config):
+          lastSeen = DateTime.now();
           owner = config['owner'] == true;
           _attempt = 0;
         case PanelRefused(:final reason):

@@ -22,7 +22,11 @@ final class PanelWebDav {
 
 final class PanelService {
   PanelService.fromJson(Map<String, dynamic> data)
-    : profiles = [
+    : version = switch (data['serviceVersion']) {
+        final String value when RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$').hasMatch(value) => value,
+        _ => null,
+      },
+      profiles = [
         for (final profile in data['profiles'] as List)
           Profile(
             id: int.parse(profile['id'] as String),
@@ -66,6 +70,7 @@ final class PanelService {
       mode = Mode.values.byName(data['mode'] as String),
       startedAt = data['startedAt'] as int?;
 
+  final String? version;
   final List<RemoteProfile> profiles;
   final int? active;
   final PanelWebDav? webDav;
