@@ -154,7 +154,9 @@ jobs:
           if [[ "$TARGET" == checks ]]; then exit 0; fi
           mkdir -p dist
           cp ../../licenses/FunClash-LICENSE dist/
-          cp ../../licenses/Controller-LICENSE dist/
+          printf "\n" >> dist/FunClash-LICENSE
+          cat LICENSE >> dist/FunClash-LICENSE
+          cp controller/LICENSE dist/Controller-LICENSE
           cp ../../apps/funroute/LICENSE dist/FunRoute-LICENSE
           IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"
           test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../Cargo.toml)"
