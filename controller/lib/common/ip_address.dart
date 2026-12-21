@@ -6,6 +6,7 @@ final _group = RegExp(r'^[0-9a-fA-F]{1,4}$');
 
 /// The four bytes of a dotted quad, or null. As strict as inet_pton.
 Uint8List? parseIpv4(String value) {
+  if (value.length < 7 || value.length > 15) return null;
   final octets = value.split('.');
   if (octets.length != 4) {
     return null;
@@ -35,7 +36,7 @@ Uint8List? parseIpv6(String value, {bool allowZone = false}) {
       address = address.substring(0, percent);
     }
   }
-  if (address.contains('%')) {
+  if (address.length > 45 || address.contains('%')) {
     return null;
   }
   final gap = address.indexOf('::');
@@ -49,7 +50,9 @@ Uint8List? parseIpv6(String value, {bool allowZone = false}) {
     }
     return Uint8List.fromList(whole);
   }
-  final head = _groups(address.substring(0, gap));
+  final prefix = address.substring(0, gap);
+  if (prefix.contains('.')) return null;
+  final head = _groups(prefix);
   final tail = _groups(address.substring(gap + 2));
   if (head == null || tail == null || head.length + tail.length > 14) {
     return null;
@@ -62,7 +65,7 @@ Uint8List? parseIpv6(String value, {bool allowZone = false}) {
 }
 
 Uint8List? parseIpAddress(String value) {
-  return parseIpv4(value) ?? parseIpv6(value);
+  return value.contains(':') ? parseIpv6(value) : parseIpv4(value);
 }
 
 /// The canonical RFC 5952 form, which unlike inet_ntop keeps the `::/96` and

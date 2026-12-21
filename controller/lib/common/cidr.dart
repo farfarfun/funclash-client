@@ -97,12 +97,13 @@ Map<int, List<_Range>> _parseAll(Iterable<String> cidrs) {
     return null;
   }
   final raw = parseIpAddress(cidr.substring(0, slash).trim());
-  final prefix = int.tryParse(cidr.substring(slash + 1).trim());
-  if (raw == null || prefix == null) {
+  final length = cidr.substring(slash + 1).trim();
+  if (raw == null || !_decimal.hasMatch(length)) {
     return null;
   }
+  final prefix = int.parse(length);
   final bits = raw.length * 8;
-  if (prefix < 0 || prefix > bits) {
+  if (prefix > bits) {
     return null;
   }
   var value = BigInt.zero;

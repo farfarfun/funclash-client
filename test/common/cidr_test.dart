@@ -3,6 +3,10 @@ import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('invalid prefix formats cannot expand or subtract routes', () {
+    expect(subtractCidrs(['10.0.0.0/8'], ['10.0.0.0/0x8', '10.0.0.0/+8']), ['10.0.0.0/8']);
+  });
+
   test('cuts a block out of a range as the fewest covering blocks', () {
     expect(subtractCidrs(['0.0.0.0/0'], ['10.0.0.0/8']), [
       '0.0.0.0/5',
