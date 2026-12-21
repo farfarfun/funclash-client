@@ -20,8 +20,7 @@ use tokio::{
 mod android;
 mod files;
 mod probes;
-#[path = "../../../funclash-api/service/src/routing.rs"]
-mod routing;
+use funclash_common::routing;
 
 #[derive(Default)]
 struct State {
@@ -322,7 +321,7 @@ impl Core {
         })
         .await??;
         engine.prepare().await?;
-        routing::restore(&engine, selected);
+        routing::restore(selected, |group, member| engine.select(group, member));
         let subscriptions = if let Some(running) = &mut s.running {
             running.reload(engine.clone()).await?;
             None
@@ -479,7 +478,7 @@ impl Core {
                 let Some(engine) = &s.engine else {
                     return Ok(json!({"proxies":{},"all":[]}));
                 };
-                return Ok(routing::proxies(engine, &s.config));
+                return Ok(routing::proxies(engine.proxies(), &s.config));
             }
             "changeProxy" => {
                 let (name, member) = (string(&a["group-name"])?, string(&a["proxy-name"])?);

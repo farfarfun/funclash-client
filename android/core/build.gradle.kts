@@ -86,7 +86,7 @@ androidComponents {
     onVariants { variant ->
         val build = tasks.register<BuildCore>("build${variant.name.replaceFirstChar { it.uppercase() }}Core") {
             crate.set(rootProject.layout.projectDirectory.dir("../core"))
-            sources.from(rootProject.file("../../funclash-api/service/src/routing.rs"))
+            sources.from(rootProject.fileTree("../../funclash-api/common") { include("src/**/*.rs", "Cargo.toml") })
             sources.from(crate.asFileTree.matching {
                 exclude("target/**")
                 include("**/*.rs", "**/Cargo.*", "**/*.md")

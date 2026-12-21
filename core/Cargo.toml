@@ -8,6 +8,7 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+funclash-common = { path = "../../funclash-api/common" }
 funroute = { path = "../../funroute" }
 anyhow = "1"
 base64 = "0.22"

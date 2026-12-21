@@ -1656,12 +1656,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "funclash-common"
+version = "3.0.13"
+dependencies = [
+ "anyhow",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "funclash-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
  "fancy-regex",
+ "funclash-common",
  "funroute",
  "futures-util",
  "http",
