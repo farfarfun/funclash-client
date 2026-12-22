@@ -45,3 +45,9 @@ Future<List<String>> allocateProxyNames({
 
 Future<String?> planProxyImport({required String request}) =>
     throw UnsupportedError('native proxy import requires the desktop host');
+
+Future<Uint32List?> delayOrder({
+  required List<int> delays,
+  required List<int> groups,
+  required List<int> sizes,
+}) async => null;

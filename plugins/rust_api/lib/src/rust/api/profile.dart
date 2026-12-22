@@ -47,6 +47,16 @@ Future<List<String>> allocateProxyNames({
 Future<String?> planProxyImport({required String request}) =>
     RustLib.instance.api.crateApiProfilePlanProxyImport(request: request);
 
+Future<Uint32List?> delayOrder({
+  required List<int> delays,
+  required List<int> groups,
+  required List<int> sizes,
+}) => RustLib.instance.api.crateApiProfileDelayOrder(
+  delays: delays,
+  groups: groups,
+  sizes: sizes,
+);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PreparedProfile>>
 abstract class PreparedProfile implements RustOpaqueInterface {
   Future<String> preview();

@@ -6,6 +6,7 @@ export 'package:rust_api/rust_api.dart'
         assembleProfile,
         allocateProxyNames,
         planProxyImport,
+        delayOrder,
         convertSubscription,
         convertShareLinks;
 
