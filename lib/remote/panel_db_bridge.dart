@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 // ignore: experimental_member_use, a panel runs the drift its host shipped.
 import 'package:drift/remote.dart';
+// ignore: implementation_imports, DriftServer requires this unexported payload.
+import 'package:drift/src/remote/protocol.dart' show NotifyTablesUpdated;
 import 'package:funclash/database/executor.dart';
 import 'package:funclash/remote/panel_db_channel.dart';
 import 'package:funclash/remote/panel_session.dart';
@@ -14,16 +16,51 @@ final class PanelDatabaseBridge implements PanelChannelHandler {
 
   final PanelDatabaseConnect _connect;
 
-  Future<DatabaseConnection>? _opened;
-  DriftServer? _server;
+  Future<DriftServer>? _server;
+  bool _closed = false;
+
+  Future<DriftServer> _open() async {
+    final connection = await _connect();
+    final server = DriftServer(connection);
+    final store = connection.streamQueries;
+    var fromPanel = false;
+    final local = store.updatesForSync(const TableUpdateQuery.any()).listen((
+      updates,
+    ) {
+      if (!fromPanel) {
+        server.dispatchTableUpdateNotification(
+          NotifyTablesUpdated(updates.toList()),
+        );
+      }
+    });
+    final remote = server.tableUpdateNotifications.listen((notification) {
+      // Drift already forwards this write to the other panels.
+      fromPanel = true;
+      try {
+        store.handleTableUpdates(notification.updates.toSet());
+      } finally {
+        fromPanel = false;
+      }
+    });
+    server.done.whenComplete(() async {
+      await local.cancel();
+      await remote.cancel();
+    }).ignore();
+    return server;
+  }
 
   @override
   void attach(PanelSession session) {
+    if (_closed) return;
     final channel = panelDatabaseChannel(session);
-    (_opened ??= _connect()).then((connection) {
-      (_server ??= DriftServer(connection)).serve(channel);
+    (_server ??= _open()).then((server) {
+      if (!_closed) server.serve(channel).ignore();
     }).ignore();
   }
 
-  Future<void> shutdown() async => _server?.shutdown();
+  Future<void> shutdown() async {
+    _closed = true;
+    final server = await _server;
+    await server?.shutdown();
+  }
 }

@@ -99,6 +99,9 @@ final class PanelHost {
     final server = _server;
     _server = null;
     await server?.dispose();
+    for (final bridge in _handlers.whereType<PanelDatabaseBridge>()) {
+      await bridge.shutdown();
+    }
   }
 
   Future<void> _converge(PanelSettings settings) {

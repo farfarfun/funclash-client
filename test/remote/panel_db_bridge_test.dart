@@ -83,7 +83,9 @@ Future<(Database, Database)> _linkedPair(_Pipe pipe) async {
   final greeting = panel.frames.firstWhere(
     (frame) => frame.channel == PanelChannel.db,
   );
-  PanelDatabaseBridge(connect: isolate.connect).attach(host);
+  final bridge = PanelDatabaseBridge(connect: isolate.connect);
+  addTearDown(bridge.shutdown);
+  bridge.attach(host);
   await greeting.timeout(const Duration(seconds: 5));
 
   final panelDatabase = Database(
@@ -135,21 +137,25 @@ void main() {
       expect(await host.profilesDao.query().get(), isEmpty);
     });
 
-    test('a stream query on the panel sees a host write', () async {
-      final pipe = _Pipe();
-      addTearDown(pipe.close);
-      final (host, panel) = await _linkedPair(pipe);
-      final counts = StreamIterator(
-        panel.profilesDao.query().watch().map((rows) => rows.length).distinct(),
-      );
-      addTearDown(counts.cancel);
-      const timeout = Duration(seconds: 5);
-      expect(await counts.moveNext().timeout(timeout), isTrue);
-      expect(counts.current, 0);
+    for (final fromHost in [true, false]) {
+      test('live query follows writes from ${fromHost ? 'host' : 'panel'}', () async {
+        final pipe = _Pipe();
+        addTearDown(pipe.close);
+        final (host, panel) = await _linkedPair(pipe);
+        final reader = fromHost ? panel : host;
+        final writer = fromHost ? host : panel;
+        final counts = StreamIterator(
+          reader.profilesDao.query().watch().map((rows) => rows.length).distinct(),
+        );
+        addTearDown(counts.cancel);
+        const timeout = Duration(seconds: 5);
+        expect(await counts.moveNext().timeout(timeout), isTrue);
+        expect(counts.current, 0);
 
-      await host.profilesDao.setAll([_profile(4, 'watched')]);
-      expect(await counts.moveNext().timeout(timeout), isTrue);
-      expect(counts.current, 1);
-    });
+        await writer.profilesDao.setAll([_profile(4, 'watched')]);
+        expect(await counts.moveNext().timeout(timeout), isTrue);
+        expect(counts.current, 1);
+      });
+    }
   });
 }
