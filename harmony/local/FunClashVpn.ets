@@ -1,0 +1,89 @@
+import { vpnExtension, VpnExtensionAbility } from '@kit.NetworkKit';
+import { Want } from '@kit.AbilityKit';
+import { startLocal, stopLocal, stopVpn, vpnWant } from './LocalHost';
+import host from 'libfunclash.so';
+
+function defaultRoute(address: string, family: number): vpnExtension.RouteInfo {
+  return {
+    interface: 'vpn-tun',
+    destination: { address: { address: address, family: family }, prefixLength: 0 },
+    gateway: { address: address, family: family },
+    hasGateway: false,
+    isDefaultRoute: true
+  };
+}
+
+export default class FunClashVpn extends VpnExtensionAbility {
+  private connection?: vpnExtension.VpnConnection;
+  private stopped: boolean = false;
+  private started: boolean = false;
+  private starting?: Promise<string>;
+  private timer: number = -1;
+
+  onCreate(want: Want): void {
+    this.connect();
+  }
+
+  private async connect(): Promise<void> {
+    try {
+      const connection = vpnExtension.createVpnConnection(this.context);
+      this.connection = connection;
+      const fd = await connection.create({
+        addresses: [
+          { address: { address: '198.18.0.1', family: 1 }, prefixLength: 30 },
+          { address: { address: 'fdfe:dcba:9876::1', family: 2 }, prefixLength: 126 }
+        ],
+        routes: [defaultRoute('0.0.0.0', 1), defaultRoute('::', 2)],
+        dnsAddresses: ['198.18.0.2'],
+        mtu: 1400,
+        isIPv4Accepted: true,
+        isIPv6Accepted: true,
+        isBlocking: false,
+        blockedApplications: [vpnWant.bundleName!]
+      });
+      if (this.stopped) {
+        await connection.destroy();
+        return;
+      }
+      if (fd < 3) throw new Error('Invalid VPN descriptor');
+      this.starting = startLocal(this.context.filesDir + '/service', fd);
+      await this.starting;
+      if (this.stopped) {
+        await stopLocal();
+        return;
+      }
+      this.started = true;
+      this.timer = setInterval(() => {
+        if (!host.alive()) this.shutdown(true);
+      }, 500);
+    } catch {
+      await this.shutdown(true);
+    }
+  }
+
+  onDestroy(): void {
+    this.shutdown(false);
+  }
+
+  private async shutdown(finish: boolean): Promise<void> {
+    if (this.stopped) return;
+    this.stopped = true;
+    clearInterval(this.timer);
+    try {
+      await this.starting;
+    } catch {}
+    try {
+      await this.connection?.destroy();
+    } catch {}
+    if (this.started) {
+      try {
+        await stopLocal();
+      } catch {}
+    }
+    if (finish) {
+      try {
+        await stopVpn();
+      } catch {}
+    }
+  }
+}

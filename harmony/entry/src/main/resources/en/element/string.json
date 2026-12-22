@@ -43,6 +43,30 @@
     {
       "name": "localError",
       "value": "Local service failed. Unlock the device and retry."
+    },
+    {
+      "name": "vpn",
+      "value": "System VPN"
+    },
+    {
+      "name": "vpnInfo",
+      "value": "First import and select a subscription in the local panel, then exit it. The VPN routes other apps according to the selected profile. Going back leaves the VPN on."
+    },
+    {
+      "name": "openVpn",
+      "value": "Start or open VPN"
+    },
+    {
+      "name": "stopVpn",
+      "value": "Stop VPN"
+    },
+    {
+      "name": "waiting",
+      "value": "Please wait…"
+    },
+    {
+      "name": "vpnError",
+      "value": "VPN unavailable. Select a subscription, unlock the device and allow VPN access."
     }
   ]
 }

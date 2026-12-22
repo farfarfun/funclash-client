@@ -5,3 +5,7 @@ export async function startLocal(path: string): Promise<string> {
 }
 
 export async function stopLocal(): Promise<void> {}
+
+export async function vpnPanel(path: string): Promise<string> { return ''; }
+export async function requestVpn(path: string): Promise<void> { throw new Error('Remote panel only'); }
+export async function stopVpn(): Promise<void> {}

@@ -43,6 +43,30 @@
     {
       "name": "localError",
       "value": "本机服务操作失败，请解锁设备后重试。"
+    },
+    {
+      "name": "vpn",
+      "value": "系统 VPN"
+    },
+    {
+      "name": "vpnInfo",
+      "value": "首次使用请先打开本机面板，导入并选中订阅后退出面板。启动 VPN 后，其他应用的流量将按所选配置处理。返回首页不会停止 VPN。"
+    },
+    {
+      "name": "openVpn",
+      "value": "启动或打开 VPN"
+    },
+    {
+      "name": "stopVpn",
+      "value": "停止 VPN"
+    },
+    {
+      "name": "waiting",
+      "value": "请稍候…"
+    },
+    {
+      "name": "vpnError",
+      "value": "VPN 未连接。请确认已选择订阅、设备已解锁，并允许系统 VPN 授权。"
     }
   ]
 }

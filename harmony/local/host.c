@@ -3,20 +3,24 @@
 #include <stdint.h>
 #include <string.h>
 
-extern bool funclash_open(const char *path, const uint8_t *key, char *link);
+extern bool funclash_open(const char *path, const uint8_t *key, int32_t fd, char *link);
 extern void funclash_close(void);
+extern bool funclash_vpn_panel(const char *path, char *link);
+extern bool funclash_alive(void);
 
 static napi_value open_host(napi_env env, napi_callback_info info) {
-    size_t count = 2, length, offset;
-    napi_value args[2], buffer, result;
+    size_t count = 3, length, offset;
+    int32_t fd;
+    napi_value args[3], buffer, result;
     napi_typedarray_type type;
     void *key;
     char path[4096], link[128];
-    if (napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != 2 ||
+    if (napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != 3 ||
+        napi_get_value_int32(env, args[2], &fd) != napi_ok ||
         napi_get_value_string_utf8(env, args[0], path, sizeof(path), &length) != napi_ok ||
         length >= sizeof(path) - 1 || path[0] != '/' || strlen(path) != length ||
         napi_get_typedarray_info(env, args[1], &type, &length, &key, &buffer, &offset) != napi_ok ||
-        type != napi_uint8_array || length != 32 || !key || !funclash_open(path, key, link)) {
+        type != napi_uint8_array || length != 32 || !key || !funclash_open(path, key, fd, link)) {
         napi_throw_error(env, NULL, "Local service unavailable");
         return NULL;
     }
@@ -35,12 +39,34 @@ static napi_value close_host(napi_env env, napi_callback_info info) {
     return value;
 }
 
+static napi_value vpn_panel(napi_env env, napi_callback_info info) {
+    size_t count = 1, length;
+    napi_value arg, result;
+    char path[4096], link[128];
+    if (napi_get_cb_info(env, info, &count, &arg, NULL, NULL) != napi_ok || count != 1 ||
+        napi_get_value_string_utf8(env, arg, path, sizeof(path), &length) != napi_ok ||
+        length >= sizeof(path) - 1 || path[0] != '/' || strlen(path) != length ||
+        !funclash_vpn_panel(path, link)) {
+        link[0] = 0;
+    }
+    napi_create_string_utf8(env, link, NAPI_AUTO_LENGTH, &result);
+    return result;
+}
+
+static napi_value alive(napi_env env, napi_callback_info info) {
+    napi_value result;
+    napi_get_boolean(env, funclash_alive(), &result);
+    return result;
+}
+
 static napi_value init(napi_env env, napi_value exports) {
     napi_property_descriptor properties[] = {
         {.utf8name = "open", .method = open_host},
         {.utf8name = "close", .method = close_host},
+        {.utf8name = "vpnPanel", .method = vpn_panel},
+        {.utf8name = "alive", .method = alive},
     };
-    return napi_define_properties(env, exports, 2, properties) == napi_ok ? exports : NULL;
+    return napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties) == napi_ok ? exports : NULL;
 }
 
 static napi_module module = {.nm_version = 1, .nm_register_func = init, .nm_modname = "funclash"};

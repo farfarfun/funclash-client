@@ -28,6 +28,13 @@ with ZipFile(BytesIO(package)) as archive:
     assert module['app']['minAPIVersion'] == 50000012
     assert module['module']['mainElement'] == 'EntryAbility'
     assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
+    extensions = module['module'].get('extensionAbilities', [])
+    if mode == 'local':
+        vpn, = extensions
+        assert vpn['type'] == 'vpn' and vpn['name'] == 'FunClashVpn'
+        assert not vpn.get('exported', False)
+    else:
+        assert not extensions
     for file in ('index.html', 'LICENSE', 'main.dart.js', 'canvaskit/canvaskit.wasm'):
         assert archive.getinfo('resources/rawfile/panel/' + file).file_size > 0
     native = {n for n in archive.namelist() if n.endswith('.so')}

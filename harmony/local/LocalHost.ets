@@ -2,6 +2,8 @@ import { fileIo } from '@kit.CoreFileKit';
 import { asset } from '@kit.AssetStoreKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { taskpool, util } from '@kit.ArkTS';
+import { vpnExtension } from '@kit.NetworkKit';
+import { Want } from '@kit.AbilityKit';
 import host from 'libfunclash.so';
 
 export const hasLocalHost: boolean = true;
@@ -31,9 +33,9 @@ async function vaultKey(path: string): Promise<Uint8Array> {
 }
 
 @Concurrent
-function startWorker(path: string, key: Uint8Array): string {
+function startWorker(path: string, key: Uint8Array, fd: number): string {
   try {
-    return host.open(path, key);
+    return host.open(path, key, fd);
   } finally {
     key.fill(0);
   }
@@ -44,10 +46,10 @@ function stopWorker(): void {
   host.close();
 }
 
-export async function startLocal(path: string): Promise<string> {
+export async function startLocal(path: string, fd: number = -1): Promise<string> {
   const key = await vaultKey(path);
   try {
-    return await taskpool.execute(startWorker, path, key) as string;
+    return await taskpool.execute(startWorker, path, key, fd) as string;
   } finally {
     key.fill(0);
   }
@@ -55,4 +57,27 @@ export async function startLocal(path: string): Promise<string> {
 
 export async function stopLocal(): Promise<void> {
   await taskpool.execute(stopWorker);
+}
+
+export const vpnWant: Want = {
+  bundleName: 'com.farfarfun.funclash',
+  abilityName: 'FunClashVpn'
+};
+
+@Concurrent
+function readPanel(path: string): string {
+  return host.vpnPanel(path);
+}
+
+export async function vpnPanel(path: string): Promise<string> {
+  return await taskpool.execute(readPanel, path) as string;
+}
+
+export async function requestVpn(path: string): Promise<void> {
+  if (!fileIo.accessSync(path + '/profiles.enc')) throw new Error('Missing profile');
+  await vpnExtension.startVpnExtensionAbility(vpnWant);
+}
+
+export async function stopVpn(): Promise<void> {
+  await vpnExtension.stopVpnExtensionAbility(vpnWant);
 }

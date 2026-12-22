@@ -1,6 +1,6 @@
 import { webview } from '@kit.ArkWeb';
 import { isPairingLink, localOrigin, panelPath } from './Panel';
-import { hasLocalHost, startLocal, stopLocal } from './LocalHost';
+import { hasLocalHost, requestVpn, startLocal, stopLocal, stopVpn, vpnPanel } from './LocalHost';
 import { url } from '@kit.ArkTS';
 
 function panelOrigin(link: string): string {
@@ -38,14 +38,83 @@ struct Index {
   @State busy: boolean = false;
   @State failed: boolean = false;
   private leaving: boolean = false;
+  @State vpn: boolean = false;
+  @State vpnFailed: boolean = false;
+  private monitor: number = -1;
+
+  private directory(): string {
+    return this.getUIContext().getHostContext()!.filesDir + '/service';
+  }
+
+  private async openVpn(): Promise<void> {
+    if (this.busy || this.origin) return;
+    this.busy = true;
+    this.failed = false;
+    this.invalid = false;
+    this.vpnFailed = false;
+    const path = this.directory();
+    let requested = false;
+    try {
+      let link = await vpnPanel(path);
+      if (!link && !this.leaving) {
+        await requestVpn(path);
+        requested = true;
+        for (let i = 0; i < 100 && !this.leaving && !link; i++) {
+          await new Promise<void>((resolve) => { setTimeout(resolve, 300); });
+          link = await vpnPanel(path);
+        }
+      }
+      const origin = localOrigin(link);
+      if (!origin || this.leaving) throw new Error('VPN unavailable');
+      this.vpn = true;
+      this.link = link;
+      this.origin = origin;
+      this.watchVpn(link);
+    } catch {
+      this.vpnFailed = true;
+      if (requested) {
+        try {
+          await stopVpn();
+        } catch {}
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private watchVpn(session: string): void {
+    this.monitor = setTimeout(async () => {
+      if (this.leaving || !this.vpn || session !== this.link) return;
+      let current = '';
+      try {
+        current = await vpnPanel(this.directory());
+      } catch {}
+      if (this.leaving || !this.vpn || session !== this.link) return;
+      if (current === session || this.busy) {
+        this.watchVpn(session);
+      } else {
+        this.clearPanel();
+      }
+    }, 2000);
+  }
+
+  private clearPanel(): void {
+    clearTimeout(this.monitor);
+    this.failed = false;
+    this.vpn = false;
+    this.origin = '';
+    this.link = '';
+    this.invalid = false;
+  }
 
   private async openLocal(): Promise<void> {
     if (this.busy || this.origin) return;
     this.busy = true;
     this.failed = false;
     this.invalid = false;
+    this.vpnFailed = false;
     try {
-      const link = await startLocal(this.getUIContext().getHostContext()!.filesDir + '/service');
+      const link = await startLocal(this.directory());
       const origin = localOrigin(link);
       if (this.leaving || !origin) {
         await stopLocal();
@@ -64,15 +133,20 @@ struct Index {
 
   aboutToDisappear(): void {
     this.leaving = true;
+    clearTimeout(this.monitor);
     if (this.local && !this.busy) this.disconnect();
   }
 
   private async disconnect(): Promise<void> {
     if (this.busy) return;
-    if (this.local) {
+    if (this.local || this.vpn) {
       this.busy = true;
       try {
-        await stopLocal();
+        if (this.vpn) {
+          await stopVpn();
+        } else {
+          await stopLocal();
+        }
         this.local = false;
       } catch {
         this.failed = true;
@@ -81,16 +155,17 @@ struct Index {
         this.busy = false;
       }
     }
-    this.failed = false;
-    this.origin = '';
-    this.link = '';
-    this.invalid = false;
+    this.clearPanel();
   }
 
   onBackPress(): boolean {
     if (this.busy) return true;
     if (!this.origin) return false;
-    this.disconnect();
+    if (this.vpn) {
+      this.clearPanel();
+    } else {
+      this.disconnect();
+    }
     return true;
   }
 
@@ -115,8 +190,8 @@ struct Index {
     Column() {
       if (this.origin) {
         Row() {
-          Text(this.local ? $r('app.string.local') : this.origin).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Button(this.local ? $r('app.string.stopLocal') : $r('app.string.disconnect'))
+          Text(this.vpn ? $r('app.string.vpn') : (this.local ? $r('app.string.local') : this.origin)).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Button(this.vpn ? $r('app.string.stopVpn') : (this.local ? $r('app.string.stopLocal') : $r('app.string.disconnect')))
             .enabled(!this.busy).onClick(() => { this.disconnect(); })
         }.padding(12).width('100%')
         if (this.failed) {
@@ -136,6 +211,14 @@ struct Index {
             Image($r('app.media.icon')).width(74).height(74)
             Text('FunClash').fontSize(32).fontWeight(FontWeight.Bold)
             if (hasLocalHost) {
+              Text($r('app.string.vpnInfo')).fontSize(16).lineHeight(25)
+              Button(this.busy ? $r('app.string.waiting') : $r('app.string.openVpn'))
+                .width('100%').height(48).backgroundColor('#864877')
+                .enabled(!this.busy).onClick(() => { this.openVpn(); })
+              if (this.vpnFailed) {
+                Text($r('app.string.vpnError')).fontColor('#B3261E')
+              }
+              Divider()
               Text($r('app.string.local')).fontSize(22).fontWeight(FontWeight.Medium)
               Text($r('app.string.localInfo')).fontSize(16).lineHeight(25)
               Button($r('app.string.openLocal')).width('100%').height(48).backgroundColor('#864877')
