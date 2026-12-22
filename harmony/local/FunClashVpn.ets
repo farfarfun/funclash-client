@@ -49,9 +49,9 @@ export default class FunClashVpn extends VpnExtensionAbility {
       let fd: number;
       try {
         fd = await connection.create(config);
-      } catch (error) {
+      } catch {
         await connection.destroy();
-        throw error;
+        throw new Error('VPN creation failed');
       }
       if (this.stopped) {
         await connection.destroy();
