@@ -139,17 +139,17 @@ void main() {
       final pipe = _Pipe();
       addTearDown(pipe.close);
       final (host, panel) = await _linkedPair(pipe);
-      final seen = <int>[];
-      final watching = panel.profilesDao.query().watch().listen(
-        (rows) => seen.add(rows.length),
+      final counts = StreamIterator(
+        panel.profilesDao.query().watch().map((rows) => rows.length).distinct(),
       );
-      addTearDown(watching.cancel);
-      await pumpEventQueue();
+      addTearDown(counts.cancel);
+      const timeout = Duration(seconds: 5);
+      expect(await counts.moveNext().timeout(timeout), isTrue);
+      expect(counts.current, 0);
 
       await host.profilesDao.setAll([_profile(4, 'watched')]);
-      await pumpEventQueue();
-
-      expect(seen.last, 1);
+      expect(await counts.moveNext().timeout(timeout), isTrue);
+      expect(counts.current, 1);
     });
   });
 }
