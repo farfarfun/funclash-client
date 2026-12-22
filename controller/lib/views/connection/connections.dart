@@ -5,6 +5,7 @@ import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/features/features.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
+import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,12 +34,33 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   final _listController = TrackerInfoListController();
 
   late final ScrollController _scrollController;
+  int _pages = 1;
+
+  void _search(String query) {
+    if (query == _listController.value.query) return;
+    _pages = 1;
+    _listController.search(query);
+    restartPolling();
+  }
+
+  void _loadMore() {
+    if (_scrollController.positions.length != 1 ||
+        _scrollController.position.extentAfter > 400 ||
+        _listController.value.trackerInfos.length < _pages * 200 ||
+        widget.connectionsReader != null ||
+        panelCoreClient.service?.supportsLiveSearch != true) {
+      return;
+    }
+    _pages++;
+    restartPolling();
+  }
 
   @override
   void initState() {
     super.initState();
     _scrollController =
         widget.scrollController ?? sheetScrollController(context);
+    _scrollController.addListener(_loadMore);
   }
 
   @override
@@ -46,37 +68,39 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    final trackerInfos = await _readConnections();
-    if (!isCurrent()) {
-      return;
-    }
-    updateWhenRouteSettled(() => _applyConnections(trackerInfos));
-  }
-
-  Future<List<TrackerInfo>?> _readConnections() async {
+    final reader = widget.connectionsReader;
+    final client = reader == null ? panelCoreClient : null;
+    final session = client?.sessionGuard();
+    final query = _listController.value.query;
+    bool current() =>
+        isCurrent() &&
+        query == _listController.value.query &&
+        (client == null || (client == panelCoreClient && session!()));
     try {
-      final connectionsReader = widget.connectionsReader;
-      return connectionsReader != null
-          ? await connectionsReader()
+      final rows = reader != null
+          ? await reader()
+          : client!.service?.supportsLiveSearch == true
+          ? await client.liveConnections(
+              query: query,
+              pages: _pages,
+              current: current,
+            )
           : await _core.getConnections();
+      if (rows == null || !current()) return;
+      updateWhenRouteSettled(() {
+        if (current()) _listController.setTrackerInfos(rows);
+      });
     } catch (error) {
       commonPrint.log(
         'updateConnections error: $error',
         logLevel: coreFailureLogLevel(error),
       );
-      return null;
     }
-  }
-
-  void _applyConnections(List<TrackerInfo>? trackerInfos) {
-    if (trackerInfos == null) {
-      return;
-    }
-    _listController.setTrackerInfos(trackerInfos);
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_loadMore);
     _listController.dispose();
     if (widget.scrollController == null) {
       _scrollController.dispose();
@@ -90,7 +114,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     return CommonScaffold(
       title: PageLabel.connections.label,
       onKeywordsUpdate: _listController.updateKeywords,
-      searchState: AppBarSearchState(onSearch: _listController.search),
+      searchState: AppBarSearchState(onSearch: _search),
 
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,

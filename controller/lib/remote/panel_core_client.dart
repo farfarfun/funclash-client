@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:funclash_controller/common/probe_batch.dart';
 
@@ -56,8 +57,25 @@ final class PanelCoreClient extends CoreHandlerInterface {
   // Protocol v2 does not expose event times.
   static final _unknownTime = DateTime.fromMillisecondsSinceEpoch(0);
 
-  Future<List<TrackerInfo>> connections(String page) async {
-    final rows = await activity(page);
+  Future<List<TrackerInfo>> connections(String page) async =>
+      _trackers(await activity(page));
+
+  Future<List<TrackerInfo>?> liveConnections({
+    required String query,
+    required int pages,
+    required bool Function() current,
+  }) async {
+    final rows = await readLivePages(
+      query: query,
+      pages: pages,
+      current: current,
+      fetch: (args) async =>
+          (await _call<Map<String, dynamic>>('panel.activity', args))!,
+    );
+    return rows == null ? null : _trackers(rows);
+  }
+
+  List<TrackerInfo> _trackers(List<Map<String, dynamic>> rows) {
     return [
       for (final (index, row) in rows.indexed)
         TrackerInfo(
@@ -466,4 +484,37 @@ final class PanelCoreClient extends CoreHandlerInterface {
       }
     }
   }
+}
+
+Future<List<Map<String, dynamic>>?> readLivePages({
+  required String query,
+  required int pages,
+  required bool Function() current,
+  required Future<Map<String, dynamic>> Function(Map<String, Object>) fetch,
+}) async {
+  final rows = <Map<String, dynamic>>[];
+  final args = <String, Object>{
+    'view': 'live',
+    'paged': true,
+    if (query.isNotEmpty && utf8.encode(query).length <= 512) 'query': query,
+  };
+  for (var page = 0; page < pages; page++) {
+    final result = await fetch(args);
+    if (!current()) return null;
+    final batch = result['rows'] as List;
+    final token = result['snapshot'];
+    if (batch.length > 200 || (page > 0 && token != args['snapshot'])) {
+      throw const FormatException('Invalid connection snapshot');
+    }
+    rows.addAll(batch.cast<Map<String, dynamic>>());
+    final next = result['next'];
+    if (next == null) break;
+    if (token is! String || next is! int ||
+        next <= (args['cursor'] as int? ?? 0) || batch.isEmpty) {
+      throw const FormatException('Invalid connection cursor');
+    }
+    args['snapshot'] = token;
+    args['cursor'] = next;
+  }
+  return rows;
 }
