@@ -6,6 +6,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
 import 'package:funclash_controller/common/rule_target.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -48,7 +49,43 @@ Future<String?> _readTextFile(String path) async {
 }
 
 Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
-  return compute<ComputeGroupsState, List<Group>>(buildGroups, data);
+  return (await indexedGroupsTask(data)).groups;
+}
+
+Future<IndexedGroups> indexedGroupsTask(ComputeGroupsState data) =>
+    compute(_indexGroups, data);
+
+Future<IndexedGroups> _indexGroups(ComputeGroupsState state) async {
+  final groups = await buildGroups(state);
+  final index = SelectionIndex([
+    if (state.sortType != ProxiesSortType.delay)
+      for (final group in groups)
+        (name: group.name, members: group.all.map((member) => member.name)),
+  ]);
+  return IndexedGroups(groups, index);
+}
+
+final class IndexedGroups {
+  final List<Group> groups;
+  final SelectionIndex index;
+
+  const IndexedGroups(this.groups, this.index);
+
+  IndexedGroups select(ProxiesData data) => IndexedGroups(
+    index.select<Group, Proxy>(
+      groups: groups,
+      nodes: data.proxies,
+      name: (group) => group.name,
+      selected: (group) => group.now,
+      members: (group) => group.all,
+      memberName: (member) => member.name,
+      updateMember: (member, now) => member.copyWith(now: now),
+      updateGroup: (group, now, members) => members == null
+          ? group.copyWith(now: now)
+          : group.copyWith(now: now, all: members),
+    ),
+    index,
+  );
 }
 
 @visibleForTesting

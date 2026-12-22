@@ -44,6 +44,37 @@ void main() {
     expect(config['proxy-groups'].first['proxies'], [name]);
   });
 
+  test('selection updates only replace the group and its references', () async {
+    final proxies = <String, dynamic>{
+      for (final name in ['A', 'B', 'C'])
+        name: <String, dynamic>{
+          'name': name,
+          'type': 'Selector',
+          'now': 'one',
+          'all': ['one', 'two', if (name == 'B') 'A', if (name == 'A') 'B'],
+        },
+      for (final name in ['one', 'two']) name: {'name': name, 'type': 'Direct'},
+    };
+    final data = ProxiesData(all: const ['A', 'B', 'C'], proxies: proxies);
+    final initial = await indexedGroupsTask(ComputeGroupsState(
+      proxiesData: data,
+      sortType: ProxiesSortType.name,
+      delayMap: const {},
+      selectedMap: const {},
+      defaultTestUrl: '',
+    ));
+    final next = initial.select(data.copyWith(proxies: {
+      ...proxies,
+      'A': <String, dynamic>{'now': 'two'},
+    }));
+    expect(initial.groups.first.now, 'one');
+    expect(next.groups.first.now, 'two');
+    expect(next.groups[1].all.first.now, 'two');
+    expect(next.groups[1].all.last, same(initial.groups[1].all.last));
+    expect(next.groups.last, same(initial.groups.last));
+    expect(next.select(data).groups, initial.groups);
+  });
+
   test('toGroupsTask converts, selects, and sorts core proxy data', () async {
     final proxies = <String, dynamic>{
       'Selector': {

@@ -1,8 +1,17 @@
+import 'package:collection/collection.dart' show CombinedMapView;
 import 'package:flutter/foundation.dart' show mapEquals;
 
 class ProxySnapshot {
   Map<String, dynamic>? _data;
   int _generation = 0;
+  final _topologies = Expando<Map<String, dynamic>>();
+  static final _roots = Expando<Object>();
+
+  T decode<T extends Object>(Map<String, dynamic> data, T Function(Map<String, dynamic>) parse) {
+    final decoded = parse(data);
+    _roots[decoded] = _topologies[data] ?? data;
+    return decoded;
+  }
 
   void clear() {
     _generation++;
@@ -34,19 +43,30 @@ class ProxySnapshot {
       if (base == null || revision is! String || response['revision'] != revision) {
         throw const FormatException('Stale proxy snapshot');
       }
-      final original = base['proxies'] as Map<String, dynamic>;
-      Map<String, dynamic>? nodes;
+      final root = _topologies[base] ?? base;
+      final original = root['proxies'] as Map<String, dynamic>;
+      final current = base['proxies'] as Map<String, dynamic>;
+      final changes = <String, dynamic>{};
+      var changed = false;
       for (final name in base['all'] as List) {
         final node = original[name] as Map<String, dynamic>;
-        if (node['now'] != picks[name]) {
-          nodes ??= Map<String, dynamic>.of(original);
-          nodes[name] = {...node, 'now': picks[name]};
+        final pick = picks[name] as String?;
+        if (current[name]['now'] != pick) changed = true;
+        if (node['now'] != pick) {
+          changes[name as String] = {...node, 'now': pick};
         }
       }
       final token = response['selectionRevision'];
-      next = nodes == null && token == selection
+      next = !changed && token == selection
           ? base
-          : {...base, 'proxies': nodes ?? original, 'selectionRevision': token};
+          : {
+              ...base,
+              'proxies': changes.isEmpty
+                  ? original
+                  : CombinedMapView<String, dynamic>([changes, original]),
+              'selectionRevision': token,
+            };
+      if (!identical(next, root)) _topologies[next] = root;
     }
     if (generation == _generation) {
       _data = next['revision'] is String ? next : null;
@@ -57,6 +77,7 @@ class ProxySnapshot {
 
 final class GroupCache<T> {
   final _entries = Expando<({
+    Object data,
     Object sort,
     Object? delays,
     String url,
@@ -71,17 +92,23 @@ final class GroupCache<T> {
     required String url,
     required Map<String, String> selected,
     required Future<T> Function() build,
+    T Function(T)? patch,
   }) async {
-    final previous = _entries[data];
+    final key = patch == null ? data : ProxySnapshot._roots[data] ?? data;
+    final previous = _entries[key];
+    final Future<T> groups;
     if (previous != null &&
         previous.sort == sort &&
         identical(previous.delays, delays) &&
         previous.url == url &&
         mapEquals(previous.selected, selected)) {
-      return previous.groups;
+      if (identical(previous.data, data)) return previous.groups;
+      groups = previous.groups.then(patch!);
+    } else {
+      groups = build();
     }
-    final groups = build();
-    _entries[data] = (
+    _entries[key] = (
+      data: data,
       sort: sort,
       delays: delays,
       url: url,
@@ -91,8 +118,57 @@ final class GroupCache<T> {
     try {
       return await groups;
     } catch (_) {
-      if (identical(_entries[data]?.groups, groups)) _entries[data] = null;
+      if (identical(_entries[key]?.groups, groups)) _entries[key] = null;
       rethrow;
     }
+  }
+}
+
+final class SelectionIndex {
+  final _nested = <int, List<int>>{};
+
+  SelectionIndex(List<({String name, Iterable<String> members})> groups) {
+    final names = groups.map((group) => group.name).toSet();
+    for (final (index, group) in groups.indexed) {
+      for (final (slot, name) in group.members.indexed) {
+        if (names.contains(name)) (_nested[index] ??= []).add(slot);
+      }
+    }
+  }
+
+  List<G> select<G, P>({
+    required List<G> groups,
+    required Map<String, dynamic> nodes,
+    required String Function(G) name,
+    required String? Function(G) selected,
+    required List<P> Function(G) members,
+    required String Function(P) memberName,
+    required P Function(P, String?) updateMember,
+    required G Function(G, String?, List<P>?) updateGroup,
+  }) {
+    final changed = <String, String?>{};
+    for (final group in groups) {
+      final key = name(group);
+      final now = nodes[key]['now'] as String?;
+      if (now != selected(group)) changed[key] = now;
+    }
+    if (changed.isEmpty) return groups;
+    final next = List.of(groups);
+    for (final (index, group) in groups.indexed) {
+      List<P>? updated;
+      for (final slot in _nested[index] ?? const <int>[]) {
+        final original = members(group);
+        final member = original[slot];
+        final key = memberName(member);
+        if (!changed.containsKey(key)) continue;
+        updated ??= List.of(original);
+        updated[slot] = updateMember(member, changed[key]);
+      }
+      final key = name(group);
+      if (updated != null || changed.containsKey(key)) {
+        next[index] = updateGroup(group, nodes[key]['now'] as String?, updated);
+      }
+    }
+    return next;
   }
 }

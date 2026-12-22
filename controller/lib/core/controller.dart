@@ -188,7 +188,7 @@ class CoreController {
     return result;
   }
 
-  final _groups = GroupCache<List<Group>>();
+  final _groups = GroupCache<IndexedGroups>();
 
   Future<List<Group>> getProxiesGroups({
     required ProxiesSortType sortType,
@@ -198,13 +198,14 @@ class CoreController {
   }) async {
     final proxiesData = await _interface.getProxies();
     final byDelay = sortType == ProxiesSortType.delay;
-    return _groups.resolve(
+    final result = await _groups.resolve(
       data: proxiesData,
       sort: sortType,
       delays: byDelay ? delayMap : null,
       url: byDelay ? defaultTestUrl : '',
       selected: byDelay ? selectedMap : const {},
-      build: () => toGroupsTask(
+      patch: byDelay ? null : (previous) => previous.select(proxiesData),
+      build: () => indexedGroupsTask(
         ComputeGroupsState(
           proxiesData: proxiesData,
           sortType: sortType,
@@ -214,6 +215,7 @@ class CoreController {
         ),
       ),
     );
+    return result.groups;
   }
 
   Future<ChangeProxyResult> changeProxy(ChangeProxyParams changeProxyParams) {

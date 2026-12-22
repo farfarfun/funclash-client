@@ -28,6 +28,40 @@ void main() {
     expect(await read(url: 'b', sort: 1), 7);
   });
 
+  test('patches stay on the original topology until the session is reset', () async {
+    final snapshot = ProxySnapshot();
+    final cache = GroupCache<int>();
+    var builds = 0;
+    Future<int> read(String selection) async {
+      final raw = await snapshot.fetch((args) async => {
+        'revision': 'v1',
+        if (!args.containsKey('revision')) ...{
+          'all': ['A'],
+          'proxies': <String, dynamic>{
+            'A': <String, dynamic>{'now': selection},
+          },
+        } else
+          'selections': {'A': selection},
+      });
+      final data = snapshot.decode(raw!, (_) => Object());
+      expect(raw['proxies']['A']['now'], selection);
+      return cache.resolve(
+        data: data,
+        sort: 0,
+        delays: null,
+        selected: const {},
+        url: '',
+        build: () async => ++builds,
+        patch: (previous) => previous + 10,
+      );
+    }
+    expect(await read('A'), 1);
+    expect(await read('B'), 11);
+    expect(await read('A'), 21);
+    snapshot.clear();
+    expect(await read('A'), 2);
+  });
+
   test('unchanged responses require the matching topology and selection', () async {
     final snapshot = ProxySnapshot();
     final full = await snapshot.fetch((_) async => {

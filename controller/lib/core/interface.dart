@@ -357,7 +357,7 @@ abstract class CoreHandlerInterface with CoreInterface {
       ),
     );
     if (data == null) return const ProxiesData(proxies: {}, all: []);
-    return _decoded[data] ??= ProxiesData.fromJson(data);
+    return _decoded[data] ??= _snapshot.decode(data, ProxiesData.fromJson);
   }
 
   @override
