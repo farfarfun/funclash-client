@@ -62,6 +62,8 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
         'connections': [
           {
             'id': 'connection-1',
+            'uploadSpeed': 30,
+            'downloadSpeed': 70,
             'metadata': {'network': 'tcp'},
             'upload': 0,
             'download': 0,
@@ -383,7 +385,11 @@ void main() {
         rule: 'Match',
       ),
     );
-    expect((await handler.getConnections()).single.id, 'connection-1');
+    final connection = (await handler.getConnections()).single;
+    expect(handler.calls[CoreMethod.getConnections], {'ranked': true});
+    expect(connection.id, 'connection-1');
+    expect(connection.uploadSpeed, 30);
+    expect(connection.downloadSpeed, 70);
     expect(await handler.getConnectionCount(), 3);
     expect((await handler.getExternalProviders()).single.name, 'provider-1');
     expect(

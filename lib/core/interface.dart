@@ -447,6 +447,7 @@ abstract class CoreHandlerInterface with CoreInterface {
   Future<List<TrackerInfo>> getConnections() async {
     final data = await _invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.getConnections,
+      arguments: const {'ranked': true},
     );
     final connections = data?['connections'];
     if (connections is! List) {

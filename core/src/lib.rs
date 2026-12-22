@@ -28,6 +28,7 @@ struct State {
     home: Option<PathBuf>,
     config: Value,
     engine: Option<Engine>,
+    ranker: funclash_common::connections::Ranker,
     running: Option<Running>,
     start_pending: bool,
     panel_port: u16,
@@ -356,6 +357,7 @@ impl Core {
             for history in &mut s.history { history.reset_counter(); }
             self.subscribe(s, &engine, requests, dns);
         }
+        s.ranker = Default::default();
         s.engine = Some(engine);
         s.config = config;
         s.uses_system_dns = uses_system_dns;
@@ -439,6 +441,7 @@ impl Core {
                         s.vpn = None;
                     }
                     s.running = None;
+                    s.ranker = Default::default();
                     s.engine = None;
                     s.config = Value::Null;
                     s.start_pending = false;
@@ -611,7 +614,13 @@ impl Core {
                     return Ok(total);
                 }
             }
-            "getConnections" => return Ok(s.engine()?.connections()),
+            "getConnections" => {
+                let mut snapshot = s.engine()?.connections();
+                if a["ranked"] == true && let Some(rows) = snapshot["connections"].as_array_mut() {
+                    s.ranker.rank(rows, std::time::Instant::now());
+                }
+                return Ok(snapshot);
+            }
             "getConnectionCount" => return Ok(json!(s.engine()?.connection_count())),
             "closeConnections" => s.engine()?.close_connections(),
             "closeConnection" => s.engine()?.close_connection(string(a)?),

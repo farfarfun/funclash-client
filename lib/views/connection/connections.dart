@@ -97,8 +97,11 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     if (trackerInfos == null) {
       return;
     }
+    final ranked = trackerInfos.isNotEmpty &&
+        trackerInfos.first.uploadSpeed != null &&
+        trackerInfos.first.downloadSpeed != null;
     _listController.setTrackerInfos(
-      _speedRanker.rank(trackerInfos, DateTime.now()),
+      ranked ? trackerInfos : _speedRanker.rank(trackerInfos, DateTime.now()),
     );
   }
 
