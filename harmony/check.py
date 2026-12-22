@@ -1,7 +1,7 @@
 """Validate the unsigned HarmonyOS package on the runner."""
 import json
-import sys
 import struct
+import sys
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZipFile
@@ -31,9 +31,11 @@ with ZipFile(BytesIO(package)) as archive:
     ability, = module['module']['abilities']
     assert module['app']['icon'] == ability['icon'] == '$media:icon'
     media = 'resources/base/media/'
+    source = json.loads((root / 'AppScope' / media / 'icon.json').read_text())['layered-image']
     layers = json.loads(archive.read(media + 'icon.json'))['layered-image']
+    assert layers['background'] and layers['foreground'] and layers['background'] != layers['foreground'], layers
     for role in ('background', 'foreground'):
-        assert layers[role] == '$media:' + role
+        assert source[role] == '$media:' + role
         png = archive.read(media + role + '.png')
         assert png.startswith(b'\x89PNG\r\n\x1a\n')
         assert struct.unpack('>II', png[16:24]) == (1024, 1024)
