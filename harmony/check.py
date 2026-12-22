@@ -17,6 +17,8 @@ with ZipFile(package) as archive:
     assert archive.testzip() is None
     module = json.loads(archive.read('module.json'))
     assert module['app']['bundleName'] == 'com.farfarfun.funclash'
+    assert module['app']['targetAPIVersion'] == 260000026
+    assert module['app']['minAPIVersion'] == 50000012
     assert module['module']['mainElement'] == 'EntryAbility'
     assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
     for file in ('index.html', 'LICENSE', 'main.dart.js', 'canvaskit/canvaskit.wasm'):
