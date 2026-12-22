@@ -1,3 +1,1 @@
-import 'package:riverpod/misc.dart' show ProviderListenable;
-
-typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
+export 'package:funclash_controller/common/provider_reader.dart';
