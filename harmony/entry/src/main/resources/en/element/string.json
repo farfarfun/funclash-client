@@ -30,7 +30,7 @@
     },
     {
       "name": "localInfo",
-      "value": "Manage subscriptions and nodes on this device. Only apps configured to use the proxy port are routed. Leaving this panel stops the service."
+      "value": "Manage subscriptions and nodes on this device. Only apps configured to use 127.0.0.1:7890 are routed. Leaving this panel stops the service."
     },
     {
       "name": "openLocal",
