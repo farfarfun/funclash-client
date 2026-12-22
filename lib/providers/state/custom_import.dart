@@ -104,6 +104,11 @@ Future<CustomProfileImport> readCustomProfileImport(
     for (final item in _listOf(document['proxy-groups']))
       if (item is Map) Map<String, Object?>.from(item),
   ];
+  final ruleSets = ruleProviders.names;
+  final rules = [
+    for (final item in _listOf(document['rules']))
+      _importRule(item.toString(), ruleSets: ruleSets),
+  ];
   final proxies = await _importProxies(
     [
       for (final item in _listOf(document['proxies']))
@@ -111,10 +116,10 @@ Future<CustomProfileImport> readCustomProfileImport(
     ],
     native: input.native,
     groups: groups,
+    rules: rules,
     existing: app.proxies,
     groupNames: app.groupNames,
   );
-  final ruleSets = ruleProviders.names;
   return CustomProfileImport(
     proxyProviders: proxyProviders.added,
     ruleProviders: ruleProviders.added,
@@ -125,13 +130,14 @@ Future<CustomProfileImport> readCustomProfileImport(
         _importGroup(
           group,
           name: proxies.importedGroupNames[index],
+          members: proxies.members[index],
           names: proxies.names,
           use: proxyProviders.names,
         ),
     ],
     rules: [
-      for (final item in _listOf(document['rules']))
-        _importRule(item.toString(), names: proxies.names, ruleSets: ruleSets),
+      for (final (index, rule) in rules.indexed)
+        rule.copyWith(ruleTarget: proxies.targets[index]),
     ],
     overrides: _importOverrides(
       document,
@@ -315,12 +321,15 @@ List<Object?>? _identityOf(Map<String, dynamic> definition) {
 Future<({
   Map<String, String> names,
   List<String> importedGroupNames,
+  List<List<String>> members,
+  List<String?> targets,
   List<Map<String, dynamic>> added,
   Map<String, String> dialers,
 })>
 _importProxies(
   List<Map<String, dynamic>> proxies, {
   required List<Map<String, Object?>> groups,
+  required List<Rule> rules,
   required List<Map<String, dynamic>> existing,
   required Set<String> groupNames,
   required bool native,
@@ -340,6 +349,11 @@ _importProxies(
         groups.map(_nameOf).toList(),
         groupNames.toList(),
         reservedCustomProxyNames.toList(),
+        [
+          for (final group in groups)
+            [for (final item in _listOf(group['proxies'])) item.toString()],
+        ],
+        [for (final rule in rules) rule.ruleTarget],
       ]),
     );
     if (response != null) {
@@ -347,6 +361,11 @@ _importProxies(
       return (
         names: Map<String, String>.from(result['names'] as Map),
         importedGroupNames: List<String>.from(result['groups'] as List),
+        members: [
+          for (final group in result['members'] as List)
+            List<String>.from(group as List),
+        ],
+        targets: List<String?>.from(result['targets'] as List),
         added: [
           for (final item in result['added'] as List)
             {
@@ -449,6 +468,12 @@ _importProxies(
   return (
     names: names,
     importedGroupNames: importedGroupNames,
+    members: [
+      for (final group in groups) _renamedList(group['proxies'], names),
+    ],
+    targets: [
+      for (final rule in rules) names[rule.ruleTarget] ?? rule.ruleTarget,
+    ],
     added: added,
     dialers: dialers,
   );
@@ -461,6 +486,7 @@ List<String> _renamedList(Object? value, Map<String, String> names) => {
 ProxyGroup _importGroup(
   Map<String, Object?> group, {
   required String name,
+  required List<String> members,
   required Map<String, String> names,
   required Map<String, String> use,
 }) {
@@ -472,8 +498,7 @@ ProxyGroup _importGroup(
     if (group['include-all'] == true) 'include-all-proxies': true,
     'id': 0,
     'name': name,
-    if (group.containsKey('proxies'))
-      'proxies': _renamedList(group['proxies'], names),
+    if (group.containsKey('proxies')) 'proxies': members,
     if (group.containsKey('use')) 'use': _renamedList(group['use'], use),
     if (group.containsKey('use-position'))
       'use-position': usePositionOf(group['use-position'], use),
@@ -489,15 +514,13 @@ ProxyGroup _importGroup(
 
 Rule _importRule(
   String value, {
-  required Map<String, String> names,
   required Map<String, String> ruleSets,
 }) {
   final type = value.split(',').first.trim().toUpperCase();
   if (!RuleAction.values.any((action) => action.value == type)) {
     throw CustomImportException(CustomImportIssue.ruleType, item: value);
   }
-  final rule = Rule.parse(value, id: 0).renamedRuleSets(ruleSets);
-  return rule.copyWith(ruleTarget: names[rule.ruleTarget] ?? rule.ruleTarget);
+  return Rule.parse(value, id: 0).renamedRuleSets(ruleSets);
 }
 
 /// Leaves out what [keys] cannot hold, which the override decoders refuse.

@@ -8,10 +8,12 @@ type Request = (
     Vec<String>,
     HashSet<String>,
     HashSet<String>,
+    Vec<Vec<String>>,
+    Vec<Option<String>>,
 );
 
 pub fn plan_import(request: &str) -> Option<String> {
-    let (existing, proxies, groups, group_names, reserved): Request =
+    let (existing, proxies, groups, group_names, reserved, mut members, mut targets): Request =
         serde_json::from_str(request).ok()?;
     let mut held = HashMap::new();
     let mut identities = HashSet::new();
@@ -78,8 +80,26 @@ pub fn plan_import(request: &str) -> Option<String> {
             *target = new;
         }
     }
+    for group in &mut members {
+        let mut seen = HashSet::new();
+        group.retain_mut(|member| {
+            if let Some(new) = names.get(member) {
+                member.clone_from(new);
+            }
+            seen.insert(member.clone())
+        });
+    }
+    for target in targets.iter_mut().flatten() {
+        if let Some(new) = names.get(target) {
+            target.clone_from(new);
+        }
+    }
     Some(
-        json!({"names": names, "groups": imported, "added": added, "dialers": dialers}).to_string(),
+        json!({
+            "names": names, "groups": imported, "added": added, "dialers": dialers,
+            "members": members, "targets": targets
+        })
+        .to_string(),
     )
 }
 
@@ -97,10 +117,13 @@ mod tests {
                 ["A", {"password":"q"}, ["A","q"], "B"],
                 ["DIRECT", {}, null, ""]
             ],
-            ["G","G","A-01"], ["G"], ["DIRECT"]
+            ["G","G","A-01"], ["G"], ["DIRECT"],
+            [["B","A","DIRECT"],[],[]], ["B",null,"DIRECT"]
         ]);
         let result: Value =
             serde_json::from_str(&plan_import(&request.to_string()).unwrap()).unwrap();
+        assert_eq!(result["members"], json!([["A", "DIRECT-01"], [], []]));
+        assert_eq!(result["targets"], json!(["A", null, "DIRECT-01"]));
         assert_eq!(result["added"], json!([[2, "A-02"], [3, "DIRECT-01"]]));
         assert_eq!(result["groups"], json!(["G", "G-01", "A-01"]));
         assert_eq!(result["dialers"], json!({"A":"G","A-02":"A"}));
