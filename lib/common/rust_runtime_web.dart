@@ -20,10 +20,8 @@ Future<String> evaluateScriptSource({
   required String config,
 }) => throw UnsupportedError('script evaluation belongs to the desktop host');
 
-Future<String> profileDigest({required List<int> yaml}) =>
-    throw UnsupportedError('native profile digest requires the desktop host');
-
 abstract interface class PreparedProfile {
+  Future<String> preview();
   Future<void> writeTo({required String path});
   void dispose();
 }

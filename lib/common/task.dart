@@ -106,16 +106,29 @@ ClashConfig buildClashConfig(Map<String, dynamic> configMap) {
 Future<({String yaml, String md5})> makeRealProfileTask(
   MakeRealProfileState data,
 ) async {
-  if (!isRustRuntimeReady) {
-    return compute(_dartProfile, data);
+  final result = await _nativeProfile(data);
+  if (result == null) return compute(_dartProfile, data);
+  final (file, md5) = result;
+  try {
+    return (yaml: await file.preview(), md5: md5);
+  } finally {
+    file.dispose();
   }
-  final (text, bytes) = await compute(_prepareProfile, data);
-  return (yaml: text, md5: await profileDigest(yaml: bytes));
 }
 
-(String, Uint8List) _prepareProfile(MakeRealProfileState data) {
-  final text = _profileYaml(data);
-  return (text, utf8.encode(text));
+Future<(PreparedProfile, String)?> _nativeProfile(
+  MakeRealProfileState data,
+) async {
+  if (!isRustRuntimeReady) return null;
+  final parts = await compute(_profileParts, data);
+  return assembleProfile(
+    before: parts.before,
+    rules: parts.rules,
+    ruleCount: parts.ruleCount,
+    after: parts.after,
+    added: parts.added,
+    matchTarget: data.matchTarget,
+  );
 }
 
 typedef ProfileFile = ({
@@ -125,16 +138,8 @@ typedef ProfileFile = ({
 });
 
 Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState? data) async {
-  if (data != null && isRustRuntimeReady) {
-    final parts = await compute(_profileParts, data);
-    final result = await assembleProfile(
-      before: parts.before,
-      rules: parts.rules,
-      ruleCount: parts.ruleCount,
-      after: parts.after,
-      added: parts.added,
-      matchTarget: data.matchTarget,
-    );
+  if (data != null) {
+    final result = await _nativeProfile(data);
     if (result != null) {
       final (file, md5) = result;
       return (
@@ -147,7 +152,7 @@ Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState? data) async {
   }
   final profile = data == null
       ? (yaml: '', md5: '')
-      : await makeRealProfileTask(data);
+      : await compute(_dartProfile, data);
   return (
     md5: profile.md5,
     write: (path) => writePathAsStringAtomically(path, profile.yaml),

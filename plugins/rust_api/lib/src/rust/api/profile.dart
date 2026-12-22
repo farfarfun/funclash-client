@@ -46,5 +46,7 @@ Future<List<String>> allocateProxyNames({
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PreparedProfile>>
 abstract class PreparedProfile implements RustOpaqueInterface {
+  Future<String> preview();
+
   Future<void> writeTo({required String path});
 }

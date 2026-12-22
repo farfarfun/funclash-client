@@ -43,6 +43,10 @@ pub struct PreparedProfile {
 }
 
 impl PreparedProfile {
+    pub fn preview(&self) -> Result<String, String> {
+        String::from_utf8(self.yaml.clone()).map_err(|e| e.to_string())
+    }
+
     pub fn write_to(&self, path: String) -> Result<(), String> {
         use std::io::Write;
         let mut file = std::fs::File::create(path).map_err(|e| e.to_string())?;

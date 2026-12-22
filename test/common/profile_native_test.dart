@@ -16,7 +16,16 @@ void main() {
       profilesPath: '/profiles',
       profileId: 42,
       rawConfig: {
-        'rules': ['MATCH,FIRST', ' match , 香港 ', 'MATCH, '],
+        'dns': {
+          'enable': true,
+          'nameserver': ['https://example.org/dns-query'],
+        },
+        'rules': [
+          'SUB-RULE,(AND,((NETWORK,TCP),(DST-PORT,443))),secure',
+          'MATCH,FIRST',
+          ' match , 香港 ',
+          'MATCH, ',
+        ],
         'proxies': [
           {'name': '01', 'type': 'ss', 'port': 443, 'udp': true},
         ],
@@ -49,6 +58,7 @@ void main() {
       for (final name in names) freeProxyName(name, taken),
     ]);
     final result = await makeRealProfileTask(profile);
+    expect(loadYaml(result.yaml), loadYaml(preview.yaml));
     expect(result, preview);
     final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
     expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');
