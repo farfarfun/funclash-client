@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "remote",
+      "value": "远程管理"
+    },
+    {
+      "name": "instructions",
+      "value": "输入已开启 FunClash 面板的主机配对链接。仅支持系统信任的 HTTPS 证书。本机流量不会通过远程主机转发。"
+    },
+    {
+      "name": "address",
+      "value": "HTTPS 配对链接"
+    },
+    {
+      "name": "invalid",
+      "value": "请检查地址和令牌。暂不支持自签证书指纹链接。"
+    },
+    {
+      "name": "connect",
+      "value": "打开面板"
+    },
+    {
+      "name": "disconnect",
+      "value": "断开"
+    }
+  ]
+}
