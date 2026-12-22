@@ -92,6 +92,14 @@ jobs:
             test/views/{network_review,dns_view,logs_view,proxies_list,add_profile_view,theme,backup_and_restore}_test.dart \
             test/widgets/{scaffold_back,navigation_dock,proxy_card_focus}_test.dart \
             test/manager/{connectivity,core,proxy,vpn,android}_manager_test.dart
+      - name: Render native light and dark fixtures
+        run: |
+          flutter test --no-pub --dart-define=APP_ENV=stable --dart-define=SNAPSHOTS=true test/snapshots_test.dart
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: native-ui
+          path: docs/snapshots/*.png
+          if-no-files-found: error
       - name: Exercise Android service intent arbitration
         if: always()
         run: |
