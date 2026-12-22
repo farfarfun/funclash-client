@@ -51,8 +51,12 @@ struct Index {
     const response = new WebResourceResponse();
     const relative = address.substring(this.origin.length + 1).split(/[?#]/)[0];
     let path = 'index.html';
-    if (relative.length > 0) path = decodeURIComponent(relative);
-    if (!address.startsWith(this.origin + '/') || path.includes('..') ||
+    try {
+      if (relative.length > 0) path = decodeURIComponent(relative);
+    } catch {
+      path = '';
+    }
+    if (!path || !address.startsWith(this.origin + '/') || path.includes('..') ||
       path.startsWith('/') || path.includes('\\') || path.includes('\u0000')) {
       response.setResponseCode(403);
       response.setReasonMessage('Forbidden');
@@ -102,7 +106,9 @@ struct Index {
             Button($r('app.string.connect')).width('100%').height(48).backgroundColor('#864877')
               .enabled(this.link.length > 0)
               .onClick(() => {
-                this.origin = panelOrigin(this.link);
+                const origin = panelOrigin(this.link);
+                if (origin) this.link = origin + '/' + this.link.substring(this.link.indexOf('#'));
+                this.origin = origin;
                 this.invalid = this.origin.length === 0;
               })
           }.width('100%').constraintSize({ maxWidth: 520 }).padding(28)
