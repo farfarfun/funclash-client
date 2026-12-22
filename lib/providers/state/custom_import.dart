@@ -72,9 +72,9 @@ const _importedSections = [
   'sniffer',
 ];
 
-CustomProfileImport readCustomProfileImport(
-  ({Uint8List bytes, CustomImportApp app}) input,
-) {
+Future<CustomProfileImport> readCustomProfileImport(
+  ({Uint8List bytes, CustomImportApp app, bool native}) input,
+) async {
   final Object? document;
   try {
     document = loadPlainYaml(utf8.decode(input.bytes));
@@ -104,11 +104,12 @@ CustomProfileImport readCustomProfileImport(
     for (final item in _listOf(document['proxy-groups']))
       if (item is Map) Map<String, Object?>.from(item),
   ];
-  final proxies = _importProxies(
+  final proxies = await _importProxies(
     [
       for (final item in _listOf(document['proxies']))
         if (item is Map) Map<String, dynamic>.from(item),
     ],
+    native: input.native,
     groups: groups,
     existing: app.proxies,
     groupNames: app.groupNames,
@@ -311,18 +312,19 @@ List<Object?>? _identityOf(Map<String, dynamic> definition) {
 }
 
 /// Groups, profile proxies and app proxies share a single namespace.
-({
+Future<({
   Map<String, String> names,
   List<String> importedGroupNames,
   List<Map<String, dynamic>> added,
   Map<String, String> dialers,
-})
+})>
 _importProxies(
   List<Map<String, dynamic>> proxies, {
   required List<Map<String, Object?>> groups,
   required List<Map<String, dynamic>> existing,
   required Set<String> groupNames,
-}) {
+  required bool native,
+}) async {
   const equality = DeepCollectionEquality();
   final held = LinkedHashMap<Object?, String>(
     equals: equality.equals,
@@ -357,34 +359,57 @@ _importProxies(
     ...kept,
   };
   final used = <String>{};
-  String freeName(String name) =>
-      kept.contains(name) && used.add(name) ? name : freeProxyName(name, taken);
-  final names = <String, String>{};
-  final proxyNames = <String>[];
-  final added = <Map<String, dynamic>>[];
-  for (final proxy in proxies) {
-    final name = _nameOf(proxy);
-    final definition = _withoutDialer(proxy);
-    final String imported;
-    if (held[_comparable(definition)] case final same?) {
-      imported = same;
-    } else if (identities.contains(_identityOf(definition))) {
-      imported = name;
-    } else {
-      imported = reservedCustomProxyNames.contains(name)
-          ? freeProxyName(name, taken)
-          : freeName(name);
-      added.add({...definition, 'name': imported});
+  final pending = <String>[];
+  String? reserve(String name, {bool proxy = false}) {
+    if ((!proxy || !reservedCustomProxyNames.contains(name)) &&
+        kept.contains(name) &&
+        used.add(name)) {
+      return name;
     }
-    names.putIfAbsent(name, () => imported);
-    proxyNames.add(imported);
+    pending.add(name);
+    return null;
   }
-  final importedGroupNames = <String>[];
-  for (final group in groups) {
-    final imported = freeName(_nameOf(group));
-    names.putIfAbsent(_nameOf(group), () => imported);
-    importedGroupNames.add(imported);
+
+  final assigned = <String?>[];
+  final additions = <int>[];
+  for (final (index, proxy) in proxies.indexed) {
+    final name = _nameOf(proxy);
+    if (held[_comparable(proxy)] case final same?) {
+      assigned.add(same);
+    } else if (identities.contains(_identityOf(proxy))) {
+      assigned.add(name);
+    } else {
+      assigned.add(reserve(name, proxy: true));
+      additions.add(index);
+    }
   }
+  final groupSlots = [for (final group in groups) reserve(_nameOf(group))];
+  if (native && pending.isNotEmpty && !isRustRuntimeReady) {
+    await initRustRuntime();
+  }
+  final replacements = native && pending.isNotEmpty
+      ? await allocateProxyNames(names: pending, reserved: taken.toList())
+      : [for (final name in pending) freeProxyName(name, taken)];
+  var next = 0;
+  final names = <String, String>{};
+  String resolve(String original, String? slot) {
+    final name = slot ?? replacements[next++];
+    names.putIfAbsent(original, () => name);
+    return name;
+  }
+
+  final proxyNames = [
+    for (final (index, proxy) in proxies.indexed)
+      resolve(_nameOf(proxy), assigned[index]),
+  ];
+  final added = [
+    for (final index in additions)
+      {..._withoutDialer(proxies[index]), 'name': proxyNames[index]},
+  ];
+  final importedGroupNames = [
+    for (final (index, group) in groups.indexed)
+      resolve(_nameOf(group), groupSlots[index]),
+  ];
   final dialers = {
     for (final (index, proxy) in proxies.indexed)
       if (proxy['dialer-proxy']?.toString() case final dialer?

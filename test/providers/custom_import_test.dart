@@ -14,6 +14,7 @@ import 'package:funclash/providers/core.dart';
 import 'package:funclash/providers/database.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:funclash/state.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -52,8 +53,12 @@ CustomImportApp _app({
   groupNames: groupNames,
 );
 
-CustomProfileImport _read(String config, [CustomImportApp? app]) =>
-    readCustomProfileImport((bytes: utf8.encode(config), app: app ?? _app()));
+Future<CustomProfileImport> _read(String config, [CustomImportApp? app]) =>
+    readCustomProfileImport((
+      bytes: utf8.encode(config),
+      app: app ?? _app(),
+      native: false,
+    ));
 
 Matcher _issue(CustomImportIssue issue, {String? item}) =>
     isA<CustomImportException>()
@@ -62,8 +67,8 @@ Matcher _issue(CustomImportIssue issue, {String? item}) =>
 
 void main() {
   group('proxy providers', () {
-    test('uses a provider the app already has under its label', () {
-      final config = _read('''
+    test('uses a provider the app already has under its label', () async {
+      final config = await _read('''
 proxy-providers:
   sub:
     type: http
@@ -76,8 +81,8 @@ proxy-groups:
       expect(config.proxyGroups.single.use, ['My sub']);
     });
 
-    test('places a renamed provider where use-position puts it', () {
-      final config = _read('''
+    test('places a renamed provider where use-position puts it', () async {
+      final config = await _read('''
 proxy-providers:
   sub:
     type: http
@@ -95,8 +100,8 @@ proxy-groups:
       expect(group.usePosition, {'My sub': 1});
     });
 
-    test('moves a new provider off a label the app uses', () {
-      final config = _read('''
+    test('moves a new provider off a label the app uses', () async {
+      final config = await _read('''
 proxy-providers:
   sub:
     type: http
@@ -127,8 +132,8 @@ proxy-groups:
       });
     });
 
-    test('adds file providers empty and inline ones with their proxies', () {
-      final config = _read('''
+    test('adds file providers empty and inline ones with their proxies', () async {
+      final config = await _read('''
 proxy-providers:
   local: {type: file, path: ./local.yaml}
   inline:
@@ -153,8 +158,8 @@ proxy-providers:
       });
     });
 
-    test('matches a provider without a key by its url alone', () {
-      final config = _read(
+    test('matches a provider without a key by its url alone', () async {
+      final config = await _read(
         '''
 proxy-providers:
   sub: {type: http, url: https://example.com/sub}
@@ -173,8 +178,8 @@ proxy-groups:
       expect(config.proxyGroups.single.use, ['Keyed']);
     });
 
-    test('matches a provider with a key by its url and key', () {
-      final config = _read(
+    test('matches a provider with a key by its url and key', () async {
+      final config = await _read(
         '''
 proxy-providers:
   same:
@@ -208,8 +213,8 @@ proxy-groups:
       expect(config.proxyGroups.single.use, ['Keyed', 'other']);
     });
 
-    test('adds one provider for two names sharing a url', () {
-      final config = _read('''
+    test('adds one provider for two names sharing a url', () async {
+      final config = await _read('''
 proxy-providers:
   a: {type: http, url: https://example.com/sub}
   b: {type: http, url: https://example.com/sub}
@@ -221,8 +226,8 @@ proxy-groups:
       expect(config.proxyGroups.single.use, ['a']);
     });
 
-    test('applies merge keys', () {
-      final config = _read('''
+    test('applies merge keys', () async {
+      final config = await _read('''
 p: &p
   type: http
   interval: 3600
@@ -237,8 +242,8 @@ proxy-providers:
   });
 
   group('rule providers', () {
-    test('renames every reference to a moved rule set', () {
-      final config = _read(
+    test('renames every reference to a moved rule set', () async {
+      final config = await _read(
         '''
 rule-providers:
   ads: {type: http, url: https://example.com/ads.yaml, behavior: domain}
@@ -286,8 +291,8 @@ sniffer:
       expect(config.overrides.ruleSets, {'ads(1)', 'China'});
     });
 
-    test('adds an inline set with its payload', () {
-      final config = _read('''
+    test('adds an inline set with its payload', () async {
+      final config = await _read('''
 rule-providers:
   local: {type: file, path: ./local.yaml, behavior: classical}
   inline: {type: inline, behavior: domain, payload: [+.example.com]}
@@ -301,8 +306,8 @@ rule-providers:
   });
 
   group('proxies and groups', () {
-    test('keeps a proxy the app holds as it is under the app name', () {
-      final config = _read(
+    test('keeps a proxy the app holds as it is under the app name', () async {
+      final config = await _read(
         '''
 proxies:
   - {name: Hong Kong, type: ss, server: hk.example.com, port: 443}
@@ -327,8 +332,8 @@ rules:
       expect(config.proxyGroups.single.proxies, ['HK', 'DIRECT']);
     });
 
-    test('reads the port a share link writes as text as a number', () {
-      final config = _read(
+    test('reads the port a share link writes as text as a number', () async {
+      final config = await _read(
         '''
 proxies:
   - {name: Hong Kong, type: ss, server: hk.example.com, port: 443}
@@ -349,8 +354,8 @@ proxies:
     });
 
     test('takes a proxy keeping an app proxy name, server and credentials '
-        'as that proxy, whatever else a share link changed', () {
-      final config = _read(
+        'as that proxy, whatever else a share link changed', () async {
+      final config = await _read(
         '''
 proxies:
   - name: HK
@@ -389,8 +394,8 @@ proxy-groups:
       expect(config.proxyGroups.single.proxies, ['HK', 'SG-01']);
     });
 
-    test('gives the dialers proxies carry to the profile', () {
-      final config = _read(
+    test('gives the dialers proxies carry to the profile', () async {
+      final config = await _read(
         '''
 proxies:
   - {name: Hong Kong, type: ss, server: hk.example.com, dialer-proxy: Relay}
@@ -416,8 +421,8 @@ proxy-groups:
       expect(config.dialers, {'HK': 'Relay', 'Relay': 'Chain'});
     });
 
-    test('moves a proxy and a group off the names of app proxies', () {
-      final config = _read(
+    test('moves a proxy and a group off the names of app proxies', () async {
+      final config = await _read(
         '''
 proxies:
   - {name: HK, type: ss, server: new.example.com, port: 443}
@@ -458,8 +463,8 @@ ntp: {enable: true, dialer-proxy: Auto}
       expect(config.overrides.ntp.dialerProxy, 'Auto-01');
     });
 
-    test('moves a proxy, not a group, off another profile\'s groups', () {
-      final config = _read('''
+    test('moves a proxy, not a group, off another profile\'s groups', () async {
+      final config = await _read('''
 proxies:
   - {name: Auto, type: ss, server: new.example.com}
 proxy-groups:
@@ -473,8 +478,42 @@ rules:
       expect(config.proxyGroups.single.proxies, ['Auto-01']);
     });
 
-    test('moves a name the file repeats off its first holder', () {
-      final config = _read('''
+    test('batch renaming keeps references and survives reimport', () async {
+      final bytes = utf8.encode([
+        'proxies:',
+        for (var i = 0; i < 1000; i++)
+          '  - {name: HK, type: ss, server: node$i.test, dialer-proxy: G}',
+        '  - {name: HK-01, type: ss, server: reserved.test}',
+        'proxy-groups:',
+        '  - {name: G, type: select, proxies: [HK, HK-01]}',
+        'rules:',
+        '  - MATCH,G',
+      ].join('\n'));
+      final app = _app(proxies: [
+        {'name': 'G', 'type': 'ss', 'server': 'existing.test'},
+      ]);
+      final imported = await compute(readCustomProfileImport, (
+        bytes: bytes,
+        app: app,
+        native: true,
+      ));
+      expect(imported.proxies.first['name'], 'HK');
+      expect(imported.proxies[1]['name'], 'HK-02');
+      expect(imported.proxies[999]['name'], 'HK-1000');
+      expect(imported.proxyGroups.single.proxies, ['HK', 'HK-01']);
+      expect(imported.dialers['HK-1000'], 'G-01');
+      expect(imported.rules.single.ruleTarget, 'G-01');
+      final again = await compute(readCustomProfileImport, (
+        bytes: bytes,
+        app: _app(proxies: [...app.proxies, ...imported.proxies]),
+        native: true,
+      ));
+      expect(again.proxies, isEmpty);
+      expect(again.dialers, imported.dialers);
+    });
+
+    test('moves a name the file repeats off its first holder', () async {
+      final config = await _read('''
 proxies:
   - {name: A, type: ss, server: a.example.com, dialer-proxy: G}
   - {name: A, type: ss, server: b.example.com}
@@ -498,8 +537,8 @@ rules:
       expect(config.rules.single.ruleTarget, 'G');
     });
 
-    test('moves a proxy off a name the Core keeps, but not a group', () {
-      final config = _read('''
+    test('moves a proxy off a name the Core keeps, but not a group', () async {
+      final config = await _read('''
 proxies:
   - {name: GLOBAL, type: ss, server: a.example.com}
 proxy-groups:
@@ -515,8 +554,8 @@ proxy-groups:
 
     test(
       'drops include-all-providers and keeps the proxies of include-all',
-      () {
-        final config = _read('''
+      () async {
+        final config = await _read('''
 proxy-groups:
   - {name: All, type: select, include-all: true}
   - {name: Providers, type: select, include-all-providers: true}
@@ -531,8 +570,8 @@ proxy-groups:
       },
     );
 
-    test('renames the proxies DNS servers dial through', () {
-      final config = _read(
+    test('renames the proxies DNS servers dial through', () async {
+      final config = await _read(
         '''
 proxies:
   - {name: Auto, type: ss, server: new.example.com}
@@ -566,8 +605,8 @@ dns:
       });
     });
 
-    test('leaves ids for the caller to assign', () {
-      final config = _read('''
+    test('leaves ids for the caller to assign', () async {
+      final config = await _read('''
 proxy-groups:
   - {name: Proxy, type: select, proxies: [DIRECT]}
 rules:
@@ -580,8 +619,8 @@ rules:
   });
 
   group('overrides', () {
-    test('takes the sections the profile can hold', () {
-      final config = _read('''
+    test('takes the sections the profile can hold', () async {
+      final config = await _read('''
 dns:
   enable: true
   enhanced-mode: fake-ip
@@ -615,22 +654,22 @@ tun:
   });
 
   group('refuses', () {
-    test('a file that is not a config', () {
-      expect(() => _read('- a\n- b\n'), throwsA(_issue(.unreadable)));
-      expect(() => _read('name: value\n'), throwsA(_issue(.unreadable)));
-      expect(() => _read('proxies: [\n'), throwsA(_issue(.unreadable)));
+    test('a file that is not a config', () async {
+      await expectLater(_read('- a\n- b\n'), throwsA(_issue(.unreadable)));
+      await expectLater(_read('name: value\n'), throwsA(_issue(.unreadable)));
+      await expectLater(_read('proxies: [\n'), throwsA(_issue(.unreadable)));
     });
 
-    test('a rule of a type the app does not know', () {
-      expect(
-        () => _read('rules:\n  - UNKNOWN,a,DIRECT\n'),
+    test('a rule of a type the app does not know', () async {
+      await expectLater(
+        _read('rules:\n  - UNKNOWN,a,DIRECT\n'),
         throwsA(_issue(.ruleType, item: 'UNKNOWN,a,DIRECT')),
       );
     });
 
-    test('a group the app cannot hold, naming it', () {
-      expect(
-        () => _read('proxy-groups:\n  - {name: Smart, type: smart}\n'),
+    test('a group the app cannot hold, naming it', () async {
+      await expectLater(
+        _read('proxy-groups:\n  - {name: Smart, type: smart}\n'),
         throwsA(_issue(.entry, item: 'Smart')),
       );
     });
