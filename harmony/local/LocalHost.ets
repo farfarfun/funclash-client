@@ -1,3 +1,4 @@
+import { ownBundle } from './AppPolicy';
 import { fileIo } from '@kit.CoreFileKit';
 import { asset } from '@kit.AssetStoreKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
@@ -60,7 +61,7 @@ export async function stopLocal(): Promise<void> {
 }
 
 export const vpnWant: Want = {
-  bundleName: 'com.farfarfun.funclash',
+  bundleName: ownBundle,
   abilityName: 'FunClashVpn'
 };
 

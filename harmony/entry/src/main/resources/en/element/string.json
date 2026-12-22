@@ -75,6 +75,38 @@
     {
       "name": "cancelVpn",
       "value": "Cancel connection"
+    },
+    {
+      "name": "vpnActive",
+      "value": "System VPN is running. Returning home keeps it connected."
+    },
+    {
+      "name": "viewVpn",
+      "value": "Open VPN panel"
+    },
+    {
+      "name": "appPolicy",
+      "value": "Per-app VPN"
+    },
+    {
+      "name": "policyHint",
+      "value": "Enter one HarmonyOS bundle name per line. All apps use the VPN by default except FunClash. Changes apply next time you start the VPN."
+    },
+    {
+      "name": "onlyApps",
+      "value": "Only route listed apps"
+    },
+    {
+      "name": "skipApps",
+      "value": "Bypass listed apps"
+    },
+    {
+      "name": "policyError",
+      "value": "Check names, count and storage. Include at least one app in allowlist mode. Exclude FunClash itself."
+    },
+    {
+      "name": "saveApps",
+      "value": "Save list"
     }
   ]
 }

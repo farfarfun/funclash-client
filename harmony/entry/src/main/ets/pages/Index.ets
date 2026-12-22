@@ -1,3 +1,5 @@
+import { AppPolicy } from './AppPolicy';
+import { appLimit, readPolicy, writePolicy } from './PolicyStore';
 import { webview } from '@kit.ArkWeb';
 import { isPairingLink, localOrigin, panelPath } from './Panel';
 import { hasLocalHost, requestVpn, startLocal, stopLocal, stopVpn, vpnPanel } from './LocalHost';
@@ -44,6 +46,57 @@ struct Index {
   private cancelled: boolean = false;
   @State requesting: boolean = false;
 
+  @State active: boolean = false;
+  @State editing: boolean = false;
+  @State only: boolean = false;
+  @State apps: string = '';
+  @State policyError: boolean = false;
+  private homeTimer: number = -1;
+
+  onPageShow(): void {
+    this.leaving = false;
+    this.refreshHome();
+  }
+
+  onPageHide(): void {
+    clearTimeout(this.homeTimer);
+  }
+
+  private async refreshHome(): Promise<void> {
+    clearTimeout(this.homeTimer);
+    if (!hasLocalHost || this.leaving || this.origin) return;
+    this.homeTimer = setTimeout(() => { this.refreshHome(); }, 4000);
+    if (this.busy) return;
+    try {
+      const link = await vpnPanel(this.directory());
+      if (!this.busy && !this.origin && !this.leaving) this.active = !!localOrigin(link);
+    } catch {}
+  }
+
+  private editPolicy(): void {
+    this.policyError = false;
+    this.editing = !this.editing;
+    if (!this.editing) return;
+    try {
+      const policy = readPolicy(this.getUIContext().getHostContext()!.filesDir);
+      this.only = policy.only;
+      this.apps = policy.names.join('\n');
+    } catch {
+      this.policyError = true;
+    }
+  }
+
+  private savePolicy(): void {
+    try {
+      const policy = new AppPolicy((this.only ? 'only\n' : 'bypass\n') + this.apps, appLimit);
+      writePolicy(this.getUIContext().getHostContext()!.filesDir, policy);
+      this.editing = false;
+      this.policyError = false;
+    } catch {
+      this.policyError = true;
+    }
+  }
+
   private directory(): string {
     return this.getUIContext().getHostContext()!.filesDir + '/service';
   }
@@ -74,6 +127,7 @@ struct Index {
       }
       const origin = localOrigin(link);
       if (!origin || this.leaving || this.cancelled) throw new Error('VPN unavailable');
+      this.active = true;
       this.vpn = true;
       this.link = link;
       this.origin = origin;
@@ -91,7 +145,7 @@ struct Index {
     }
   }
 
-  private watchVpn(session: string): void {
+  private watchVpn(session: string, misses: number = 0): void {
     this.monitor = setTimeout(async () => {
       if (this.leaving || !this.vpn || session !== this.link) return;
       let current = '';
@@ -101,8 +155,12 @@ struct Index {
       if (this.leaving || !this.vpn || session !== this.link) return;
       if (current === session || this.busy) {
         this.watchVpn(session);
+      } else if (!current && misses < 2) {
+        this.watchVpn(session, misses + 1);
       } else {
+        this.active = !!localOrigin(current);
         this.clearPanel();
+        this.vpnFailed = !this.active;
       }
     }, 2000);
   }
@@ -114,6 +172,7 @@ struct Index {
     this.origin = '';
     this.link = '';
     this.invalid = false;
+    this.refreshHome();
   }
 
   private async openLocal(): Promise<void> {
@@ -142,17 +201,19 @@ struct Index {
 
   aboutToDisappear(): void {
     this.leaving = true;
+    clearTimeout(this.homeTimer);
     clearTimeout(this.monitor);
     if (this.local && !this.busy) this.disconnect();
   }
 
-  private async disconnect(): Promise<void> {
+  private async disconnect(stopHomeVpn: boolean = false): Promise<void> {
     if (this.busy) return;
-    if (this.local || this.vpn) {
+    if (this.local || this.vpn || stopHomeVpn) {
       this.busy = true;
       try {
-        if (this.vpn) {
+        if (this.vpn || stopHomeVpn) {
           await stopVpn();
+          this.active = false;
         } else {
           await stopLocal();
         }
@@ -170,6 +231,10 @@ struct Index {
   onBackPress(): boolean {
     if (this.requesting) this.cancelled = true;
     if (this.busy) return true;
+    if (!this.origin && this.editing) {
+      this.editing = false;
+      return true;
+    }
     if (!this.origin) return false;
     if (this.vpn) {
       this.clearPanel();
@@ -224,21 +289,39 @@ struct Index {
             Image($r('app.media.icon')).width(74).height(74)
             Text('FunClash').fontSize(32).fontWeight(FontWeight.Bold)
             if (hasLocalHost) {
-              Text($r('app.string.vpnInfo')).fontSize(16).lineHeight(25)
-              Button(this.busy ? $r('app.string.waiting') : $r('app.string.openVpn'))
+              Text(this.active ? $r('app.string.vpnActive') : $r('app.string.vpnInfo')).fontSize(16).lineHeight(25)
+              Button(this.busy ? $r('app.string.waiting') : (this.active ? $r('app.string.viewVpn') : $r('app.string.openVpn')))
                 .width('100%').height(48).backgroundColor('#864877')
-                .enabled(!this.busy).onClick(() => { this.openVpn(); })
+                .enabled(!this.busy && !this.editing).onClick(() => { this.openVpn(); })
+              if (this.active) {
+                Button($r('app.string.stopVpn')).enabled(!this.busy).onClick(() => { this.disconnect(true); })
+              }
               if (this.requesting) {
                 Button($r('app.string.cancelVpn')).onClick(() => { this.cancelled = true; })
               }
               if (this.vpnFailed) {
                 Text($r('app.string.vpnError')).fontColor('#B3261E')
               }
+              Button($r('app.string.appPolicy')).enabled(!this.busy).onClick(() => { this.editPolicy(); })
+              if (this.editing) {
+                Text($r('app.string.policyHint')).fontSize(14)
+                Row() {
+                  Text(this.only ? $r('app.string.onlyApps') : $r('app.string.skipApps')).layoutWeight(1)
+                  Toggle({ type: ToggleType.Switch, isOn: this.only })
+                    .onChange((value: boolean) => { this.only = value; })
+                }.width('100%')
+                TextArea({ text: this.apps, placeholder: 'com.example.app' }).height(120).maxLength(appLimit * 129)
+                  .onChange((value: string) => { this.apps = value; })
+                if (this.policyError) {
+                  Text($r('app.string.policyError')).fontColor('#B3261E')
+                }
+                Button($r('app.string.saveApps')).enabled(!this.busy).onClick(() => { this.savePolicy(); })
+              }
               Divider()
               Text($r('app.string.local')).fontSize(22).fontWeight(FontWeight.Medium)
               Text($r('app.string.localInfo')).fontSize(16).lineHeight(25)
               Button($r('app.string.openLocal')).width('100%').height(48).backgroundColor('#864877')
-                .enabled(!this.busy).onClick(() => { this.openLocal(); })
+                .enabled(!this.busy && !this.active && !this.editing).onClick(() => { this.openLocal(); })
               if (this.failed) {
                 Text($r('app.string.localError')).fontColor('#B3261E')
               }

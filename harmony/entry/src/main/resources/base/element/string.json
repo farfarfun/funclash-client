@@ -75,6 +75,38 @@
     {
       "name": "cancelVpn",
       "value": "取消连接"
+    },
+    {
+      "name": "vpnActive",
+      "value": "系统 VPN 正在运行，返回首页不会断开。"
+    },
+    {
+      "name": "viewVpn",
+      "value": "打开 VPN 面板"
+    },
+    {
+      "name": "appPolicy",
+      "value": "分应用代理"
+    },
+    {
+      "name": "policyHint",
+      "value": "每行一个鸿蒙包名。默认代理全部应用，FunClash 自身始终绕过。保存后下次启动 VPN 生效。"
+    },
+    {
+      "name": "onlyApps",
+      "value": "仅代理列表中的应用"
+    },
+    {
+      "name": "skipApps",
+      "value": "绕过列表中的应用"
+    },
+    {
+      "name": "policyError",
+      "value": "请检查包名、数量和存储状态。仅代理模式至少需要一个包名，不能填写 FunClash 自身。"
+    },
+    {
+      "name": "saveApps",
+      "value": "保存名单"
     }
   ]
 }

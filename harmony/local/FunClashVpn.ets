@@ -1,3 +1,4 @@
+import { readPolicy } from './PolicyStore';
 import { vpnExtension, VpnExtensionAbility } from '@kit.NetworkKit';
 import { Want } from '@kit.AbilityKit';
 import { startLocal, stopLocal, stopVpn, vpnWant } from './LocalHost';
@@ -26,8 +27,8 @@ export default class FunClashVpn extends VpnExtensionAbility {
 
   private async connect(): Promise<void> {
     try {
-      const connection = vpnExtension.createVpnConnection(this.context);
-      const fd = await connection.create({
+      const policy = readPolicy(this.context.filesDir);
+      const config: vpnExtension.VpnConfig = {
         addresses: [
           { address: { address: '198.18.0.1', family: 1 }, prefixLength: 30 },
           { address: { address: 'fdfe:dcba:9876::1', family: 2 }, prefixLength: 126 }
@@ -37,9 +38,21 @@ export default class FunClashVpn extends VpnExtensionAbility {
         mtu: 1400,
         isIPv4Accepted: true,
         isIPv6Accepted: true,
-        isBlocking: false,
-        blockedApplications: [vpnWant.bundleName!]
-      });
+        isBlocking: false
+      };
+      if (policy.only) {
+        config.trustedApplications = policy.names;
+      } else {
+        config.blockedApplications = [vpnWant.bundleName!].concat(policy.names);
+      }
+      const connection = vpnExtension.createVpnConnection(this.context);
+      let fd: number;
+      try {
+        fd = await connection.create(config);
+      } catch (error) {
+        await connection.destroy();
+        throw error;
+      }
       if (this.stopped) {
         await connection.destroy();
         return;

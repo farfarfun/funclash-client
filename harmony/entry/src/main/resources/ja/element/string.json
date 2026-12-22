@@ -75,6 +75,38 @@
     {
       "name": "cancelVpn",
       "value": "接続をキャンセル"
+    },
+    {
+      "name": "vpnActive",
+      "value": "VPN は接続中です。ホームに戻っても接続は継続します。"
+    },
+    {
+      "name": "viewVpn",
+      "value": "VPN パネルを開く"
+    },
+    {
+      "name": "appPolicy",
+      "value": "アプリ別 VPN"
+    },
+    {
+      "name": "policyHint",
+      "value": "HarmonyOS のバンドル名を 1 行に 1 件入力します。既定では FunClash 以外の全アプリが対象です。次回 VPN 起動時に反映されます。"
+    },
+    {
+      "name": "onlyApps",
+      "value": "リストのアプリのみ対象"
+    },
+    {
+      "name": "skipApps",
+      "value": "リストのアプリを除外"
+    },
+    {
+      "name": "policyError",
+      "value": "名前、件数、保存先を確認してください。対象指定時は 1 件以上必要です。FunClash は指定できません。"
+    },
+    {
+      "name": "saveApps",
+      "value": "リストを保存"
     }
   ]
 }
