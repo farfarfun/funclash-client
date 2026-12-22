@@ -121,9 +121,13 @@ class ProxiesAction extends _$ProxiesAction {
     return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
   }
 
+  int _groupRevision = 0;
+
   Future<void> updateGroups() async {
+    final revision = ++_groupRevision;
+    final profile = ref.read(currentProfileIdProvider);
     try {
-      ref.read(groupsProvider.notifier).value = await retry(
+      final groups = await retry<List<Group>>(
         task: () async {
           final sortType = ref.read(
             proxiesStyleSettingProvider.select((state) => state.sortType),
@@ -152,6 +156,11 @@ class ProxiesAction extends _$ProxiesAction {
         },
         retryIf: (res) => res.isEmpty,
       );
+      if (ref.mounted &&
+          revision == _groupRevision &&
+          profile == ref.read(currentProfileIdProvider)) {
+        ref.read(groupsProvider.notifier).value = groups;
+      }
     } catch (e) {
       // The Core failure path already runs inside the retry task above; a
       // throw here only means ref.read hit a disposed container or the

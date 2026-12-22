@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show mapEquals;
+
 class ProxySnapshot {
   Map<String, dynamic>? _data;
   int _generation = 0;
@@ -50,5 +52,47 @@ class ProxySnapshot {
       _data = next['revision'] is String ? next : null;
     }
     return next;
+  }
+}
+
+final class GroupCache<T> {
+  final _entries = Expando<({
+    Object sort,
+    Object? delays,
+    String url,
+    Map<String, String> selected,
+    Future<T> groups,
+  })>();
+
+  Future<T> resolve({
+    required Object data,
+    required Object sort,
+    required Object? delays,
+    required String url,
+    required Map<String, String> selected,
+    required Future<T> Function() build,
+  }) async {
+    final previous = _entries[data];
+    if (previous != null &&
+        previous.sort == sort &&
+        identical(previous.delays, delays) &&
+        previous.url == url &&
+        mapEquals(previous.selected, selected)) {
+      return previous.groups;
+    }
+    final groups = build();
+    _entries[data] = (
+      sort: sort,
+      delays: delays,
+      url: url,
+      selected: Map<String, String>.of(selected),
+      groups: groups,
+    );
+    try {
+      return await groups;
+    } catch (_) {
+      if (identical(_entries[data]?.groups, groups)) _entries[data] = null;
+      rethrow;
+    }
   }
 }

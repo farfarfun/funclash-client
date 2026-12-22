@@ -2,6 +2,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart';
 
 void main() {
+  test('reuse only matching snapshots and sort inputs', () async {
+    final cache = GroupCache<int>();
+    var count = 0;
+    final data = Object();
+    final delays = Object();
+    final selected = {'A': 'n1'};
+    Future<int> read({Object? source, Object? delay, String url = 'a', int sort = 0}) =>
+        cache.resolve(
+          data: source ?? data,
+          sort: sort,
+          delays: delay ?? delays,
+          url: url,
+          selected: selected,
+          build: () async => ++count,
+        );
+    expect(await Future.wait([read(), read()]), [1, 1]);
+    expect(await read(source: Object()), 2);
+    expect(await read(), 1);
+    selected['A'] = 'n2';
+    expect(await read(), 3);
+    expect(await read(delay: Object()), 4);
+    expect(await read(), 5);
+    expect(await read(url: 'b'), 6);
+    expect(await read(url: 'b', sort: 1), 7);
+  });
+
   test('unchanged responses require the matching topology and selection', () async {
     final snapshot = ProxySnapshot();
     final full = await snapshot.fetch((_) async => {

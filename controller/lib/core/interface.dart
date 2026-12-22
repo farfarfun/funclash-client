@@ -344,6 +344,7 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   final _snapshot = ProxySnapshot();
+  final _decoded = Expando<ProxiesData>();
 
   void clearProxySnapshot() => _snapshot.clear();
 
@@ -355,9 +356,8 @@ abstract class CoreHandlerInterface with CoreInterface {
         arguments: arguments,
       ),
     );
-    return data != null
-        ? ProxiesData.fromJson(data)
-        : const ProxiesData(proxies: {}, all: []);
+    if (data == null) return const ProxiesData(proxies: {}, all: []);
+    return _decoded[data] ??= ProxiesData.fromJson(data);
   }
 
   @override

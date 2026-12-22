@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:funclash_controller/common/proxy_snapshot.dart';
+
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/common/rust_runtime.dart';
 import 'package:funclash_controller/core/core.dart';
@@ -186,6 +188,8 @@ class CoreController {
     return result;
   }
 
+  final _groups = GroupCache<List<Group>>();
+
   Future<List<Group>> getProxiesGroups({
     required ProxiesSortType sortType,
     required DelayMap delayMap,
@@ -193,13 +197,21 @@ class CoreController {
     required String defaultTestUrl,
   }) async {
     final proxiesData = await _interface.getProxies();
-    return toGroupsTask(
-      ComputeGroupsState(
-        proxiesData: proxiesData,
-        sortType: sortType,
-        delayMap: delayMap,
-        selectedMap: selectedMap,
-        defaultTestUrl: defaultTestUrl,
+    final byDelay = sortType == ProxiesSortType.delay;
+    return _groups.resolve(
+      data: proxiesData,
+      sort: sortType,
+      delays: byDelay ? delayMap : null,
+      url: byDelay ? defaultTestUrl : '',
+      selected: byDelay ? selectedMap : const {},
+      build: () => toGroupsTask(
+        ComputeGroupsState(
+          proxiesData: proxiesData,
+          sortType: sortType,
+          delayMap: delayMap,
+          selectedMap: selectedMap,
+          defaultTestUrl: defaultTestUrl,
+        ),
       ),
     );
   }
