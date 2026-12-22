@@ -23,6 +23,26 @@
     {
       "name": "disconnect",
       "value": "断开"
+    },
+    {
+      "name": "local",
+      "value": "本机代理"
+    },
+    {
+      "name": "localInfo",
+      "value": "在手机或平板上管理订阅和节点。启动代理后，仅使用手动配置的代理端口，不接管全机流量。退出本机面板将停止服务。"
+    },
+    {
+      "name": "openLocal",
+      "value": "打开本机面板"
+    },
+    {
+      "name": "stopLocal",
+      "value": "停止并退出"
+    },
+    {
+      "name": "localError",
+      "value": "本机服务操作失败，请解锁设备后重试。"
     }
   ]
 }

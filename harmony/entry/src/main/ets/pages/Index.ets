@@ -1,5 +1,6 @@
 import { webview } from '@kit.ArkWeb';
-import { isPairingLink, panelPath } from './Panel';
+import { isPairingLink, localOrigin, panelPath } from './Panel';
+import { hasLocalHost, startLocal, stopLocal } from './LocalHost';
 import { url } from '@kit.ArkTS';
 
 function panelOrigin(link: string): string {
@@ -33,13 +34,61 @@ struct Index {
   @State invalid: boolean = false;
   private controller: webview.WebviewController = new webview.WebviewController();
 
-  private disconnect(): void {
+  @State local: boolean = false;
+  @State busy: boolean = false;
+  @State failed: boolean = false;
+  private leaving: boolean = false;
+
+  private async openLocal(): Promise<void> {
+    if (this.busy || this.origin) return;
+    this.busy = true;
+    this.failed = false;
+    this.invalid = false;
+    try {
+      const link = await startLocal(this.getUIContext().getHostContext()!.filesDir + '/service');
+      const origin = localOrigin(link);
+      if (this.leaving || !origin) {
+        await stopLocal();
+        this.failed = true;
+        return;
+      }
+      this.local = true;
+      this.link = link;
+      this.origin = origin;
+    } catch {
+      this.failed = true;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.leaving = true;
+    if (this.local && !this.busy) this.disconnect();
+  }
+
+  private async disconnect(): Promise<void> {
+    if (this.busy) return;
+    if (this.local) {
+      this.busy = true;
+      try {
+        await stopLocal();
+        this.local = false;
+      } catch {
+        this.failed = true;
+        return;
+      } finally {
+        this.busy = false;
+      }
+    }
+    this.failed = false;
     this.origin = '';
     this.link = '';
     this.invalid = false;
   }
 
   onBackPress(): boolean {
+    if (this.busy) return true;
     if (!this.origin) return false;
     this.disconnect();
     return true;
@@ -66,9 +115,13 @@ struct Index {
     Column() {
       if (this.origin) {
         Row() {
-          Text(this.origin).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Button($r('app.string.disconnect')).onClick(() => this.disconnect())
+          Text(this.local ? $r('app.string.local') : this.origin).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          Button(this.local ? $r('app.string.stopLocal') : $r('app.string.disconnect'))
+            .enabled(!this.busy).onClick(() => { this.disconnect(); })
         }.padding(12).width('100%')
+        if (this.failed) {
+          Text($r('app.string.localError')).fontColor('#B3261E')
+        }
         Web({ src: this.link, controller: this.controller, incognitoMode: true })
           .javaScriptAccess(true)
           .domStorageAccess(true)
@@ -82,6 +135,16 @@ struct Index {
           Column({ space: 18 }) {
             Image($r('app.media.icon')).width(74).height(74)
             Text('FunClash').fontSize(32).fontWeight(FontWeight.Bold)
+            if (hasLocalHost) {
+              Text($r('app.string.local')).fontSize(22).fontWeight(FontWeight.Medium)
+              Text($r('app.string.localInfo')).fontSize(16).lineHeight(25)
+              Button($r('app.string.openLocal')).width('100%').height(48).backgroundColor('#864877')
+                .enabled(!this.busy).onClick(() => { this.openLocal(); })
+              if (this.failed) {
+                Text($r('app.string.localError')).fontColor('#B3261E')
+              }
+              Divider()
+            }
             Text($r('app.string.remote')).fontSize(22).fontWeight(FontWeight.Medium)
             Text($r('app.string.instructions')).fontSize(16).lineHeight(25)
             TextInput({ text: this.link, placeholder: $r('app.string.address') })
@@ -96,8 +159,9 @@ struct Index {
               Text($r('app.string.invalid')).fontColor('#B3261E')
             }
             Button($r('app.string.connect')).width('100%').height(48).backgroundColor('#864877')
-              .enabled(this.link.length > 0)
+              .enabled(!this.busy && this.link.length > 0)
               .onClick(() => {
+                this.failed = false;
                 const origin = panelOrigin(this.link);
                 if (origin) this.link = origin + '/' + this.link.substring(this.link.indexOf('#'));
                 this.origin = origin;

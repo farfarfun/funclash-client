@@ -1,0 +1,55 @@
+import { asset } from '@kit.AssetStoreKit';
+import { cryptoFramework } from '@kit.CryptoArchitectureKit';
+import { taskpool, util } from '@kit.ArkTS';
+import host from 'libfunclash.so';
+
+export const hasLocalHost: boolean = true;
+
+async function vaultKey(): Promise<Uint8Array> {
+  const alias = new util.TextEncoder().encodeInto('funclash.profile.v1');
+  const query: asset.AssetMap = new Map();
+  query.set(asset.Tag.ALIAS, alias);
+  query.set(asset.Tag.RETURN_TYPE, asset.ReturnType.ALL);
+  try {
+    const rows = await asset.query(query);
+    const key = rows[0].get(asset.Tag.SECRET) as Uint8Array;
+    if (key.length !== 32) throw new Error('Invalid key');
+    return key;
+  } catch (error) {
+    if (error.code !== asset.ErrorCode.NOT_FOUND) throw error;
+  }
+  const key = (await cryptoFramework.createRandom().generateRandom(32)).data;
+  const entry: asset.AssetMap = new Map();
+  entry.set(asset.Tag.ALIAS, alias);
+  entry.set(asset.Tag.SECRET, key);
+  entry.set(asset.Tag.ACCESSIBILITY, asset.Accessibility.DEVICE_UNLOCKED);
+  await asset.add(entry);
+  return key;
+}
+
+@Concurrent
+function startWorker(path: string, key: Uint8Array): string {
+  try {
+    return host.open(path, key);
+  } finally {
+    key.fill(0);
+  }
+}
+
+@Concurrent
+function stopWorker(): void {
+  host.close();
+}
+
+export async function startLocal(path: string): Promise<string> {
+  const key = await vaultKey();
+  try {
+    return await taskpool.execute(startWorker, path, key) as string;
+  } finally {
+    key.fill(0);
+  }
+}
+
+export async function stopLocal(): Promise<void> {
+  await taskpool.execute(stopWorker);
+}

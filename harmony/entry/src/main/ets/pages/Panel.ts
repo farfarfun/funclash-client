@@ -14,3 +14,9 @@ export function panelPath(origin: string, address: string): string {
     return '';
   }
 }
+
+export function localOrigin(link: string): string {
+  const match = /^http:\/\/127\.0\.0\.1:([1-9][0-9]{0,4})\/#token=[a-zA-Z0-9_-]{43}$/.exec(link);
+  if (!match || Number(match[1]) > 65535) return '';
+  return 'http://127.0.0.1:' + match[1];
+}

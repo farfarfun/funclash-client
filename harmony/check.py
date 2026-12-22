@@ -1,9 +1,12 @@
 """Validate the unsigned HarmonyOS package on the runner."""
 import json
+import sys
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZipFile
 
+mode = sys.argv[1] if len(sys.argv) > 1 else 'panel'
+assert mode in ('local', 'panel')
 root = Path(__file__).parent
 resources = root / 'entry/src/main/resources'
 locales = [json.loads((resources / locale / 'element/string.json').read_text())['string']
@@ -27,8 +30,15 @@ with ZipFile(BytesIO(package)) as archive:
     assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
     for file in ('index.html', 'LICENSE', 'main.dart.js', 'canvaskit/canvaskit.wasm'):
         assert archive.getinfo('resources/rawfile/panel/' + file).file_size > 0
+    native = {n for n in archive.namelist() if n.endswith('.so')}
+    expected = {'libs/arm64-v8a/libfunclash.so', 'libs/arm64-v8a/libfunclash_api.so'}
+    assert native == (expected if mode == 'local' else set()), native
+    for name in native:
+        with archive.open(name) as library:
+            header = library.read(20)
+            assert header[:6] == b'\x7fELF\x02\x01' and header[18:20] == b'\xb7\x00'
     assert archive.getinfo('ets/modules.abc').file_size > 0
     assert not any(n.lower().endswith(('.p12', '.p7b', '.key', '.map', '.dart', '.rs')) for n in archive.namelist())
 out = Path('dist')
 out.mkdir(exist_ok=True)
-(out / f"FunClash-{module['app']['versionName']}-harmony-panel-unsigned.hap").write_bytes(package)
+(out / f"FunClash-{module['app']['versionName']}-harmony-{mode}-unsigned.hap").write_bytes(package)

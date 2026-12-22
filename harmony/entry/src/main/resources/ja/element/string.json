@@ -23,6 +23,26 @@
     {
       "name": "disconnect",
       "value": "切断"
+    },
+    {
+      "name": "local",
+      "value": "端末内プロキシ"
+    },
+    {
+      "name": "localInfo",
+      "value": "この端末でサブスクリプションとノードを管理します。プロキシポートを指定したアプリのみが対象です。パネルを閉じるとサービスが停止します。"
+    },
+    {
+      "name": "openLocal",
+      "value": "端末のパネルを開く"
+    },
+    {
+      "name": "stopLocal",
+      "value": "停止して終了"
+    },
+    {
+      "name": "localError",
+      "value": "操作に失敗しました。端末のロックを解除して再試行してください。"
     }
   ]
 }

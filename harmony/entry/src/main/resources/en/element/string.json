@@ -23,6 +23,26 @@
     {
       "name": "disconnect",
       "value": "Disconnect"
+    },
+    {
+      "name": "local",
+      "value": "Local proxy"
+    },
+    {
+      "name": "localInfo",
+      "value": "Manage subscriptions and nodes on this device. Only apps configured to use the proxy port are routed. Leaving this panel stops the service."
+    },
+    {
+      "name": "openLocal",
+      "value": "Open local panel"
+    },
+    {
+      "name": "stopLocal",
+      "value": "Stop and exit"
+    },
+    {
+      "name": "localError",
+      "value": "Local service failed. Unlock the device and retry."
     }
   ]
 }

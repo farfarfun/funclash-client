@@ -49,22 +49,7 @@ jobs:
           name: panel
           path: harmony/entry/src/main/resources/rawfile/panel
       - name: Assemble release HAP with embedded panel
-        run: |
-          node --experimental-strip-types harmony/paths.test.mjs
-          IFS=+ read -r version code <<< "$(yq -r .version pubspec.yaml)"
-          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $code =~ ^[1-9][0-9]*$ ]]
-          jq --arg version "$version" --argjson code "$code" '.app.versionName=$version | .app.versionCode=$code' \
-            harmony/AppScope/app.json5 > "$RUNNER_TEMP/app.json5"
-          mv "$RUNNER_TEMP/app.json5" harmony/AppScope/app.json5
-          cp controller/web/icons/Icon-512.png harmony/AppScope/resources/base/media/icon.png
-          docker run --rm -v "$PWD/harmony:/workspace" ghcr.io/dalongzhuazi/harmonyos-ci@sha256:07433d62987065c0423025abeeb9ae35eabd21f7394b109ae6c9d74e679c41b1 bash -ec '
-            ohpm install --all
-            hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon'
-          python3 harmony/check.py
-          cd dist
-          test -s "FunClash-$version-harmony-panel-unsigned.hap"
-          sha256sum *.hap > SHA256SUMS
-          sha256sum -c SHA256SUMS
+        run: bash harmony/assemble.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: FunClash-HarmonyOS-unsigned
