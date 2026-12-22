@@ -2,6 +2,19 @@ import 'package:funclash/common/search.dart';
 import 'package:test/test.dart';
 
 void main() {
+  test('only narrows the same immutable group and restores deleted terms', () {
+    final filter = SearchRefinement<String>((name) => [name]);
+    final owner = Object();
+    final rows = ['hk 1', 'hk 2', 'jp'];
+    final matches = filter.filter(owner, rows, SearchQuery('HK'));
+    expect(matches, ['hk 1', 'hk 2']);
+    expect(filter.filter(owner, rows, SearchQuery(' hk ')), same(matches));
+    expect(filter.filter(owner, rows, SearchQuery('hk 1')), ['hk 1']);
+    expect(filter.filter(owner, rows, SearchQuery('hk')), matches);
+    expect(filter.filter(Object(), ['hk 3'], SearchQuery('hk')), ['hk 3']);
+    expect(filter.filter(owner, rows, SearchQuery('')), same(rows));
+  });
+
   group('SearchQuery', () {
     test('blank text is an empty query that matches everything', () {
       final query = SearchQuery('  \t ');

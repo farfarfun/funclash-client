@@ -14,7 +14,12 @@ GroupsState currentGroupsState(Ref ref) {
   return GroupsState(value: shown.map(_withoutSelection).toList());
 }
 
-Group _withoutSelection(Group group) {
+final _visibleGroups = Expando<Group>();
+
+Group _withoutSelection(Group group) =>
+    _visibleGroups[group] ??= _stripSelections(group);
+
+Group _stripSelections(Group group) {
   final all = group.all.any(_hasSelection)
       ? [
           for (final proxy in group.all)
@@ -108,32 +113,26 @@ final favoriteScopeProvider = Provider<String>((ref) {
   return 'native:$id';
 });
 
-final _proxySearchTexts = Expando<String>();
+final _proxySearch = SearchRefinement<Proxy>((proxy) => proxy.searchFields);
 
 @riverpod
 GroupsState filterGroupsState(Ref ref, String query) {
   final currentGroups = ref.watch(visibleGroupsStateProvider);
   final searchQuery = SearchQuery(query);
-  final favorites = ref.watch(nodeFavorites(ref.watch(favoriteScopeProvider)));
-  if (searchQuery.isEmpty && !favorites.only) {
-    return currentGroups;
+  final favorites = ref.watch(
+    nodeFavorites(ref.watch(favoriteScopeProvider)).select(
+      (state) => state.only ? state.names : null,
+    ),
+  );
+  if (searchQuery.isEmpty && favorites == null) return currentGroups;
+  final groups = <Group>[];
+  for (final group in currentGroups.value) {
+    final matches = _proxySearch.filter(group, group.all, searchQuery);
+    final visible = favorites == null
+        ? matches
+        : matches.where((node) => favorites.contains(node.name)).toList();
+    if (visible.isNotEmpty) groups.add(group.copyWith(all: visible));
   }
-  final groups = currentGroups.value
-      .map((group) {
-        return group.copyWith(
-          all: (favorites.only
-                  ? group.all.where((node) => favorites.names.contains(node.name))
-                  : group.all)
-              .whereMatches(
-                searchQuery,
-                (proxy) => proxy.searchFields,
-                texts: _proxySearchTexts,
-              )
-              .toList(),
-        );
-      })
-      .where((group) => group.all.isNotEmpty)
-      .toList();
   return currentGroups.copyWith(value: groups);
 }
 
@@ -199,15 +198,9 @@ ProxyGroupSelectorState proxyGroupSelectorState(
     ),
   );
   final sortNum = ref.watch(sortNumProvider);
-  final proxies =
-      group?.all
-          .whereMatches(
-            SearchQuery(query),
-            (proxy) => proxy.searchFields,
-            texts: _proxySearchTexts,
-          )
-          .toList() ??
-      [];
+  final proxies = group == null
+      ? const <Proxy>[]
+      : _proxySearch.filter(group, group.all, SearchQuery(query));
   return ProxyGroupSelectorState(
     testUrl: group?.testUrl,
     proxiesSortType: proxiesStyle.sortType,
@@ -220,7 +213,7 @@ ProxyGroupSelectorState proxyGroupSelectorState(
 
 @riverpod
 String realTestUrl(Ref ref, [String? testUrl]) {
-  final currentTestUrl = ref.watch(appSettingProvider).testUrl;
+  final currentTestUrl = ref.watch(appSettingProvider.select((s) => s.testUrl));
   return testUrl.takeFirstValid([currentTestUrl]);
 }
 
@@ -266,16 +259,16 @@ Set<String> unfoldSet(Ref ref) {
   return unfoldSet;
 }
 
-@riverpod
-SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) {
-  final groups = ref.watch(groupsProvider);
-  final selectedMap = ref.watch(selectedMapProvider);
-  return computeRealSelectedProxyState(
-    proxyName,
-    groups: groups,
-    selectedMap: selectedMap,
+final _resolverProvider = Provider.autoDispose<SelectedProxyResolver>((ref) {
+  return SelectedProxyResolver(
+    groups: ref.watch(groupsProvider),
+    selectedMap: ref.watch(selectedMapProvider),
   );
-}
+});
+
+@riverpod
+SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) =>
+    ref.watch(_resolverProvider.select((resolver) => resolver.stateOf(proxyName)));
 
 @riverpod
 String? proxyName(Ref ref, String groupName) {
@@ -289,23 +282,22 @@ String? proxyName(Ref ref, String groupName) {
 String? selectedProxyName(Ref ref, String groupName) {
   final proxyName = ref.watch(proxyNameProvider(groupName));
   final group = ref.watch(
-    groupsProvider.select((state) => state.getGroup(groupName)),
+    _resolverProvider.select((resolver) => resolver.groupOf(groupName)),
   );
   return group?.getCurrentSelectedName(proxyName ?? '');
 }
 
+final _groupTypes = GroupType.values.map((type) => type.name).toSet();
+
 @riverpod
 String proxyDesc(Ref ref, Proxy proxy) {
-  final groupTypeNamesList = GroupType.values.map((e) => e.name).toList();
-  if (!groupTypeNamesList.contains(proxy.type)) {
-    return proxy.type;
-  } else {
-    final groups = ref.watch(groupsProvider);
-    final index = groups.indexWhere((element) => element.name == proxy.name);
-    if (index == -1) return proxy.type;
-    final state = ref.watch(realSelectedProxyStateProvider(proxy.name));
-    return "${proxy.type}(${state.proxyName.isNotEmpty ? state.proxyName : '*'})";
-  }
+  if (!_groupTypes.contains(proxy.type)) return proxy.type;
+  final exists = ref.watch(
+    _resolverProvider.select((resolver) => resolver.groupOf(proxy.name) != null),
+  );
+  if (!exists) return proxy.type;
+  final state = ref.watch(realSelectedProxyStateProvider(proxy.name));
+  return '${proxy.type}(${state.proxyName.isNotEmpty ? state.proxyName : '*'})';
 }
 
 @riverpod

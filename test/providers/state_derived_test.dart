@@ -419,6 +419,9 @@ void main() {
 
     expect(names('trojan'), ['HK 02', 'JP 01']);
     expect(names('hk TROJAN'), ['HK 02']);
+    expect(names('tro'), ['HK 02', 'JP 01']);
+    expect(names('jp'), ['JP 01']);
+    expect(names('hk'), ['HK 01', 'HK 02']);
     expect(container.read(filterGroupsStateProvider('hk jp')).value, isEmpty);
   });
 

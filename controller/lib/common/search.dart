@@ -58,3 +58,26 @@ bool _isExpandoKey(Object? item) {
       item is! bool &&
       item is! Record;
 }
+
+final class SearchRefinement<T extends Object> {
+  final _texts = Expando<String>();
+  final _last = Expando<({String query, List<T> rows})>();
+  final Iterable<String?> Function(T) fields;
+
+  SearchRefinement(this.fields);
+
+  List<T> filter(Object owner, List<T> rows, SearchQuery query) {
+    if (query.isEmpty) return rows;
+    final previous = _last[owner];
+    final text = query.terms.join(' ');
+    if (previous != null && previous.query == text) return previous.rows;
+    final source = previous != null && text.startsWith(previous.query)
+        ? previous.rows
+        : rows;
+    final result = source
+        .whereMatches(query, fields, texts: _texts)
+        .toList(growable: false);
+    _last[owner] = (query: text, rows: result);
+    return result;
+  }
+}
