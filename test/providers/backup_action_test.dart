@@ -428,7 +428,14 @@ void main() {
       );
     });
 
-    test('rows that fail to restore take their files back out', () async {
+    test('failed restore keeps original rows and files after reopening', () async {
+      final store = File(join(home.path, 'rollback.sqlite'));
+      await testDatabase.close();
+      testDatabase = Database(NativeDatabase(store));
+      database = testDatabase;
+      await testDatabase.profilesDao.putAll([
+        _profile(41, 'Original').toCompanion(0),
+      ]);
       final replaced = File(await appPath.getProfilePath('41'))
         ..createSync(recursive: true)
         ..writeAsStringSync('current');
@@ -454,6 +461,12 @@ void main() {
         throwsA(anything),
       );
 
+      await testDatabase.close();
+      testDatabase = Database(NativeDatabase(store));
+      database = testDatabase;
+      final stored = await testDatabase.profilesDao.query().get();
+      expect(stored.single.id, 41);
+      expect(stored.single.label, 'Original');
       expect(replaced.readAsStringSync(), 'current');
       expect(added.existsSync(), isFalse);
     });
