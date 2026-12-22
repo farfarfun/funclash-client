@@ -63,6 +63,42 @@ void main() {
   }, skip: !Platform.isLinux);
 
 
+  test('restart releases only an abandoned, matching Linux proxy', () async {
+    final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = listener.port;
+    List<String>? record;
+    final writes = <String>[];
+    Proxy session() => Proxy(
+      readRecord: () async => record,
+      saveRecord: (value) async => record = value,
+      executableChecker: (name) async => name == 'gsettings',
+      processRunner: (_, args, {runInShell = false}) async {
+        if (args.first == 'set') writes.add(args.last);
+        return ProcessResult(0, 0, switch (args.last) {
+          'mode' => "'manual'",
+          'host' => "'127.0.0.1'",
+          'port' => '$port',
+          _ => '',
+        }, '');
+      },
+    );
+    try {
+      expect(await session().startProxy(port), isTrue);
+      expect(record, ['linux', '$port', 'gnome']);
+      writes.clear();
+      expect(await session().stopProxy(), isTrue);
+      expect(writes, isEmpty);
+      expect(record, isNull);
+      expect(await session().startProxy(port), isTrue);
+    } finally {
+      await listener.close();
+    }
+    writes.clear();
+    expect(await session().stopProxy(), isTrue);
+    expect(writes, ['none']);
+    expect(record, isNull);
+  }, skip: !Platform.isLinux);
+
   test('an idle Linux session never disables a pre-existing proxy', () async {
     final proxy = LinuxProxy(
       commandRunner: ProxyCommandRunner((_, args, {runInShell = false}) async {
@@ -111,6 +147,9 @@ void main() {
     );
     await proxy.start(7890, []);
     expect(await proxy.stop(), isTrue);
+    expect(disabled, ['-setsecurewebproxystate', '-setsocksfirewallproxystate']);
+    disabled.clear();
+    expect(await proxy.recover(7890, ['Wi-Fi']), isTrue);
     expect(disabled, ['-setsecurewebproxystate', '-setsocksfirewallproxystate']);
   });
 }

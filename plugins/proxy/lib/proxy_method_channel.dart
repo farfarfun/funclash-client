@@ -20,6 +20,10 @@ class MethodChannelProxy extends ProxyPlatform {
   }
 
   @override
+  Future<bool> recoverProxy(int port) async =>
+      await methodChannel.invokeMethod<bool>('RecoverProxy', port) ?? false;
+
+  @override
   Future<bool> stopProxy() async {
     return await methodChannel.invokeMethod<bool>(_stopProxyMethod) ?? false;
   }

@@ -474,6 +474,17 @@ USB 10/100/1000 LAN
       });
     });
 
+    test('recovery passes only the recorded port to Windows', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(proxy.methodChannel, (call) async {
+            expect(call.method, 'RecoverProxy');
+            expect(call.arguments, 7891);
+            return true;
+          });
+
+      expect(await proxy.recoverProxy(7891), isTrue);
+    });
+
     test('maps a null native response to false', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(proxy.methodChannel, (_) async => null);

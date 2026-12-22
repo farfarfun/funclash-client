@@ -23,6 +23,17 @@ class MacosProxy {
     return true;
   }
 
+  Iterable<String> get services => _ports.keys;
+
+  Future<bool> recover(int port, List<String> recorded) async {
+    final current = await _networkServices();
+    if (current.isEmpty) return false;
+    for (final service in current.where(recorded.contains)) {
+      _ports[service] = port;
+    }
+    return stop();
+  }
+
   Future<bool> stop() async {
     var success = true;
     for (final service in _ports.keys.toList()) {

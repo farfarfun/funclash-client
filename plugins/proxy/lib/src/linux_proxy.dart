@@ -15,6 +15,7 @@ class LinuxProxy {
   final ProxyExecutableChecker _executableChecker;
   List<ProxyCommand>? _applied;
   late List<ProxyCommand> _stop;
+  late LinuxProxyBackend backend;
 
   LinuxProxy({
     required ProxyCommandRunner commandRunner,
@@ -27,7 +28,22 @@ class LinuxProxy {
     List<String> bypassDomain, {
     required String? desktop,
     required String? homeDir,
-  }) async {
+  }) => _configure(port, bypassDomain, desktop, homeDir, null);
+
+  Future<bool> recover(int port, String backend) async {
+    final desktop = Platform.environment['XDG_CURRENT_DESKTOP'];
+    final home = Platform.environment['HOME'];
+    if (!await _configure(port, const [], desktop, home, backend)) return false;
+    return stop(desktop: desktop, homeDir: home);
+  }
+
+  Future<bool> _configure(
+    int port,
+    List<String> bypassDomain,
+    String? desktop,
+    String? homeDir,
+    String? recoverBackend,
+  ) async {
     if (homeDir == null || homeDir.isEmpty) {
       return false;
     }
@@ -35,6 +51,8 @@ class LinuxProxy {
     if (selection == null) {
       return false;
     }
+    backend = selection.backend;
+    if (recoverBackend != null && recoverBackend != backend.name) return false;
     final commands = LinuxProxyCommands.buildStartForBackend(
       port: port,
       bypassDomain: bypassDomain,
@@ -42,7 +60,9 @@ class LinuxProxy {
       backend: selection.backend,
       kdeConfigWriter: selection.executable,
     );
-    if (!await _commandRunner.run(commands)) return false;
+    if (recoverBackend == null && !await _commandRunner.run(commands)) {
+      return false;
+    }
     _applied = commands;
     _stop = LinuxProxyCommands.buildStopForBackend(
       homeDir: homeDir,

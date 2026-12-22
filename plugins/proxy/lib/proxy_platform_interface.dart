@@ -20,6 +20,8 @@ abstract class ProxyPlatform extends PlatformInterface {
     throw UnimplementedError('startProxy() has not been implemented.');
   }
 
+  Future<bool> recoverProxy(int port) async => false;
+
   Future<bool> stopProxy() {
     throw UnimplementedError('stopProxy() has not been implemented.');
   }

@@ -399,6 +399,16 @@ namespace proxy
       if (stopped) applied_port_.reset();
       result->Success(stopped);
     }
+    else if (method_call.method_name() == "RecoverProxy")
+    {
+      const auto* port = std::get_if<int>(method_call.arguments());
+      if (!port || *port < kMinProxyPort || *port > kMaxProxyPort || applied_port_)
+      {
+        result->Success(false);
+        return;
+      }
+      result->Success(IsPortListening(*port) || ClearProxy(*port));
+    }
     else if (method_call.method_name() == "StartProxy")
     {
       auto *arguments = std::get_if<flutter::EncodableMap>(method_call.arguments());
