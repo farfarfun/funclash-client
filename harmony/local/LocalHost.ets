@@ -1,3 +1,4 @@
+import { fileIo } from '@kit.CoreFileKit';
 import { asset } from '@kit.AssetStoreKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { taskpool, util } from '@kit.ArkTS';
@@ -5,7 +6,7 @@ import host from 'libfunclash.so';
 
 export const hasLocalHost: boolean = true;
 
-async function vaultKey(): Promise<Uint8Array> {
+async function vaultKey(path: string): Promise<Uint8Array> {
   const alias = new util.TextEncoder().encodeInto('funclash.profile.v1');
   const query: asset.AssetMap = new Map();
   query.set(asset.Tag.ALIAS, alias);
@@ -16,7 +17,9 @@ async function vaultKey(): Promise<Uint8Array> {
     if (key.length !== 32) throw new Error('Invalid key');
     return key;
   } catch (error) {
-    if (error.code !== asset.ErrorCode.NOT_FOUND) throw error;
+    if (error.code !== asset.ErrorCode.NOT_FOUND || fileIo.accessSync(path + '/profiles.enc')) {
+      throw new Error('Profile key unavailable');
+    }
   }
   const key = (await cryptoFramework.createRandom().generateRandom(32)).data;
   const entry: asset.AssetMap = new Map();
@@ -42,7 +45,7 @@ function stopWorker(): void {
 }
 
 export async function startLocal(path: string): Promise<string> {
-  const key = await vaultKey();
+  const key = await vaultKey(path);
   try {
     return await taskpool.execute(startWorker, path, key) as string;
   } finally {
