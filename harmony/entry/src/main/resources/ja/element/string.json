@@ -179,6 +179,18 @@
     {
       "name": "allAppsHint",
       "value": "FunClash 以外のすべてのアプリが VPN を使用します。両方のリストは保持されます。"
+    },
+    {
+      "name": "restartNotice",
+      "value": "再起動すると現在の接続が切れます。"
+    },
+    {
+      "name": "applyVpn",
+      "value": "VPN を再起動して適用"
+    },
+    {
+      "name": "hideRemote",
+      "value": "リモート管理を閉じる"
     }
   ]
 }

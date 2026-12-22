@@ -179,6 +179,18 @@
     {
       "name": "allAppsHint",
       "value": "All apps except FunClash use the VPN. Both lists are kept."
+    },
+    {
+      "name": "restartNotice",
+      "value": "Restarting disconnects current sessions."
+    },
+    {
+      "name": "applyVpn",
+      "value": "Restart VPN and apply"
+    },
+    {
+      "name": "hideRemote",
+      "value": "Hide remote management"
     }
   ]
 }

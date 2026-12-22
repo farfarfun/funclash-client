@@ -51,6 +51,7 @@ struct Index {
   @State editing: boolean = false;
   @State cancelPolicy: boolean = false;
   @State policySaved: boolean = false;
+  @State remoteExpanded: boolean = false;
   @State interrupted: boolean = false;
   private visible: boolean = false;
   private generation: number = 0;
@@ -120,7 +121,8 @@ struct Index {
     return this.getUIContext().getHostContext()!.filesDir + '/service';
   }
 
-  private async openVpn(): Promise<void> {
+  private async openVpn(restart: boolean = false): Promise<void> {
+    if (restart && (!this.active || !this.policySaved || this.origin)) return;
     if (this.busy || this.leaving || (this.origin && !this.local)) return;
     if (this.local) {
       this.checkSetup();
@@ -143,6 +145,18 @@ struct Index {
         this.active = false;
         this.interrupted = true;
         return;
+      }
+      if (restart) {
+        if (!localOrigin(link) || this.leaving || this.cancelled || !this.visible) return;
+        const previous = link;
+        await stopVpn();
+        this.active = false;
+        for (let i = 0; i < 25 && link === previous; i++) {
+          if (this.cancelled || this.leaving || !this.visible) return;
+          await new Promise<void>((resolve) => { setTimeout(resolve, 200); });
+          link = await vpnPanel(path);
+        }
+        if (link || !this.visible) throw new Error('VPN still active');
       }
       if (!link && !this.leaving && !this.cancelled) {
         await requestVpn(path);
@@ -248,6 +262,12 @@ struct Index {
       this.cancelPolicy = !this.cancelPolicy;
       return true;
     }
+    if (!this.origin && this.remoteExpanded) {
+      this.remoteExpanded = false;
+      this.invalid = false;
+      this.link = '';
+      return true;
+    }
     if (!this.origin) return false;
     if (this.vpn) {
       this.clearPanel();
@@ -331,11 +351,14 @@ struct Index {
               }
               Button($r('app.string.appPolicy')).enabled(!this.busy).onClick(() => {
                 this.cancelPolicy = false;
-                this.policySaved = false;
                 this.editing = true;
               })
               if (this.policySaved) {
                 Text($r('app.string.savedApps')).fontSize(14)
+                if (this.active && !this.busy) {
+                  Text($r('app.string.restartNotice')).fontSize(14)
+                  Button($r('app.string.applyVpn')).onClick(() => { this.openVpn(true); })
+                }
               }
               if (!this.setup && !this.active) {
                 Divider()
@@ -349,28 +372,39 @@ struct Index {
               }
               Divider()
             }
-            Text($r('app.string.remote')).fontSize(22).fontWeight(FontWeight.Medium)
-            Text($r('app.string.instructions')).fontSize(16).lineHeight(25)
-            TextInput({ text: this.link, placeholder: $r('app.string.address') })
-              .type(InputType.Password)
-              .showPasswordIcon(false)
-              .maxLength(2048)
-              .onChange((value: string) => {
-                this.link = value.trim();
-                this.invalid = false;
-              })
-            if (this.invalid) {
-              Text($r('app.string.invalid')).fontColor('#B3261E')
+            if (hasLocalHost) {
+              Button(this.remoteExpanded ? $r('app.string.hideRemote') : $r('app.string.remote'))
+                .enabled(!this.busy).onClick(() => {
+                  this.remoteExpanded = !this.remoteExpanded;
+                  this.invalid = false;
+                  this.link = '';
+                })
+            } else {
+              Text($r('app.string.remote')).fontSize(22).fontWeight(FontWeight.Medium)
             }
-            Button($r('app.string.connect')).width('100%').height(48).backgroundColor('#864877')
-              .enabled(!this.busy && this.link.length > 0)
-              .onClick(() => {
-                this.failed = false;
-                const origin = panelOrigin(this.link);
-                if (origin) this.link = origin + '/' + this.link.substring(this.link.indexOf('#'));
-                this.origin = origin;
-                this.invalid = this.origin.length === 0;
-              })
+            if (!hasLocalHost || this.remoteExpanded) {
+              Text($r('app.string.instructions')).fontSize(16).lineHeight(25)
+              TextInput({ text: this.link, placeholder: $r('app.string.address') })
+                .type(InputType.Password)
+                .showPasswordIcon(false)
+                .maxLength(2048)
+                .onChange((value: string) => {
+                  this.link = value.trim();
+                  this.invalid = false;
+                })
+              if (this.invalid) {
+                Text($r('app.string.invalid')).fontColor('#B3261E')
+              }
+              Button($r('app.string.connect')).width('100%').height(48).backgroundColor('#864877')
+                .enabled(!this.busy && this.link.length > 0)
+                .onClick(() => {
+                  this.failed = false;
+                  const origin = panelOrigin(this.link);
+                  if (origin) this.link = origin + '/' + this.link.substring(this.link.indexOf('#'));
+                  this.origin = origin;
+                  this.invalid = this.origin.length === 0;
+                })
+            }
           }.width('100%').constraintSize({ maxWidth: 520 }).padding(28)
         }.layoutWeight(1)
       }

@@ -179,6 +179,18 @@
     {
       "name": "allAppsHint",
       "value": "除 FunClash 自身外，全部应用的流量交给 VPN 处理。已保存的两份名单将保留。"
+    },
+    {
+      "name": "restartNotice",
+      "value": "重启会断开当前连接。"
+    },
+    {
+      "name": "applyVpn",
+      "value": "重启 VPN 并应用"
+    },
+    {
+      "name": "hideRemote",
+      "value": "收起远程管理"
     }
   ]
 }
