@@ -33,7 +33,7 @@ void main() {
         appName: 'FunClash',
         packageName: 'com.farfarfun.funclash',
         version: '3.0.17',
-        buildNumber: '2026122202',
+        buildNumber: '2026122203',
         buildSignature: '',
       );
       await tester.pumpWidget(
