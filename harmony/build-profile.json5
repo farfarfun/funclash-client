@@ -3,6 +3,7 @@
     "signingConfigs": [],
     "products": [{
       "name": "default",
+      "targetSdkVersion": "26.0.0(26)",
       "compatibleSdkVersion": "5.0.0(12)",
       "runtimeOS": "HarmonyOS"
     }],

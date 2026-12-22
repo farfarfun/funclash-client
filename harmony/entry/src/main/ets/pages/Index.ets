@@ -1,10 +1,9 @@
 import { webview } from '@kit.ArkWeb';
+import { isPairingLink, panelPath } from './Panel';
 import { url } from '@kit.ArkTS';
 
 function panelOrigin(link: string): string {
-  if (!/^https:\/\/[a-zA-Z0-9.\-\[\]:]+\/?#token=[a-zA-Z0-9_-]+$/.test(link)) {
-    return '';
-  }
+  if (!isPairingLink(link)) return '';
   try {
     const address = url.URL.parseURL(link);
     return address.origin;
@@ -49,15 +48,8 @@ struct Index {
   private resource(request: WebResourceRequest): WebResourceResponse {
     const address = request.getRequestUrl();
     const response = new WebResourceResponse();
-    const relative = address.substring(this.origin.length + 1).split(/[?#]/)[0];
-    let path = 'index.html';
-    try {
-      if (relative.length > 0) path = decodeURIComponent(relative);
-    } catch {
-      path = '';
-    }
-    if (!path || !address.startsWith(this.origin + '/') || path.includes('..') ||
-      path.startsWith('/') || path.includes('\\') || path.includes('\u0000')) {
+    const path = panelPath(this.origin, address);
+    if (!path) {
       response.setResponseCode(403);
       response.setReasonMessage('Forbidden');
       response.setResponseData('');
