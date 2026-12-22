@@ -103,6 +103,7 @@ flutter:
       platforms: [ linux, macos, windows ]
     - path: assets/data/
       platforms: [ android, linux, macos, windows ]
+    - controller/NOTICE
     - assets/fonts/
     - assets/images/
     - assets/images/avatar/
