@@ -38,7 +38,8 @@ with ZipFile(BytesIO(package)) as archive:
         assert source[role] == '$media:' + role
         png = archive.read(media + role + '.png')
         assert png.startswith(b'\x89PNG\r\n\x1a\n')
-        assert struct.unpack('>II', png[16:24]) == (1024, 1024)
+        size = struct.unpack('>II', png[16:24])
+        assert size == (1024, 1024), (role, size)
     assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
     extensions = module['module'].get('extensionAbilities', [])
     if mode == 'local':
@@ -57,7 +58,18 @@ with ZipFile(BytesIO(package)) as archive:
             header = library.read(20)
             assert header[:6] == b'\x7fELF\x02\x01' and header[18:20] == b'\xb7\x00'
     assert archive.getinfo('ets/modules.abc').file_size > 0
-    assert not any(n.lower().endswith(('.p12', '.p7b', '.key', '.map', '.dart', '.rs')) for n in archive.namelist())
+    blocked = ('.c', '.h', '.cpp', '.cs', '.java', '.rs', '.py', '.go', '.ets', '.ts', '.dart',
+               '.p12', '.p7b', '.key', '.map', '.symbols', '.debug')
+    panel = 'resources/rawfile/panel/'
+    scripts = {'main.dart.js', 'flutter.js', 'flutter_bootstrap.js', 'flutter_service_worker.js',
+               'canvaskit/canvaskit.js', 'canvaskit/chromium/canvaskit.js',
+               'canvaskit/webparagraph/canvaskit.js', 'canvaskit/skwasm.js',
+               'canvaskit/skwasm_heavy.js', 'canvaskit/wimp.js'}
+    for name in archive.namelist():
+        assert not name.lower().endswith(blocked), name
+        if name.lower().endswith(('.js', '.mjs', '.cjs')):
+            assert name.startswith(panel) and name[len(panel):] in scripts, name
+            assert b'sourceMappingURL=data:' not in archive.read(name), name
 out = Path('dist')
 out.mkdir(exist_ok=True)
 (out / f"FunClash-{module['app']['versionName']}-harmony-{mode}-unsigned.hap").write_bytes(package)

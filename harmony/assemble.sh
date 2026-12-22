@@ -13,6 +13,7 @@ if [[ ${1:-} == local ]]; then
   jq '.dependencies["libfunclash.so"]="file:./types"' harmony/entry/oh-package.json5 > "$RUNNER_TEMP/package.json5"
   mv "$RUNNER_TEMP/package.json5" harmony/entry/oh-package.json5
 fi
+sed -i '/^[/][/]# sourceMappingURL=flutter[.]js[.]map$/d' harmony/entry/src/main/resources/rawfile/panel/flutter{,_bootstrap}.js
 node --experimental-strip-types harmony/paths.test.mjs
 node --experimental-strip-types harmony/vpn.test.mjs
 IFS=+ read -r version code <<< "$(yq -r .version pubspec.yaml)"
