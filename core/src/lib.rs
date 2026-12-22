@@ -20,8 +20,7 @@ use tokio::{
 mod android;
 mod files;
 mod probes;
-mod traffic;
-use funclash_common::routing;
+use funclash_common::{routing, traffic};
 
 #[derive(Default)]
 struct State {
@@ -43,7 +42,6 @@ struct State {
     version: u64,
     picks: Value,
     test_url: String,
-    baseline: [[u64; 2]; 2],
     history: [traffic::History; 2],
     tasks: JoinSet<()>,
     observers: JoinSet<()>,
@@ -353,7 +351,6 @@ impl Core {
         }
         s.start_pending = false;
         if let Some((requests, dns)) = subscriptions {
-            s.baseline = Default::default();
             for history in &mut s.history { history.reset_counter(); }
             self.subscribe(s, &engine, requests, dns);
         }
@@ -587,11 +584,8 @@ impl Core {
                     ]
                 };
                 if method == "resetTraffic" {
-                    s.history = Default::default();
-                    s.baseline = [
-                        total(&engine.traffic()),
-                        total(&engine.traffic_by_outbound()["proxy"]),
-                    ];
+                    s.history[0].clear(total(&engine.traffic()));
+                    s.history[1].clear(total(&engine.traffic_by_outbound()["proxy"]));
                 } else {
                     let proxy_only = a == true;
                     let t = if proxy_only {
@@ -602,13 +596,12 @@ impl Core {
                     if method == "getTraffic" {
                         return Ok(json!({"up":t["up"],"down":t["down"]}));
                     }
-                    let [up, down] = total(&t);
-                    let [old_up, old_down] = s.baseline[usize::from(proxy_only)];
-                    let total = json!({"up":up.saturating_sub(old_up),"down":down.saturating_sub(old_down)});
+                    let counters = total(&t);
+                    let history = &mut s.history[usize::from(proxy_only)];
+                    let [up, down] = history.total(counters);
+                    let total = json!({"up":up,"down":down});
                     if method == "getTrafficSnapshot" {
-                        s.history[usize::from(proxy_only)].sample(hour, [
-                            up.saturating_sub(old_up), down.saturating_sub(old_down)
-                        ]);
+                        history.sample(hour, counters);
                         return Ok(json!({"rate":{"up":t["up"],"down":t["down"]},"total":total}));
                     }
                     return Ok(total);
