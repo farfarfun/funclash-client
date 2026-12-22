@@ -9,14 +9,17 @@ on:
       platform:
         description: Build target
         type: choice
-        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release, locks, pub-locks]
+        options: [all, android-arm64, android-arm, android-x64, linux-x64, linux-arm64, windows-x64, macos-arm64, macos-x64, checks, release, release-windows-x64, release-macos-arm64, release-macos-x64, locks, pub-locks]
         default: checks
+      panel:
+        description: Base release run supplying the verified desktop panel
+        required: false
 permissions:
   contents: read
   actions: read
 env:
-  APP_ENV: ${{ (inputs.platform == 'release' || inputs.platform == 'checks') && 'stable' || 'pre' }}
-  NATIVE_RELEASE: ${{ inputs.platform == 'release' }}
+  APP_ENV: ${{ (startsWith(inputs.platform, 'release') || inputs.platform == 'checks') && 'stable' || 'pre' }}
+  NATIVE_RELEASE: ${{ startsWith(inputs.platform, 'release') }}
   WORKSPACE: ${{ inputs.workspace }}
 jobs:
   pub-locks:
@@ -51,7 +54,12 @@ jobs:
       fail-fast: false
       matrix:
         target: >-
-          ${{ fromJSON((inputs.platform == 'all' || inputs.platform == 'release') &&
+          ${{ fromJSON(inputs.platform == 'release' &&
+            '["checks","android-arm64","android-arm","android-x64","linux-x64","linux-arm64"]' ||
+            inputs.platform == 'release-windows-x64' && '["windows-x64"]' ||
+            inputs.platform == 'release-macos-arm64' && '["macos-arm64"]' ||
+            inputs.platform == 'release-macos-x64' && '["macos-x64"]' ||
+            inputs.platform == 'all' &&
             '["checks","android-arm64","android-arm","android-x64","linux-x64","linux-arm64","windows-x64","macos-arm64","macos-x64"]' ||
             format('["{0}"]', inputs.platform)) }}
     runs-on: >-
@@ -188,7 +196,7 @@ jobs:
           flutter pub get --enforce-lockfile
           dart run intl_utils:generate
           dart run build_runner build
-          if [[ "$PLATFORM" != all && "$PLATFORM" != release ]]; then
+          if [[ "$PLATFORM" != all && "$PLATFORM" != release* ]]; then
             flutter analyze --no-pub --no-fatal-infos
           fi
           if [[ "$TARGET" == checks ]]; then exit 0; fi
@@ -203,7 +211,7 @@ jobs:
           IFS=+ read -r version number <<< "$(awk '/^version:/ {print $2}' pubspec.yaml)"
           test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../Cargo.toml)"
           test "$version" = "$(awk -F'"' '/^version = / {print $2; exit}' ../../apps/funroute/Cargo.toml)"
-          test "$number" -gt 2026122112
+          test "$number" -gt 2026122201
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           echo "APP_BUILD=$number" >> "$GITHUB_ENV"
           name="FunClash-$version-native-preview-$TARGET"
@@ -256,11 +264,21 @@ jobs:
         working-directory: apps/funclash-client
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.panel }}
         run: |
-          if [[ "$PLATFORM" == all || "$PLATFORM" == release ]]; then
+          if [[ "$PLATFORM" == all || "$PLATFORM" == release* ]]; then
+            source_run=$GITHUB_RUN_ID
+            if [[ "$PLATFORM" == release-* ]]; then
+              [[ $BASE =~ ^[0-9]+$ ]]
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE" | jq -e \
+                --arg sha "$GITHUB_SHA" --arg title "Native release · $WORKSPACE" '
+                .path == ".github/workflows/native-build.yaml" and .event == "workflow_dispatch" and
+                .head_branch == "master" and .head_sha == $sha and .display_title == $title' >/dev/null
+              source_run=$BASE
+            fi
             cd assets/panel
             for attempt in {1..60}; do
-              if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n desktop-panel -D incoming 2> "$RUNNER_TEMP/panel.log"; then
+              if gh run download "$source_run" -R "$GITHUB_REPOSITORY" -n desktop-panel -D incoming 2> "$RUNNER_TEMP/panel.log"; then
                 break
               fi
               rm -rf incoming
@@ -373,7 +391,7 @@ jobs:
       - name: Smoke test a separate safe mode build after packaging
         env:
           SMOKE_RUNNER: ${{ runner.environment }}
-        if: (inputs.platform == 'release' || github.ref == 'refs/heads/feature/next') && matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
+        if: (startsWith(inputs.platform, 'release') || github.ref == 'refs/heads/feature/next') && matrix.target != 'checks' && !startsWith(matrix.target, 'android-')
         working-directory: apps/funclash-client
         run: |
           flutter build "${TARGET%-*}" --release --dart-define="APP_ENV=$APP_ENV" --dart-define=SAFE_MODE=true > "$RUNNER_TEMP/native.log" 2>&1
@@ -441,13 +459,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Verify v3.0.15 data migration with a disposable signing identity
+      - name: Verify v3.0.16 data migration with a disposable signing identity
         if: github.ref == 'refs/heads/feature/next' && matrix.target == 'android-x64'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd "$RUNNER_TEMP/upgrade"
-          gh release download v3.0.15 -R farfarfun/funclash -p '*-x64.apk' -p SHA256SUMS
+          gh release download v3.0.16 -R farfarfun/funclash -p '*-x64.apk' -p SHA256SUMS
           grep -- '-x64.apk$' SHA256SUMS | sha256sum -c -
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           keytool -genkeypair -keystore fixture.p12 -storepass ephemeral -alias test -keyalg RSA -keysize 2048 -validity 1 -dname CN=Test
@@ -487,7 +505,7 @@ jobs:
           done
           cp desktop/commits.txt android/
           test "$(ls android/*.apk | wc -l)" -eq 3
-          test "$(ls desktop/FunClash-*.* | wc -l)" -eq 7
+          test "$(ls desktop/FunClash-*.tar.gz | wc -l)" -eq 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-android
