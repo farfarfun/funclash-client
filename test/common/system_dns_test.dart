@@ -6,6 +6,8 @@ class _FakePort implements SystemDnsPort {
 
   String? service = 'Wi-Fi';
   List<String> servers;
+  final otherServices = <String, List<String>>{};
+  bool readable = true;
   bool writeSucceeds = true;
   Duration delay = Duration.zero;
 
@@ -21,6 +23,8 @@ class _FakePort implements SystemDnsPort {
   @override
   Future<List<String>?> readDnsServers(String service) => _guard(() async {
     reads++;
+    if (!readable) return null;
+    if (service != this.service) return otherServices[service];
     return List.of(servers);
   });
 
@@ -34,6 +38,8 @@ class _FakePort implements SystemDnsPort {
         writes.add(List.of(servers));
         if (service == this.service) {
           this.servers = List.of(servers);
+        } else {
+          otherServices[service] = List.of(servers);
         }
         return true;
       });
@@ -179,11 +185,38 @@ void main() {
 
       await coordinator.sync(false);
 
-      expect(port.writes, [
-        ['223.5.5.5', '1.1.1.1'],
-      ]);
+      expect(port.writes, isEmpty);
+      expect(store.record, isNull);
     },
   );
+
+  test('restart preserves externally edited DNS even with fallback', () async {
+    final port = _FakePort(servers: ['8.8.8.8', '223.5.5.5']);
+    final store = _FakeStore(
+      const SystemDnsRecord(service: 'Wi-Fi', servers: ['1.1.1.1']),
+    );
+
+    await _coordinator(port, store).sync(false);
+
+    expect(port.writes, isEmpty);
+    expect(store.record, isNull);
+  });
+
+  test('an unreadable service keeps its recovery record until wake', () async {
+    final port = _FakePort();
+    final store = _FakeStore();
+    final coordinator = _coordinator(port, store);
+    await coordinator.sync(true);
+    port.readable = false;
+    await coordinator.sync(false);
+    expect(store.record, isNotNull);
+    expect(port.writes, hasLength(1));
+
+    port.readable = true;
+    await coordinator.resync();
+    expect(port.servers, ['1.1.1.1']);
+    expect(store.record, isNull);
+  });
 
   test('restores a record left behind by a previous run', () async {
     final port = _FakePort(servers: ['1.1.1.1', '223.5.5.5']);
@@ -226,6 +259,7 @@ void main() {
       final coordinator = _coordinator(port, store);
 
       await coordinator.sync(true);
+      port.otherServices['Wi-Fi'] = port.servers;
       port.service = 'Ethernet';
       port.servers = ['8.8.8.8'];
       await coordinator.resync();

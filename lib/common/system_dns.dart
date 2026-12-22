@@ -219,7 +219,13 @@ final class SystemDnsCoordinator {
     if (applied == null) {
       return;
     }
-    if (!await port.writeDnsServers(applied.service, applied.servers)) {
+    final current = await port.readDnsServers(applied.service);
+    if (current == null) {
+      return;
+    }
+    final owned = !applied.servers.contains(fallbackDns) &&
+        stringListEquality.equals(current, [...applied.servers, fallbackDns]);
+    if (owned && !await port.writeDnsServers(applied.service, applied.servers)) {
       commonPrint.log(
         'Failed to restore the system DNS of ${applied.service}',
         logLevel: LogLevel.warning,
