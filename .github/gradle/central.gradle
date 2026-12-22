@@ -13,6 +13,10 @@ beforeProject { project ->
 gradle.projectsLoaded {
     if (gradle.rootProject.projectDir.name == 'android') {
         gradle.rootProject.allprojects { project ->
+            project.repositories.maven {
+                url = uri('https://storage.googleapis.com/download.flutter.io')
+                content { includeGroup 'io.flutter' }
+            }
             project.repositories.maven { url = uri(mirror) }
         }
     }
