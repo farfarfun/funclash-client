@@ -65,3 +65,8 @@ pub fn allocate_proxy_names(names: Vec<String>, reserved: Vec<String>) -> Vec<St
 pub fn plan_proxy_import(request: String) -> Option<String> {
     crate::profile::plan_import(&request)
 }
+
+#[frb]
+pub fn delay_order(delays: Vec<i32>, groups: Vec<u8>, sizes: Vec<u32>) -> Option<Vec<u32>> {
+    crate::profile::delay_order(&delays, &groups, &sizes)
+}

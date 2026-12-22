@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 mod import;
 pub use import::plan_import;
+mod order;
+pub use order::delay_order;
 mod rules;
 mod subscription;
 pub use rules::assemble;
