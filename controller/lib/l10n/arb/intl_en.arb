@@ -151,6 +151,7 @@
   "releasePage": "Release page",
   "checkUpdate": "Check for updates",
   "liveSearchLimit": "Shorten the search to 512 bytes or less.",
+  "platformUpdateOnDemand": "This architecture is built on request. No package is available for this release.",
   "platformUpdatePending": "The update for this platform is not available yet. Please check again later.",
   "discoverNewVersion": "New version found",
   "checkUpdateError": "The app is already up to date",

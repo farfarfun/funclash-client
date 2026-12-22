@@ -130,7 +130,13 @@ class CommonAction extends _$CommonAction {
       if (asset == null && data['assets'] is List) {
         await dialogs.showMessage(
           title: currentAppLocalizations.checkUpdate,
-          message: TextSpan(text: currentAppLocalizations.platformUpdatePending),
+          message: TextSpan(
+            text: switch (AppPlatform.abi) {
+              'android_arm' || 'android_x64' || 'macos_x64' =>
+                currentAppLocalizations.platformUpdateOnDemand,
+              _ => currentAppLocalizations.platformUpdatePending,
+            },
+          ),
         );
         return;
       }

@@ -151,6 +151,7 @@
   "releasePage": "正式下载页",
   "checkUpdate": "检查更新",
   "liveSearchLimit": "搜索内容不能超过 512 字节，请缩短后重试。",
+  "platformUpdateOnDemand": "此架构仅按需构建，当前版本没有可用的安装包。",
   "platformUpdatePending": "当前平台的更新包尚未就绪，请稍后再试。",
   "discoverNewVersion": "发现新版本",
   "checkUpdateError": "当前应用已经是最新版了",
