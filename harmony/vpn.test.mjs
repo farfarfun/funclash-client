@@ -102,6 +102,7 @@ let pendingRead, next, starts = 0, stops = 0;
 let current = session;
 const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   hasLocalHost: true,
+  async callSettings(_, args) { assert.equal(args.action, "preflight"); return {}; },
   hasProfileStore: () => false,
   webview: { WebviewController: class {} },
   localOrigin: link => link === session ? 'http://127.0.0.1:7899' : '',
@@ -112,6 +113,7 @@ const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   clearTimeout() { next = undefined; },
 });
 home.directory = () => '/sandbox/service';
+home.getUIContext = () => ({ getHostContext: () => ({ filesDir: "/sandbox" }) });
 home.onPageShow();
 await next();
 assert.equal(home.active, true);

@@ -1,3 +1,4 @@
+import { Dashboard } from './Dashboard';
 import { NetworkSettings } from './NetworkSettings';
 import { callSettings, NetworkOptions } from './PolicyStore';
 import { AppPicker } from './AppPicker';
@@ -57,7 +58,8 @@ struct Index {
   @State policySaved: boolean = false;
   @State remoteExpanded: boolean = false;
   @State interrupted: boolean = false;
-  private visible: boolean = false;
+  @State startError: string = '';
+  @State visible: boolean = false;
   private generation: number = 0;
 
   onPageShow(): void {
@@ -141,6 +143,7 @@ struct Index {
     this.failed = false;
     this.invalid = false;
     this.vpnFailed = false;
+    this.startError = '';
     let requested = false;
     try {
       const path = this.directory();
@@ -163,7 +166,11 @@ struct Index {
         if (link || !this.visible) throw new Error('VPN still active');
       }
       if (!link && !this.leaving && !this.cancelled) {
+        await callSettings<Object>(this.getUIContext().getHostContext()!.filesDir, { action: 'preflight' });
+        if (this.leaving || this.cancelled || !this.visible) return;
+        this.startError = 'permission';
         await requestVpn(path);
+        this.startError = 'timeout';
         requested = true;
         for (let i = 0; i < 100 && !this.leaving && !this.cancelled && !link; i++) {
           await new Promise<void>((resolve) => { setTimeout(resolve, 300); });
@@ -178,7 +185,8 @@ struct Index {
       this.link = link;
       this.origin = origin;
       this.interrupted = false;
-    } catch {
+    } catch (error) {
+      if (error.message === 'port_in_use') this.startError = error.message;
       this.interrupted = false;
       this.vpnFailed = !this.cancelled;
       if (requested) {
@@ -356,13 +364,18 @@ struct Index {
                   .enabled(!this.busy).onClick(() => { this.openVpn(); })
               }
               if (this.active) {
+                if (this.visible && !this.busy) {
+                  Dashboard()
+                }
                 Button($r('app.string.stopVpn')).enabled(!this.busy).onClick(() => { this.disconnect(true); })
               }
               if (this.requesting) {
                 Button($r('app.string.cancelVpn')).onClick(() => { this.cancelled = true; })
               }
               if (this.vpnFailed) {
-                Text($r('app.string.vpnError')).fontColor('#B3261E')
+                Text(this.startError === 'port_in_use' ? $r('app.string.portBusy') :
+                  (this.startError === 'permission' ? $r('app.string.permissionError') :
+                  (this.startError === 'timeout' ? $r('app.string.startTimeout') : $r('app.string.vpnError')))).fontColor('#B3261E')
               }
               Button($r('app.string.networkSettings')).enabled(!this.busy)
                 .onClick(() => { this.networkEditing = true; })

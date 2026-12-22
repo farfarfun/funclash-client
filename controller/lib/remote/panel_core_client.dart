@@ -90,9 +90,10 @@ final class PanelCoreClient extends CoreHandlerInterface {
             destinationPort: row['port']?.toString() ?? '',
             network: row['type'] as String? ?? '',
           ),
-          start: _unknownTime,
-          rule: '',
-          rulePayload: '',
+          start: DateTime.tryParse(row['start'] as String? ?? '')?.toLocal() ??
+              _unknownTime,
+          rule: row['rule'] as String? ?? '',
+          rulePayload: row['rulePayload'] as String? ?? '',
           chains: [if (row['route'] case final String route) route],
           upload: row['up'] as int? ?? 0,
           download: row['down'] as int? ?? 0,

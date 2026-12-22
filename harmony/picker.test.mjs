@@ -49,3 +49,50 @@ await picker.change(['org.new'], true);
 await picker.save();
 assert.deepEqual(written.allow, 'org.new');
 assert.deepEqual(written.bypass, 'org.other');
+
+function page(name, settings) {
+  const code = readFileSync(new URL('entry/src/main/ets/pages/' + name + '.ets', import.meta.url), 'utf8')
+    .split('  build()')[0].replace(/^import .*;$/gm, '')
+    .replace('@Component\nexport struct ', 'class ').replace(/@(State|Link) /g, '') + '}';
+  const instance = runInNewContext(stripTypeScriptTypes(code) + ';new ' + name + '()', {
+    callSettings: settings, setTimeout: () => 1, clearTimeout() {},
+  });
+  instance.getUIContext = picker.getUIContext;
+  return instance;
+}
+
+const network = page('NetworkSettings', async (_, args) => {
+  if (args.action === 'network') return {port:7890, mtu:1400, ipv6:true, dnsHijack:true};
+  if (args.action === 'nextPort') return {port:7892, available:true};
+  assert.equal(args.network.port, 7892);
+  throw Error('port_in_use');
+});
+await network.load();
+await network.check(true);
+assert.equal(network.port, '7892');
+await network.save();
+assert.equal(network.message, 'port_in_use');
+assert.ok(!network.saved);
+
+let session = 'old';
+let called;
+const dashboard = page('Dashboard', async (_, args) => {
+  if (args.action === 'summary') return {session};
+  called = args;
+  if (args.action === 'diagnose') return {port:true, dns:false, delay:12, token:'secret'};
+  return {};
+});
+await dashboard.refresh();
+await dashboard.run('diagnose');
+assert.equal(called.session, 'old');
+assert.equal(dashboard.report, 'TCP ✓   DNS ✗   HTTPS 12 ms');
+dashboard.confirmAll = true;
+session = 'new';
+await dashboard.refresh();
+assert.equal(dashboard.confirmAll, false);
+assert.equal(dashboard.report, '');
+const late = dashboard.refresh();
+dashboard.aboutToDisappear();
+session = 'later';
+await late;
+assert.equal(dashboard.info.session, 'new');

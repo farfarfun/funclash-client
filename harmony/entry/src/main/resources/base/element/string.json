@@ -235,6 +235,50 @@
     {
       "name": "localInfo",
       "value": "管理订阅和节点。手动代理地址在本机面板顶部显示，退出面板将停止本机服务。"
+    },
+    {
+      "name": "liveRows",
+      "value": "连接 %d"
+    },
+    {
+      "name": "runLogs",
+      "value": "事件日志"
+    },
+    {
+      "name": "diagnose",
+      "value": "诊断"
+    },
+    {
+      "name": "probeHint",
+      "value": "显示前 50 条连接。诊断会访问 www.gstatic.com，长按可复制脱敏结果。"
+    },
+    {
+      "name": "closeRow",
+      "value": "断开连接"
+    },
+    {
+      "name": "closeAll",
+      "value": "断开全部"
+    },
+    {
+      "name": "confirmClose",
+      "value": "确认断开所有连接"
+    },
+    {
+      "name": "emptyEvents",
+      "value": "暂无记录"
+    },
+    {
+      "name": "refreshFailed",
+      "value": "操作失败，正在重新获取状态。"
+    },
+    {
+      "name": "permissionError",
+      "value": "无法启动系统 VPN，请检查授权。"
+    },
+    {
+      "name": "startTimeout",
+      "value": "未等到 VPN 就绪，请检查订阅和网络设置后重试。"
     }
   ]
 }

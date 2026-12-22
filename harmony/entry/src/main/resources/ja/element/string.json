@@ -235,6 +235,50 @@
     {
       "name": "localInfo",
       "value": "サブスクリプションとノードを管理します。手動プロキシのアドレスはパネル上部に表示されます。終了するとサービスが停止します。"
+    },
+    {
+      "name": "liveRows",
+      "value": "接続 %d"
+    },
+    {
+      "name": "runLogs",
+      "value": "イベント"
+    },
+    {
+      "name": "diagnose",
+      "value": "診断"
+    },
+    {
+      "name": "probeHint",
+      "value": "最大 50 件を表示。診断は www.gstatic.com に接続します。長押しで匿名化した結果をコピーできます。"
+    },
+    {
+      "name": "closeRow",
+      "value": "切断"
+    },
+    {
+      "name": "closeAll",
+      "value": "すべて切断"
+    },
+    {
+      "name": "confirmClose",
+      "value": "全接続の切断を確認"
+    },
+    {
+      "name": "emptyEvents",
+      "value": "記録なし"
+    },
+    {
+      "name": "refreshFailed",
+      "value": "操作に失敗しました。状態を再取得中です。"
+    },
+    {
+      "name": "permissionError",
+      "value": "VPN 権限を確認してください。"
+    },
+    {
+      "name": "startTimeout",
+      "value": "VPN 起動がタイムアウトしました。購読とネットワーク設定を確認してください。"
     }
   ]
 }

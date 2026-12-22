@@ -235,6 +235,50 @@
     {
       "name": "localInfo",
       "value": "Manage subscriptions and nodes. The panel shows the manual proxy address. Leaving stops the local service."
+    },
+    {
+      "name": "liveRows",
+      "value": "Connections %d"
+    },
+    {
+      "name": "runLogs",
+      "value": "Events"
+    },
+    {
+      "name": "diagnose",
+      "value": "Diagnose"
+    },
+    {
+      "name": "probeHint",
+      "value": "Up to 50 connections. Diagnostics contact www.gstatic.com. Hold to copy the sanitized result."
+    },
+    {
+      "name": "closeRow",
+      "value": "Disconnect"
+    },
+    {
+      "name": "closeAll",
+      "value": "Disconnect all"
+    },
+    {
+      "name": "confirmClose",
+      "value": "Confirm disconnecting all"
+    },
+    {
+      "name": "emptyEvents",
+      "value": "No records yet"
+    },
+    {
+      "name": "refreshFailed",
+      "value": "Action failed. Refreshing status."
+    },
+    {
+      "name": "permissionError",
+      "value": "Cannot start the system VPN. Check permissions."
+    },
+    {
+      "name": "startTimeout",
+      "value": "VPN startup timed out. Check your subscription and network settings."
     }
   ]
 }

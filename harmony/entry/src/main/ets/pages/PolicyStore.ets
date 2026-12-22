@@ -31,6 +31,8 @@ interface PolicyInput {
 }
 
 interface Command {
+  session?: string;
+  id?: string;
   action: string;
   policy?: PolicyInput;
   network?: NetworkOptions;
