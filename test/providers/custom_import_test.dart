@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:funclash/common/common.dart';
@@ -22,6 +23,18 @@ import 'package:riverpod/riverpod.dart';
 import 'package:yaml/yaml.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
+Future<CustomProfileImport> _nativeImport(
+  ({Uint8List bytes, CustomImportApp app}) input,
+) async {
+  await initEditorNative();
+  return readCustomProfileImport((
+    bytes: input.bytes,
+    app: input.app,
+    native: true,
+  ));
+}
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -492,10 +505,9 @@ rules:
       final app = _app(proxies: [
         {'name': 'G', 'type': 'ss', 'server': 'existing.test'},
       ]);
-      final imported = await compute(readCustomProfileImport, (
+      final imported = await compute(_nativeImport, (
         bytes: bytes,
         app: app,
-        native: true,
       ));
       expect(imported.proxies.first['name'], 'HK');
       expect(imported.proxies[1]['name'], 'HK-02');
@@ -503,10 +515,9 @@ rules:
       expect(imported.proxyGroups.single.proxies, ['HK', 'HK-01']);
       expect(imported.dialers['HK-1000'], 'G-01');
       expect(imported.rules.single.ruleTarget, 'G-01');
-      final again = await compute(readCustomProfileImport, (
+      final again = await compute(_nativeImport, (
         bytes: bytes,
         app: _app(proxies: [...app.proxies, ...imported.proxies]),
-        native: true,
       ));
       expect(again.proxies, isEmpty);
       expect(again.dialers, imported.dialers);
