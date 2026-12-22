@@ -4,6 +4,7 @@ on:
   push:
     branches: [master, 'feature/305-proxy', 'feature/next']
     paths:
+      - 'tool/shared_generation.py'
       - 'lib/**'
       - 'controller/lib/**'
       - 'test/**'
@@ -64,6 +65,16 @@ jobs:
           for package in controller .; do
             (cd "$package" && flutter pub get --enforce-lockfile && dart run intl_utils:generate && dart run build_runner build)
           done
+      - name: Check shared generation and reject stale files
+        env:
+          TARGET: checks
+        run: |
+          python3 tool/shared_generation.py save
+          rm lib/l10n/l10n.dart controller/lib/l10n/l10n.dart
+          python3 tool/shared_generation.py restore
+          echo stale >> build/public-dart/lib/l10n/l10n.dart
+          if python3 tool/shared_generation.py restore 2>/dev/null; then exit 1; fi
+          rm -rf build/public-dart
       - name: Exercise network, resume and exit paths
         run: |
           flutter analyze --no-fatal-infos

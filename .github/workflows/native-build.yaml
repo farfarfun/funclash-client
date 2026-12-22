@@ -136,6 +136,16 @@ jobs:
             sudo find "$ANDROID_HOME/ndk" -mindepth 1 -maxdepth 1 -type d ! -name 28.2.13676358 -exec rm -rf {} +
           fi
           df -h .
+      - name: Identify Rust toolchain
+        if: matrix.target != 'locks'
+        shell: bash
+        run: echo "RUST_REVISION=$(rustc -Vv | awk '/commit-hash:/ {print $2}')" >> "$GITHUB_ENV"
+      - name: Cache public crates.io downloads only
+        if: matrix.target != 'locks'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: ~/.cargo/registry/cache/index.crates.io-*
+          key: crates-v1-${{ matrix.target }}-${{ env.RUST_REVISION }}-${{ hashFiles('apps/funclash-client/**/Cargo.lock') }}
       - name: Set up native dependencies
         run: |
           case "$TARGET" in
@@ -179,23 +189,62 @@ jobs:
             apps/funclash-client/core/Cargo.lock
           retention-days: 1
           if-no-files-found: error
-      - name: Generate the embedded controller
-        if: matrix.target != 'locks'
-        working-directory: apps/funclash-client/controller
-        run: |
-          flutter pub get --enforce-lockfile
-          dart run intl_utils:generate
-          dart run build_runner build
-      - name: Check the native sources
+      - name: Resolve platform dependencies
         if: matrix.target != 'locks'
         working-directory: apps/funclash-client
         run: |
           if [[ "$TARGET" == macos-x64 ]]; then
             yq -i '.hooks.user_defines.setup.macos_arch = "amd64"' pubspec.yaml
           fi
+          (cd controller && flutter pub get --enforce-lockfile)
           flutter pub get --enforce-lockfile
-          dart run intl_utils:generate
-          dart run build_runner build
+      - name: Generate public Dart sources once
+        if: matrix.target == 'checks' || (matrix.target != 'locks' && inputs.platform != 'all' && !startsWith(inputs.platform, 'release'))
+        working-directory: apps/funclash-client
+        run: |
+          for package in controller .; do
+            (cd "$package" && dart run intl_utils:generate && dart run build_runner build)
+          done
+          if [[ "$PLATFORM" == all || "$PLATFORM" == release ]]; then
+            python3 tool/shared_generation.py save
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: matrix.target == 'checks' && (inputs.platform == 'all' || inputs.platform == 'release')
+        with:
+          name: public-dart
+          path: apps/funclash-client/build/public-dart
+          retention-days: 1
+          overwrite: true
+          if-no-files-found: error
+      - name: Restore matching generated sources
+        if: matrix.target != 'checks' && (inputs.platform == 'all' || startsWith(inputs.platform, 'release'))
+        working-directory: apps/funclash-client
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.panel }}
+        run: |
+          source_run=$GITHUB_RUN_ID
+          if [[ "$PLATFORM" == release-* ]]; then
+            [[ $BASE =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE" | jq -e \
+              --arg sha "$GITHUB_SHA" --arg title "Native release · $WORKSPACE" '
+              .path == ".github/workflows/native-build.yaml" and .event == "workflow_dispatch" and
+              .head_branch == "master" and .head_sha == $sha and .display_title == $title' >/dev/null
+            source_run=$BASE
+          fi
+          echo "SOURCE_RUN=$source_run" >> "$GITHUB_ENV"
+          for attempt in {1..60}; do
+            if gh run download "$source_run" -R "$GITHUB_REPOSITORY" -n public-dart -D build/public-dart 2> "$RUNNER_TEMP/generation.log"; then
+              break
+            fi
+            rm -rf build/public-dart
+            sleep 10
+          done
+          python3 tool/shared_generation.py restore
+      - name: Check the native sources
+        if: matrix.target != 'locks'
+        working-directory: apps/funclash-client
+        run: |
           if [[ "$PLATFORM" != all && "$PLATFORM" != release* ]]; then
             flutter analyze --no-pub --no-fatal-infos
           fi
@@ -264,21 +313,11 @@ jobs:
         working-directory: apps/funclash-client
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE: ${{ inputs.panel }}
         run: |
           if [[ "$PLATFORM" == all || "$PLATFORM" == release* ]]; then
-            source_run=$GITHUB_RUN_ID
-            if [[ "$PLATFORM" == release-* ]]; then
-              [[ $BASE =~ ^[0-9]+$ ]]
-              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BASE" | jq -e \
-                --arg sha "$GITHUB_SHA" --arg title "Native release · $WORKSPACE" '
-                .path == ".github/workflows/native-build.yaml" and .event == "workflow_dispatch" and
-                .head_branch == "master" and .head_sha == $sha and .display_title == $title' >/dev/null
-              source_run=$BASE
-            fi
             cd assets/panel
             for attempt in {1..60}; do
-              if gh run download "$source_run" -R "$GITHUB_REPOSITORY" -n desktop-panel -D incoming 2> "$RUNNER_TEMP/panel.log"; then
+              if gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n desktop-panel -D incoming 2> "$RUNNER_TEMP/panel.log"; then
                 break
               fi
               rm -rf incoming
