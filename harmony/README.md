@@ -33,3 +33,9 @@
 鸿蒙平台代码和控制端放在同一个客户端仓库，按同一提交生成 HAP。ArkUI 页面不依赖 Flutter 的安卓插件。平台构建、签名、发布独立执行。只有在源码访问权限或交付周期需要分离时，再评估拆仓。
 
 启动连接页时不创建 ArkWeb。连接后才加载本地 Flutter Web 资源，断开时移除 Web 组件。引擎流量不经过 WebView。真机应分别测量冷启动到连接页、连接到首帧、节点搜索和滚动帧间隔、日志持续刷新内存以及断开后内存回落。若高频页面在真机上出现明显卡顿，优先让 Rust 过滤和聚合，必要时将这些页面交给 ArkUI，保留低频配置面板。
+
+## 手机安装
+
+GitHub Release 提供未签名 HAP。Actions 另存包含同一 HAP 的未签名 APP，供维护者准备分发。两者都不能作为普通用户的点击安装入口。
+
+在 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) 为 `com.farfarfun.funclash` 创建鸿蒙应用，按账号支持的测试渠道完成签名、上传和邀测。测试者使用获邀华为账号在手机上打开官方邀请，按页面提示安装。签名密钥、授权文件和账号凭据不得上传到公开附件或交给社区构建镜像。

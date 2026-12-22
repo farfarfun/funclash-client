@@ -25,6 +25,11 @@ with ZipFile(package) as archive:
         assert archive.getinfo('resources/rawfile/panel/' + file).file_size > 0
     assert archive.getinfo('ets/modules.abc').file_size > 0
     assert not any(n.lower().endswith(('.p12', '.p7b', '.key', '.map', '.dart', '.rs')) for n in archive.namelist())
+bundle, = (root / "build/outputs").rglob("*.app")
+with ZipFile(bundle) as archive:
+    assert archive.testzip() is None
+    hap, = (name for name in archive.namelist() if name.endswith(".hap"))
+    assert archive.read(hap) == package.read_bytes()
 out = Path('dist')
 out.mkdir(exist_ok=True)
 copyfile(package, out / f"FunClash-{module['app']['versionName']}-harmony-panel-unsigned.hap")
