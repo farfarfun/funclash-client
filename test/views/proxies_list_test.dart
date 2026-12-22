@@ -62,6 +62,9 @@ void main() {
         .update((state) => state.copyWith(type: ProxiesType.list));
     await tester.pump();
 
+    final mounted = find.byType(ProxyCard).evaluate().length;
+    expect(mounted, greaterThan(0));
+    expect(mounted, lessThan(group.all.length));
     final barBottom = tester.getRect(find.byType(AppBar)).bottom;
     expect(tester.getRect(find.byType(ListHeader)).top, barBottom + 8);
 

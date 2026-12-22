@@ -222,6 +222,54 @@ void main() {
     expect(visibleNames(), ['a', 'b', 'c']);
   });
 
+  test('rapid searches see completed delay batches in original order', () {
+    const url = 'https://probe.test';
+    container
+        .read(patchClashConfigProvider.notifier)
+        .update((state) => state.copyWith(mode: Mode.rule));
+    container
+        .read(appSettingProvider.notifier)
+        .update((state) => state.copyWith(testUrl: url));
+    container
+        .read(proxiesStyleSettingProvider.notifier)
+        .update((state) => state.copyWith(hideTimeoutProxies: true));
+    final nodes = [
+      for (var i = 0; i < 1000; i++) Proxy(name: 'Tokyo $i', type: 'ss'),
+    ];
+    container.read(groupsProvider.notifier).update(
+      (_) => [
+        Group(
+          name: 'Selector',
+          type: GroupType.Selector,
+          now: 'Tokyo 0',
+          hidden: false,
+          all: nodes,
+        ),
+      ],
+    );
+    List<String> matches(String query) => [
+      for (final group in container.read(filterGroupsStateProvider(query)).value)
+        for (final proxy in group.all) proxy.name,
+    ];
+    expect(matches('T'), hasLength(1000));
+    for (var i = 1; i <= 100; i++) {
+      container.read(delayDataSourceProvider.notifier).setDelay(
+        Delay(url: url, name: 'Tokyo $i', value: -1),
+      );
+      final query = ['To', 'Tokyo', 'Tokyo 1', 'Tokyo 10', 'Tokyo 100'][i % 5];
+      expect(matches(query), [
+        for (final node in nodes)
+          if (node.name.contains(query.split(' ').last)) node.name,
+      ]);
+    }
+    container.read(sortNumProvider.notifier).add();
+    expect(matches('Tokyo 100'), isEmpty);
+    expect(matches('Tokyo 10'), [for (var i = 101; i < 110; i++) 'Tokyo $i']);
+    expect(matches('T'), hasLength(900));
+    container.read(delayDataSourceProvider.notifier).value = {};
+    expect(matches('Tokyo 100'), ['Tokyo 100']);
+  });
+
   test('hiding timed-out nodes keeps the core pick, never empties a group', () {
     const testUrl = 'https://default.test';
     const nodes = [Proxy(name: 'a', type: 'ss'), Proxy(name: 'b', type: 'ss')];
