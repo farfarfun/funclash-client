@@ -2,7 +2,7 @@ name: HarmonyOS HAP
 on:
   workflow_dispatch:
   push:
-    branches: [feature/harmony, master]
+    branches: [feature/harmony, feature/next, master]
     paths: ['harmony/**', '.github/workflows/harmony.yaml']
 permissions:
   contents: read

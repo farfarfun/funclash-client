@@ -7,7 +7,11 @@ export default class EntryAbility extends UIAbility {
       await stage.loadContent('pages/Index');
     } catch {
       console.error('FunClash failed to load the connection page');
-      await this.context.terminateSelf();
+      try {
+        await this.context.terminateSelf();
+      } catch {
+        console.error('FunClash failed to close the ability');
+      }
     }
   }
 }
