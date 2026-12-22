@@ -77,8 +77,9 @@ class CommonAction extends _$CommonAction {
       );
       return false;
     }
+    if (res == null || updateAsset(res, AppPlatform.abi) == null) return false;
     await checkUpdateResultHandle(data: res);
-    return res != null;
+    return true;
   }
 
   TextSpan _releaseSpan(BuildContext context, String tagName, String? body) {
@@ -126,6 +127,13 @@ class CommonAction extends _$CommonAction {
     if (data != null) {
       final context = globalState.navigatorKey.currentContext!;
       final asset = updateAsset(data, AppPlatform.abi);
+      if (asset == null && data['assets'] is List) {
+        await dialogs.showMessage(
+          title: currentAppLocalizations.checkUpdate,
+          message: TextSpan(text: currentAppLocalizations.platformUpdatePending),
+        );
+        return;
+      }
       final res = await dialogs.showMessage(
         title: currentAppLocalizations.discoverNewVersion,
         message: _releaseSpan(

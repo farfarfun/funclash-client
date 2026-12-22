@@ -150,6 +150,7 @@
   "updateVerified": "SHA-256 校验通过。请保存后手动安装。",
   "releasePage": "正式下载页",
   "checkUpdate": "检查更新",
+  "platformUpdatePending": "当前平台的更新包尚未就绪，请稍后再试。",
   "discoverNewVersion": "发现新版本",
   "checkUpdateError": "当前应用已经是最新版了",
   "goDownload": "前往下载",

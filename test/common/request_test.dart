@@ -111,6 +111,18 @@ void main() {
       }
     });
 
+    test('a later upload enables an update without changing the tag', () {
+      final data = release('android-native-arm.apk');
+      final windows = release('windows-native-x64.zip')['assets'].single;
+      expect(updateAsset(data, 'windows_x64'), isNull);
+      data['assets'].add(windows);
+      windows['state'] = 'starter';
+      expect(updateAsset(data, 'windows_x64'), isNull);
+      windows['state'] = 'uploaded';
+      expect(updateAsset(data, 'windows_x64'), isNotNull);
+      expect(updateAsset(data, 'android_arm'), isNotNull);
+    });
+
     test('rejects previews, missing assets and untrusted links', () {
       final data = release('android-native-arm.apk');
       expect(newerStableRelease(data, '3.0.9'), isTrue);
