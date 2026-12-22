@@ -66,6 +66,10 @@ async fn setup_select_and_reject_invalid_staged_config() {
     let yaml = include_str!("profile.json");
     fs::write(home.path().join("config.yaml.pending"), yaml).unwrap();
     assert_eq!(call(&core, "setupConfig", json!({"staged":true})).await, "");
+    let first = call(&core, "getProxies", json!({"compact":true})).await;
+    let request = json!({"compact":true, "revision":first["revision"],
+        "selectionRevision":first["selectionRevision"]});
+    assert_eq!(call(&core, "getProxies", request.clone()).await["unchanged"], true);
     let result = call(
         &core,
         "changeProxy",
@@ -73,6 +77,7 @@ async fn setup_select_and_reject_invalid_staged_config() {
     )
     .await;
     assert_eq!(result["changed"], true);
+    assert_eq!(call(&core, "getProxies", request).await["selections"]["pick"], "REJECT");
     assert_eq!(
         call(&core, "watchRoute", json!(true)).await["picks"]["pick"],
         "REJECT"

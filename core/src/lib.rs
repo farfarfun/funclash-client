@@ -52,6 +52,7 @@ struct State {
 #[derive(Clone)]
 pub struct Core {
     state: Arc<Mutex<State>>,
+    proxies: Arc<routing::ProxyCache>,
     tx: mpsc::Sender<Vec<u8>>,
     sequence: Arc<AtomicU64>,
 }
@@ -137,6 +138,7 @@ impl Core {
     pub fn new(tx: mpsc::Sender<Vec<u8>>) -> Self {
         Self {
             state: Default::default(),
+            proxies: Default::default(),
             sequence: Default::default(),
             tx,
         }
@@ -484,9 +486,13 @@ impl Core {
                 let Some(engine) = &s.engine else {
                     return Ok(json!({"proxies":{},"all":[]}));
                 };
+                let generation = engine.proxy_revision();
+                if let Some(delta) = self.proxies.delta(generation, a, |name| engine.selected(name)) {
+                    return Ok(delta);
+                }
                 let response = routing::proxies(engine.proxies(), &s.config);
                 drop(s);
-                return routing::snapshot(response, a);
+                return self.proxies.snapshot(generation, response, a);
             }
             "changeProxy" => {
                 let (name, member) = (string(&a["group-name"])?, string(&a["proxy-name"])?);
