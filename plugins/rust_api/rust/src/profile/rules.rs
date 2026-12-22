@@ -12,6 +12,23 @@ fn match_target(line: &str) -> Option<&str> {
     Some(trim(parts.next()?)).filter(|s| !s.is_empty())
 }
 
+fn placeholder_range(line: &str) -> Option<std::ops::Range<usize>> {
+    let (kind, rest) = line.split_once(',')?;
+    let policy = match trim(kind).to_ascii_uppercase().as_str() {
+        "SUB-RULE" => return None,
+        "MATCH" => rest,
+        "AND" | "OR" | "NOT" | "DOMAIN-REGEX" | "PROCESS-NAME-REGEX" | "PROCESS-PATH-REGEX" => {
+            rest.rsplit_once(',')?.1
+        }
+        _ => rest.split_once(',')?.1,
+    };
+    let field = policy.split(',').next()?;
+    let start = line.len() - policy.len();
+    trim(field)
+        .eq_ignore_ascii_case("MATCH")
+        .then_some(start..start + field.len())
+}
+
 pub fn assemble(
     mut yaml: Vec<u8>,
     rules: &[u8],
@@ -21,6 +38,9 @@ pub fn assemble(
     target: Option<&str>,
 ) -> Option<Vec<u8>> {
     let text = std::str::from_utf8(rules).ok()?;
+    if rule_count == 0 && !text.is_empty() {
+        return None;
+    }
     let target = target.map(trim).filter(|s| !s.is_empty()).or_else(|| {
         if !added.iter().any(|(_, placeholder)| *placeholder) {
             return None;
@@ -35,13 +55,7 @@ pub fn assemble(
     }
     for (mut line, placeholder) in added {
         if let (true, Some(target)) = (placeholder, target) {
-            let fields = line.strip_suffix(",no-resolve").unwrap_or(&line);
-            let fields = fields.strip_suffix(",src").unwrap_or(fields);
-            let start = fields.rfind(',')? + 1;
-            if !trim(&fields[start..]).eq_ignore_ascii_case("MATCH") {
-                return None;
-            }
-            line.replace_range(start..fields.len(), target);
+            line.replace_range(placeholder_range(&line)?, target);
         }
         write_rule(&mut yaml, &line)?;
     }
@@ -120,6 +134,25 @@ mod tests {
             String::from_utf8(yaml).unwrap(),
             "rules:\n  - \"DOMAIN-REGEX,^a{1,3}$,Work\"\n  - \"SUB-RULE,(NETWORK,TCP),MATCH\"\n  - \"MATCH,Original\"\n"
         );
+    }
+
+    #[test]
+    fn refuse_inconsistent_rule_metadata_instead_of_replacing_a_payload() {
+        assert!(assemble(vec![], b"MATCH,Proxy", 0, &[], vec![], None).is_none());
+        for rule in ["SUB-RULE,(NETWORK,TCP),MATCH", "DOMAIN,MATCH,DIRECT,MATCH"] {
+            assert!(assemble(
+                vec![],
+                b"MATCH,Proxy",
+                1,
+                &[],
+                vec![(rule.into(), true)],
+                None
+            )
+            .is_none());
+        }
+        let mut nested = "AND,((NETWORK,TCP),(DOMAIN,MATCH)),MATCH".to_string();
+        nested.replace_range(placeholder_range(&nested).unwrap(), "Work");
+        assert_eq!(nested, "AND,((NETWORK,TCP),(DOMAIN,MATCH)),Work");
     }
 
     #[test]

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:funclash_controller/common/common.dart';
-import 'package:funclash_controller/common/rust_runtime.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
@@ -141,93 +140,7 @@ ClashConfig buildClashConfig(Map<String, dynamic> configMap) {
 
 Future<({String yaml, String md5})> makeRealProfileTask(
   MakeRealProfileState data,
-) async {
-  if (!isRustRuntimeReady) {
-    return compute(_dartProfile, data);
-  }
-  final (text, bytes) = await compute(_prepareProfile, data);
-  return (yaml: text, md5: await profileDigest(yaml: bytes));
-}
-
-(String, Uint8List) _prepareProfile(MakeRealProfileState data) {
-  final text = _profileYaml(data);
-  return (text, utf8.encode(text));
-}
-
-typedef ProfileFile = ({
-  String md5,
-  Future<void> Function(String path) write,
-  void Function()? dispose,
-});
-
-Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState? data) async {
-  if (data != null && isRustRuntimeReady) {
-    final parts = await compute(_profileParts, data);
-    final result = await assembleProfile(
-      before: parts.before,
-      rules: parts.rules,
-      ruleCount: parts.ruleCount,
-      after: parts.after,
-      added: parts.added,
-      matchTarget: data.matchTarget,
-    );
-    if (result != null) {
-      final (file, md5) = result;
-      return (
-        md5: md5,
-        write: (path) =>
-            writePathAtomically(path, (temp) => file.writeTo(path: temp)),
-        dispose: file.dispose,
-      );
-    }
-  }
-  final profile = data == null
-      ? (yaml: '', md5: '')
-      : await makeRealProfileTask(data);
-  return (
-    md5: profile.md5,
-    write: (path) => writePathAsStringAtomically(path, profile.yaml),
-    dispose: null,
-  );
-}
-
-typedef _ProfileParts = ({
-  Uint8List before,
-  Uint8List rules,
-  int ruleCount,
-  Uint8List after,
-  List<(String, bool)> added,
-});
-
-_ProfileParts _profileParts(MakeRealProfileState data) {
-  final custom = data.rules.isNotEmpty;
-  final rules = custom
-      ? [for (final rule in data.rules) rule.rawValue]
-      : List<String>.from(data.rawConfig['rules'] ?? const []);
-  final before = <String, dynamic>{};
-  final after = <String, dynamic>{};
-  var section = before;
-  for (final entry in _profileConfig(data).entries) {
-    if (entry.key == 'rules') {
-      section = after;
-    } else {
-      section[entry.key] = entry.value;
-    }
-  }
-  Uint8List encode(Map<String, dynamic> map) =>
-      map.isEmpty ? Uint8List(0) : utf8.encode(yaml.encode(map));
-  return (
-    before: encode(before),
-    rules: utf8.encode(rules.join('\n')),
-    ruleCount: rules.length,
-    after: encode(after),
-    added: [
-      if (!custom)
-        for (final rule in data.addedRules)
-          (rule.rawValue, _placeholder(rule)),
-    ],
-  );
-}
+) => compute(_dartProfile, data);
 
 ({String yaml, String md5}) _dartProfile(MakeRealProfileState data) {
   final text = _profileYaml(data);
@@ -452,25 +365,15 @@ bool _placeholder(Rule rule) =>
     rule.ruleAction != RuleAction.SUB_RULE &&
     rule.ruleTarget?.trim().toUpperCase() == 'MATCH';
 
-List<String> _profileRules(MakeRealProfileState data) {
-  if (data.rules.isNotEmpty) {
-    return [for (final rule in data.rules) rule.rawValue];
-  }
-  final rules = List<String>.from(data.rawConfig['rules'] ?? const []);
-  if (data.addedRules.isEmpty) return rules;
-
-  final target = data.addedRules.any(_placeholder)
-      ? resolveMatchTarget(data.matchTarget, rules)
-      : null;
-  return [
-    for (final rule in data.addedRules)
-      if (target != null && _placeholder(rule))
-        rule.copyWith(ruleTarget: target).rawValue
-      else
-        rule.rawValue,
-    ...rules,
-  ];
-}
+List<String> _profileRules(MakeRealProfileState data) => mergeProfileRules<Rule>(
+  custom: data.rules,
+  original: data.rawConfig['rules'],
+  added: data.addedRules,
+  override: data.matchTarget,
+  placeholder: _placeholder,
+  render: (rule, target) =>
+      target == null ? rule.rawValue : rule.copyWith(ruleTarget: target).rawValue,
+);
 
 typedef ShakingStoreArgs = ({
   Iterable<int> profileIds,

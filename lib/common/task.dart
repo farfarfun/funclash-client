@@ -508,25 +508,15 @@ bool _placeholder(Rule rule) =>
     rule.ruleAction != RuleAction.SUB_RULE &&
     rule.ruleTarget?.trim().toUpperCase() == 'MATCH';
 
-List<String> _profileRules(MakeRealProfileState data) {
-  if (data.rules.isNotEmpty) {
-    return [for (final rule in data.rules) rule.rawValue];
-  }
-  final rules = List<String>.from(data.rawConfig['rules'] ?? const []);
-  if (data.addedRules.isEmpty) return rules;
-
-  final target = data.addedRules.any(_placeholder)
-      ? resolveMatchTarget(data.matchTarget, rules)
-      : null;
-  return [
-    for (final rule in data.addedRules)
-      if (target != null && _placeholder(rule))
-        rule.copyWith(ruleTarget: target).rawValue
-      else
-        rule.rawValue,
-    ...rules,
-  ];
-}
+List<String> _profileRules(MakeRealProfileState data) => mergeProfileRules<Rule>(
+  custom: data.rules,
+  original: data.rawConfig['rules'],
+  added: data.addedRules,
+  override: data.matchTarget,
+  placeholder: _placeholder,
+  render: (rule, target) =>
+      target == null ? rule.rawValue : rule.copyWith(ruleTarget: target).rawValue,
+);
 
 typedef ShakingStoreArgs = ({
   Iterable<int> profileIds,

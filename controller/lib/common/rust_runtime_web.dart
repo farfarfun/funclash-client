@@ -20,24 +20,6 @@ Future<String> evaluateScriptSource({
   required String config,
 }) => throw UnsupportedError('script evaluation belongs to the desktop host');
 
-Future<String> profileDigest({required List<int> yaml}) =>
-    throw UnsupportedError('native profile digest requires the desktop host');
-
-abstract interface class PreparedProfile {
-  Future<void> writeTo({required String path});
-  void dispose();
-}
-
-Future<(PreparedProfile, String)?> assembleProfile({
-  required List<int> before,
-  required List<int> rules,
-  required int ruleCount,
-  required List<int> after,
-  required List<(String, bool)> added,
-  String? matchTarget,
-}) =>
-    throw UnsupportedError('native profile assembly requires the desktop host');
-
 Future<List<String>> allocateProxyNames({
   required List<String> names,
   required List<String> reserved,

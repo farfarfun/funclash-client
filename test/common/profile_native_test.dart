@@ -45,6 +45,21 @@ void main() {
           noResolve: true,
         ),
         Rule(content: 'MATCH', ruleTarget: 'DIRECT'),
+        Rule(
+          ruleAction: RuleAction.DOMAIN_REGEX,
+          content: r'^a{1,3}$',
+          ruleTarget: 'MATCH',
+        ),
+        Rule(
+          ruleAction: RuleAction.SUB_RULE,
+          content: '(NETWORK,TCP)',
+          subRule: 'MATCH',
+        ),
+        Rule(
+          ruleAction: RuleAction.AND,
+          content: '((NETWORK,TCP),(DOMAIN,MATCH))',
+          ruleTarget: 'MATCH',
+        ),
       ],
       safeMode: true,
     );
@@ -63,6 +78,9 @@ void main() {
     final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
     expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');
     expect(rules[1], 'DOMAIN,MATCH,DIRECT');
+    expect(rules[2], r'DOMAIN-REGEX,^a{1,3}$,香港');
+    expect(rules[3], 'SUB-RULE,(NETWORK,TCP),MATCH');
+    expect(rules[4], 'AND,((NETWORK,TCP),(DOMAIN,MATCH)),香港');
     final custom = await makeRealProfileTask(
       profile.copyWith(
         rules: const [Rule(ruleAction: RuleAction.MATCH, ruleTarget: 'DIRECT')],
