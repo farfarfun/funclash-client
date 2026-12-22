@@ -18,3 +18,21 @@ Future<String> evaluateScriptSource({
   required String script,
   required String config,
 }) => evaluateScript(script: script, config: config);
+
+String summarizeLogRows(Iterable<(String, String)> rows) {
+  final summary = LogSummary.create();
+  try {
+    final batch = <(String, String)>[];
+    for (final row in rows) {
+      batch.add(row);
+      if (batch.length == 512) {
+        summary.append(entries: batch);
+        batch.clear();
+      }
+    }
+    if (batch.isNotEmpty) summary.append(entries: batch);
+    return summary.csv();
+  } finally {
+    summary.dispose();
+  }
+}

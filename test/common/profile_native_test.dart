@@ -130,4 +130,20 @@ void main() {
       (await makeRealProfileTask(multiline)).yaml,
     );
   });
+
+  test('log summary batches keep order without sharing payloads or counts', () async {
+    await initEditorNative();
+    final csv = summarizeLogRows([
+      for (var i = 0; i < 1025; i++) ('2026-12-22T11:00', 'warning'),
+      ('invalid-private-value', 'error'),
+      ('2026-12-22T10:59', 'info'),
+      ('2026-12-22T11:00', 'warning'),
+    ]);
+    expect(
+      csv,
+      'minute,level,count\n2026-12-22T11:00,warning,1026\n'
+      '-,error,1\n2026-12-22T10:59,info,1',
+    );
+    expect(summarizeLogRows([]), 'minute,level,count');
+  });
 }

@@ -51,3 +51,6 @@ Future<Uint32List?> delayOrder({
   required List<int> groups,
   required List<int> sizes,
 }) async => null;
+
+String summarizeLogRows(Iterable<(String, String)> rows) =>
+    throw UnsupportedError('native log summaries require the desktop host');

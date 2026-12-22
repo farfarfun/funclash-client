@@ -57,6 +57,19 @@ Future<Uint32List?> delayOrder({
   sizes: sizes,
 );
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LogSummary>>
+abstract class LogSummary implements RustOpaqueInterface {
+  void append({required List<(String, String)> entries});
+
+  static LogSummary create() =>
+      RustLib.instance.api.crateApiProfileLogSummaryCreate();
+
+  String csv();
+
+  static Future<LogSummary> default_() =>
+      RustLib.instance.api.crateApiProfileLogSummaryDefault();
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PreparedProfile>>
 abstract class PreparedProfile implements RustOpaqueInterface {
   Future<String> preview();
