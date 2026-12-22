@@ -60,3 +60,8 @@ impl PreparedProfile {
 pub fn allocate_proxy_names(names: Vec<String>, reserved: Vec<String>) -> Vec<String> {
     crate::profile::allocate_names(names, reserved)
 }
+
+#[frb]
+pub fn plan_proxy_import(request: String) -> Option<String> {
+    crate::profile::plan_import(&request)
+}

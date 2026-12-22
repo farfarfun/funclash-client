@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+mod import;
+pub use import::plan_import;
 mod rules;
 mod subscription;
 pub use rules::assemble;
