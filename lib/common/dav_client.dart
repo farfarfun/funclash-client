@@ -25,7 +25,7 @@ class DAVClient {
       return true;
     } catch (e) {
       commonPrint.log(
-        'dav ping error ${e.toString()}',
+        'dav ping error ${e is DAVException ? e : e.runtimeType}',
         logLevel: LogLevel.warning,
       );
       return false;

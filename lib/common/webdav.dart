@@ -19,14 +19,7 @@ final class DAVException implements Exception {
   });
 
   @override
-  String toString() {
-    final reason = reasonPhrase?.trim();
-    final detail = [
-      if (statusCode != null) '$statusCode',
-      if (reason != null && reason.isNotEmpty) reason,
-    ].join(' ');
-    return 'WebDAV $method $path failed: ${detail.isEmpty ? 'no response' : detail}';
-  }
+  String toString() => 'WebDAV $method failed: ${statusCode ?? 'no response'}';
 }
 
 /// Requests go through `Dio`, so they inherit the app-wide HttpOverrides: the

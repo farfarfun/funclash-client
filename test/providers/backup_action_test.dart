@@ -157,6 +157,21 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
+    test('a portable backup leaves WebDAV credentials on the source', () async {
+      final source = buildContainer()..listen(configProvider, (_, _) {});
+      const dav = DAVProps(
+        uri: 'https://dav.example/private',
+        user: 'source-user',
+        password: 'source-password',
+      );
+      source.read(davSettingProvider.notifier).value = dav;
+      final path = await backupToKept(actionOf(source));
+      final target = buildContainer();
+      await actionOf(target).restore(RestoreOption.all, (_) async => path);
+      expect(target.read(davSettingProvider), isNull);
+      expect(source.read(davSettingProvider), dav);
+    });
+
     test('restore preview can cancel and rejects a changed local list', () async {
       final action = actionOf(buildContainer());
       await testDatabase.profilesDao.putAll([

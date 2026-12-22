@@ -27,6 +27,16 @@ class _ScriptedAdapter implements HttpClientAdapter {
 Dio _dioWith(_ScriptedAdapter adapter) => Dio()..httpClientAdapter = adapter;
 
 void main() {
+  test('errors omit private filenames and server-provided details', () {
+    const error = DAVException(
+      method: 'GET',
+      path: '/private-user/backup.zip',
+      statusCode: 401,
+      reasonPhrase: 'private-token',
+    );
+    expect(error.toString(), 'WebDAV GET failed: 401');
+  });
+
   test('invalid credentials fail before a backup stream is exposed', () async {
     final adapter = _ScriptedAdapter(
       (_) => ResponseBody.fromString('unauthorized', 401),
