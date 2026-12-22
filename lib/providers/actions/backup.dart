@@ -29,6 +29,17 @@ class BackupAction extends _$BackupAction {
     Future<bool> Function(int added, int replaced, int localOnly, RestoreStrategy strategy)? confirm,
   }) {
     return _withWorkDir((workDir) async {
+      final strategy = ref.read(appSettingProvider).restoreStrategy;
+      final current = await database.profilesDao.query().get();
+      Future<void> checkUnchanged() async {
+        final latest = await database.profilesDao.query().get();
+        if (!ref.mounted ||
+            !listEquals(current, latest) ||
+            strategy != ref.read(appSettingProvider).restoreStrategy) {
+          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+        }
+      }
+
       final archivePath = await fetch(join(workDir, 'download.zip'));
       if (archivePath == null) {
         return false;
@@ -36,21 +47,20 @@ class BackupAction extends _$BackupAction {
       final stagingDirPath = join(workDir, 'staging');
       final data = await _readArchive(archivePath, stagingDirPath);
       if (confirm != null) {
-        final current = await database.profilesDao.query().get();
+        await checkUnchanged();
         final before = current.map((p) => p.id).toSet();
         final incoming = data.profiles.map((p) => p.id).toSet();
-        final strategy = ref.read(appSettingProvider).restoreStrategy;
         final matches = before.intersection(incoming).length;
         if (!await confirm(incoming.length - matches, matches, before.length - matches, strategy)) {
           return false;
         }
-        final latest = await database.profilesDao.query().get();
-        if (!ref.mounted || !listEquals(current, latest) ||
-            strategy != ref.read(appSettingProvider).restoreStrategy) {
-          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
-        }
       }
-      await applyRestore(data, option, stagingDirPath: stagingDirPath);
+      await applyRestore(
+        data,
+        option,
+        stagingDirPath: stagingDirPath,
+        checkUnchanged: checkUnchanged,
+      );
       return true;
     });
   }
@@ -181,6 +191,7 @@ class BackupAction extends _$BackupAction {
     MigrationData data,
     RestoreOption option, {
     String? stagingDirPath,
+    Future<void> Function()? checkUnchanged,
   }) async {
     final configMap = data.configMap;
     final config = option == RestoreOption.onlyProfiles || configMap == null
@@ -190,9 +201,7 @@ class BackupAction extends _$BackupAction {
         ref.read(appSettingProvider).restoreStrategy ==
         RestoreStrategy.override;
     final previousProviders = await database.clashProvidersDao.query().get();
-    final putBack = stagingDirPath == null
-        ? null
-        : await _copyStagedFiles(data, stagingDirPath);
+    Future<void> Function()? putBack;
     try {
       await database.restore(
         data.profiles,
@@ -205,6 +214,13 @@ class BackupAction extends _$BackupAction {
         proxyDialers: data.proxyDialers,
         iconSets: option == RestoreOption.all ? data.iconSets : null,
         isOverride: isOverride,
+        beforeWrite: () async {
+          await checkUnchanged?.call();
+          if (stagingDirPath != null) {
+            putBack = await _copyStagedFiles(data, stagingDirPath);
+          }
+          await checkUnchanged?.call();
+        },
       );
     } catch (_) {
       await putBack?.call();

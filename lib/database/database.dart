@@ -405,6 +405,7 @@ class Database extends _$Database {
     List<ProxyDialer> proxyDialers = const [],
     List<IconSet>? iconSets,
     bool isOverride = false,
+    Future<void> Function()? beforeWrite,
   }) async {
     if (profiles.isEmpty &&
         scripts.isEmpty &&
@@ -418,6 +419,7 @@ class Database extends _$Database {
       return;
     }
     await transaction(() async {
+      await beforeWrite?.call();
       // Backups taken while foreign keys were off may carry orphaned rows.
       await customStatement('PRAGMA defer_foreign_keys = ON');
       await batch((b) {

@@ -229,6 +229,44 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
+    test('a local edit during download survives an unconfirmed restore', () async {
+      final action = actionOf(buildContainer());
+      final file = File(await appPath.getProfilePath('87'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('old');
+      addTearDown(() => file.deleteSync());
+      await testDatabase.profilesDao.putAll([_profile(87, 'Old').toCompanion(0)]);
+      final path = await backupToKept(action);
+      await expectLater(
+        action.restore(RestoreOption.all, (download) async {
+          await File(path).copy(download);
+          await file.writeAsString('edited');
+          await testDatabase.profilesDao.putAll([
+            _profile(87, 'Edited').toCompanion(0),
+          ]);
+          return download;
+        }),
+        throwsA(isA<MessageException>()),
+      );
+      expect((await testDatabase.profilesDao.query().get()).single.label, 'Edited');
+      expect(await file.readAsString(), 'edited');
+      expect(workDirs(), isEmpty);
+    });
+
+    test('failed WebDAV transfer removes partial data and keeps local rows', () async {
+      final action = actionOf(buildContainer());
+      await testDatabase.profilesDao.putAll([_profile(1, 'Local').toCompanion(0)]);
+      await expectLater(
+        action.restore(RestoreOption.all, (download) async {
+          await File(download).writeAsBytes([80, 75, 3, 4]);
+          throw const SocketException('interrupted');
+        }),
+        throwsA(isA<SocketException>()),
+      );
+      expect((await testDatabase.profilesDao.query().get()).single.label, 'Local');
+      expect(workDirs(), isEmpty);
+    });
+
     test('a cancelled fetch changes nothing', () async {
       final container = buildContainer();
 

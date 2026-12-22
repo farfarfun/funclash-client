@@ -27,6 +27,23 @@ class _ScriptedAdapter implements HttpClientAdapter {
 Dio _dioWith(_ScriptedAdapter adapter) => Dio()..httpClientAdapter = adapter;
 
 void main() {
+  test('invalid credentials fail before a backup stream is exposed', () async {
+    final adapter = _ScriptedAdapter(
+      (_) => ResponseBody.fromString('unauthorized', 401),
+    );
+    final transport = DAVTransport(
+      uri: 'https://origin.example/base',
+      user: 'user',
+      password: 'wrong',
+      dio: _dioWith(adapter),
+    );
+    await expectLater(
+      transport.get('backup.zip'),
+      throwsA(isA<DAVException>().having((e) => e.statusCode, 'status', 401)),
+    );
+    expect(adapter.requests, hasLength(1));
+  });
+
   test(
     'redirect to a different origin drops the Authorization header',
     () async {
