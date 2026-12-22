@@ -1,7 +1,6 @@
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use base64::Engine;
 use serde_json::Value;
-use std::collections::HashMap;
 use std::fmt::Write;
 
 mod quic;
@@ -16,26 +15,18 @@ fn decode_base64(bytes: &[u8]) -> Option<Vec<u8>> {
     engine.decode(bytes).ok()
 }
 
-// Number duplicate fragments across the whole subscription.
 pub fn convert_subscription(mut bytes: Vec<u8>) -> Option<Vec<u8>> {
     if !bytes.contains(&b':') {
         bytes.retain(|b| !matches!(b, b'\r' | b'\n'));
         bytes = decode_base64(&bytes)?;
     }
-    let mut counts = HashMap::<String, usize>::new();
+    let mut allocate = super::name_allocator(Vec::new());
     let lines = std::str::from_utf8(&bytes)
         .ok()?
         .split('\n')
         .map(|line| line.trim_end_matches([' ', '\r']))
         .filter(|line| !line.is_empty());
-    let (_, yaml) = render(lines, |mut name, _| {
-        let count = counts.entry(name.clone()).or_default();
-        if *count > 0 {
-            name.push_str(&format!("-{count:02}"));
-        }
-        *count += 1;
-        name
-    })?;
+    let (_, yaml) = render(lines, |name, _| allocate(name))?;
     Some(yaml)
 }
 
@@ -242,7 +233,8 @@ mod tests {
         let text = String::from_utf8(yaml).unwrap();
         assert!(text.contains("password: \"p@ss:word\""));
         assert!(text.contains("name: \"\""));
-        assert_eq!(text.matches("name: \"-01\"").count(), 2);
+        assert_eq!(text.matches("name: \"-01\"").count(), 1);
+        assert!(text.contains("name: \"-01-01\""));
     }
 
     #[test]

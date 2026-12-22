@@ -64,6 +64,21 @@ void main() {
     });
   });
 
+  test('keeps distinct credentials when numbered names collide', () async {
+    file.writeAsStringSync(
+      'trojan://first@example.org:443#JP\n'
+      'trojan://second@example.org:443#JP-01\n'
+      'trojan://third@example.org:443#JP',
+    );
+    expect(await controller.validateProfile(file.path), '');
+    final config = loadYaml(file.readAsStringSync()) as YamlMap;
+    final proxies = config['proxies'] as YamlList;
+    expect(
+      [for (final proxy in proxies) (proxy['name'], proxy['password'])],
+      [('JP', 'first'), ('JP-01', 'second'), ('JP-02', 'third')],
+    );
+  });
+
   test('forwards final validation errors after conversion', () async {
     file.writeAsStringSync(links);
     when(() => core.validateConfig(file.path)).thenAnswer(
