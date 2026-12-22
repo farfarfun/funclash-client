@@ -11,11 +11,16 @@ const script = stripTypeScriptTypes(source) + ';new FunClashVpn()';
 const bundleName = ownBundle;
 const names = Array.from({ length: 64 }, (_, i) => 'org.app' + i).join('\n');
 for (const bad of ['only\n', 'only\n' + ownBundle, 'bypass\n' + names, 'bypass\n*', 'other', 'only\norg..app']) {
-  assert.throws(() => new AppPolicy(bad, 64));
+  assert.throws(() => AppPolicy.decode(bad, 64));
 }
-assert.equal(new AppPolicy('only\n' + names, 64).names.length, 64);
-assert.equal(new AppPolicy('bypass\n' + names, 256).names.length, 64);
-assert.equal(new AppPolicy('only\n org.app \norg.app', 64).encode(), 'only\norg.app');
+assert.equal(AppPolicy.decode('only\n' + names, 64).allow.length, 64);
+assert.equal(AppPolicy.decode('bypass\n' + names, 256).bypass.length, 64);
+assert.equal(AppPolicy.decode('only\n org.app \norg.app', 64).allow.join(''), 'org.app');
+for (const mode of ['all', 'only', 'bypass']) {
+  const policy = new AppPolicy(mode, 'org.allowed', 'org.direct', 64);
+  assert.deepEqual(AppPolicy.decode(policy.encode(), 64), policy);
+}
+assert.throws(() => AppPolicy.decode('{"mode":"all"}', 64));
 for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected']) {
   const events = [];
   let tick, resume, config, registered;
@@ -44,8 +49,8 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   const vpn = runInNewContext(script, {
     VpnExtensionAbility: class { context = { filesDir: '/sandbox' }; },
     vpnWant: { bundleName },
-    readPolicy: () => new AppPolicy(mode === 'stop' ? 'only\norg.app' :
-      mode === 'exit' ? 'bypass\norg.app' : 'bypass\n', 64),
+    readPolicy: () => new AppPolicy(mode === 'stop' ? 'only' : mode === 'exit' ? 'bypass' : 'all',
+      'org.app', 'org.direct', 64),
     vpnExtension: { createVpnConnection: () => connection },
     async startLocal(path, fd) {
       events.push(fd);
@@ -68,7 +73,7 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
     assert.deepEqual(Array.from(config.trustedApplications), ['org.app']);
   } else {
     assert.equal(config.trustedApplications, undefined);
-    assert.deepEqual(Array.from(config.blockedApplications), mode === 'exit' ? [bundleName, 'org.app'] : [bundleName]);
+    assert.deepEqual(Array.from(config.blockedApplications), mode === 'exit' ? [bundleName, 'org.direct'] : [bundleName]);
   }
   assert.deepEqual(Array.from(config.routes, r => r.destination.address.address), ['0.0.0.0', '::']);
   assert.ok(config.routes.every(r => r.destination.prefixLength === 0 && r.isDefaultRoute));
@@ -113,13 +118,14 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
 }
 
 const page = readFileSync(new URL('entry/src/main/ets/pages/Index.ets', import.meta.url), 'utf8')
-  .split('  build()')[0].replace(/^import .*;$/gm, '')
+  .split('  @Builder')[0].replace(/^import .*;$/gm, '')
   .replace('@Entry\n@Component\nstruct Index', 'class Index').replaceAll('@State ', '') + '}';
 const session = 'http://127.0.0.1:7899/#token=' + 'x'.repeat(43);
 let pendingRead, next, starts = 0, stops = 0;
 let current = session;
 const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   hasLocalHost: true,
+  hasProfileStore: () => false,
   webview: { WebviewController: class {} },
   localOrigin: link => link === session ? 'http://127.0.0.1:7899' : '',
   vpnPanel: () => pendingRead ?? current,
@@ -168,3 +174,10 @@ await next();
 assert.equal(home.active, false);
 assert.equal(home.interrupted, false);
 assert.equal(stops, 1);
+
+home.local = true;
+home.origin = 'http://127.0.0.1:7899';
+await home.openVpn();
+assert.equal(home.missingProfile, true);
+assert.equal(home.local, true);
+assert.equal(starts, 0);

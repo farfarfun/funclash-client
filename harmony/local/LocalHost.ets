@@ -74,8 +74,12 @@ export async function vpnPanel(path: string): Promise<string> {
   return await taskpool.execute(readPanel, path) as string;
 }
 
+export function hasProfileStore(path: string): boolean {
+  return fileIo.accessSync(path + '/profiles.enc');
+}
+
 export async function requestVpn(path: string): Promise<void> {
-  if (!fileIo.accessSync(path + '/profiles.enc')) throw new Error('Missing profile');
+  if (!hasProfileStore(path)) throw new Error('Missing profile');
   await vpnExtension.startVpnExtensionAbility(vpnWant);
 }
 

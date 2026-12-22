@@ -53,10 +53,6 @@
       "value": "首次使用请打开本机面板，导入并选中订阅，点击“启动 VPN”。授权后，其他应用的流量将按所选配置处理。返回首页不会停止 VPN。"
     },
     {
-      "name": "openVpn",
-      "value": "启动或打开 VPN"
-    },
-    {
       "name": "stopVpn",
       "value": "停止 VPN"
     },
@@ -115,6 +111,26 @@
     {
       "name": "reconnect",
       "value": "重新连接 VPN"
+    },
+    {
+      "name": "allApps",
+      "value": "全部应用"
+    },
+    {
+      "name": "cancelEdit",
+      "value": "取消编辑"
+    },
+    {
+      "name": "savedApps",
+      "value": "已保存，下次启动 VPN 时生效。"
+    },
+    {
+      "name": "setupVpn",
+      "value": "打开面板，导入订阅"
+    },
+    {
+      "name": "importFirst",
+      "value": "请先导入并选中订阅，再启动 VPN。"
     }
   ]
 }

@@ -78,10 +78,10 @@ export default class FunClashVpn extends VpnExtensionAbility {
         isIPv6Accepted: true,
         isBlocking: false
       };
-      if (policy.only) {
-        config.trustedApplications = policy.names;
+      if (policy.mode === 'only') {
+        config.trustedApplications = policy.allow;
       } else {
-        config.blockedApplications = [vpnWant.bundleName!].concat(policy.names);
+        config.blockedApplications = [vpnWant.bundleName!].concat(policy.mode === 'bypass' ? policy.bypass : []);
       }
       const connection = vpnExtension.createVpnConnection(this.context);
       let fd: number;

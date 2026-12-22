@@ -47,3 +47,9 @@
 客户端 Actions 只输出未签名产物。产品仓库单独签署 HAP 和包含它的 APP，校验发布证书和 Profile 后，GitHub Release 提供签名 HAP。AppGallery 类型的 Profile 需通过华为分发渠道安装。
 
 在 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) 为 `com.farfarfun.funclash` 创建鸿蒙应用，按账号支持的测试渠道完成签名、上传和邀测。测试者使用获邀华为账号在手机上打开官方邀请，按页面提示安装。签名密钥、授权文件和账号凭据不得上传到公开附件或交给社区构建镜像。
+
+### 切网与恢复
+
+本机 VPN 包额外声明系统授予的 `ohos.permission.GET_NETWORK_INFO`，仅在扩展运行期间监听默认网络，不读取 SSID 或已安装应用列表。默认网络切换或断开再恢复时，等待 800 毫秒后通知 Rust 清理旧连接及 DNS 缓存。应用需要重新建立数据连接，VPN 隧道和面板会话继续使用。
+
+界面进入后台暂停会话检查，返回前台重新读取。扩展结束或授权被撤销后，用户可从首页重新连接。普通应用不能调用系统专用的始终开启 VPN 接口。不会在撤权、主动停止或扩展被回收时后台重新申请授权。

@@ -53,10 +53,6 @@
       "value": "Import and select a subscription in the local panel, then tap Start VPN. Once authorized, the VPN routes other apps according to that profile. Going back leaves the VPN on."
     },
     {
-      "name": "openVpn",
-      "value": "Start or open VPN"
-    },
-    {
       "name": "stopVpn",
       "value": "Stop VPN"
     },
@@ -115,6 +111,26 @@
     {
       "name": "reconnect",
       "value": "Reconnect VPN"
+    },
+    {
+      "name": "allApps",
+      "value": "All apps"
+    },
+    {
+      "name": "cancelEdit",
+      "value": "Cancel editing"
+    },
+    {
+      "name": "savedApps",
+      "value": "Saved. Changes apply next time you start the VPN."
+    },
+    {
+      "name": "setupVpn",
+      "value": "Open panel to import a subscription"
+    },
+    {
+      "name": "importFirst",
+      "value": "Import and select a subscription before starting the VPN."
     }
   ]
 }

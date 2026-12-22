@@ -53,10 +53,6 @@
       "value": "端末のパネルでサブスクリプションを追加、選択し、「VPN 開始」を押します。許可すると他のアプリの通信を設定に従って処理します。戻っても VPN は停止しません。"
     },
     {
-      "name": "openVpn",
-      "value": "VPN を開始または開く"
-    },
-    {
       "name": "stopVpn",
       "value": "VPN を停止"
     },
@@ -115,6 +111,26 @@
     {
       "name": "reconnect",
       "value": "VPN に再接続"
+    },
+    {
+      "name": "allApps",
+      "value": "すべてのアプリ"
+    },
+    {
+      "name": "cancelEdit",
+      "value": "編集をキャンセル"
+    },
+    {
+      "name": "savedApps",
+      "value": "保存しました。次回 VPN 起動時に反映されます。"
+    },
+    {
+      "name": "setupVpn",
+      "value": "パネルでサブスクリプションを追加"
+    },
+    {
+      "name": "importFirst",
+      "value": "サブスクリプションを追加して選択してから VPN を起動してください。"
     }
   ]
 }

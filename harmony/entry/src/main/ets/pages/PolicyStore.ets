@@ -6,7 +6,8 @@ export const appLimit: number = deviceInfo.sdkApiVersion >= 23 ? 256 : 64;
 
 export function readPolicy(dir: string): AppPolicy {
   const path = dir + '/vpn-apps';
-  return new AppPolicy(fileIo.accessSync(path) ? fileIo.readTextSync(path) : 'bypass\n', appLimit);
+  return fileIo.accessSync(path) ? AppPolicy.decode(fileIo.readTextSync(path), appLimit) :
+    new AppPolicy('all', '', '', appLimit);
 }
 
 export function writePolicy(dir: string, policy: AppPolicy): void {
