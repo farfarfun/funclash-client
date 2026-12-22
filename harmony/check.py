@@ -1,6 +1,7 @@
 """Validate the unsigned HarmonyOS package on the runner."""
 import json
 import sys
+import struct
 from pathlib import Path
 from io import BytesIO
 from zipfile import ZipFile
@@ -27,6 +28,15 @@ with ZipFile(BytesIO(package)) as archive:
     assert module['app']['targetAPIVersion'] == 260000026
     assert module['app']['minAPIVersion'] == 50000012
     assert module['module']['mainElement'] == 'EntryAbility'
+    ability, = module['module']['abilities']
+    assert module['app']['icon'] == ability['icon'] == '$media:icon'
+    media = 'resources/base/media/'
+    layers = json.loads(archive.read(media + 'icon.json'))['layered-image']
+    for role in ('background', 'foreground'):
+        assert layers[role] == '$media:' + role
+        png = archive.read(media + role + '.png')
+        assert png.startswith(b'\x89PNG\r\n\x1a\n')
+        assert struct.unpack('>II', png[16:24]) == (1024, 1024)
     assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
     extensions = module['module'].get('extensionAbilities', [])
     if mode == 'local':

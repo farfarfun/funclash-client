@@ -20,7 +20,6 @@ IFS=+ read -r version code <<< "$(yq -r .version pubspec.yaml)"
 jq --arg version "$version" --argjson code "$code" '.app.versionName=$version | .app.versionCode=$code' \
   harmony/AppScope/app.json5 > "$RUNNER_TEMP/app.json5"
 mv "$RUNNER_TEMP/app.json5" harmony/AppScope/app.json5
-cp controller/web/icons/Icon-512.png harmony/AppScope/resources/base/media/icon.png
 docker run --rm -v "$PWD/harmony:/workspace" ghcr.io/dalongzhuazi/harmonyos-ci@sha256:07433d62987065c0423025abeeb9ae35eabd21f7394b109ae6c9d74e679c41b1 bash -ec '
   ohpm install --all
   hvigorw assembleApp --mode project -p product=default -p buildMode=release --no-daemon'

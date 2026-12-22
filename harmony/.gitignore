@@ -8,4 +8,3 @@ local.properties
 *.p7b
 *.hap
 entry/src/main/resources/rawfile/panel/
-AppScope/resources/base/media/icon.png
