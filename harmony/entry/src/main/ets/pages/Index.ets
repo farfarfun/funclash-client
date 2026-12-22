@@ -51,26 +51,59 @@ struct Index {
   @State only: boolean = false;
   @State apps: string = '';
   @State policyError: boolean = false;
-  private homeTimer: number = -1;
+  @State interrupted: boolean = false;
+  private visible: boolean = false;
+  private generation: number = 0;
 
   onPageShow(): void {
     this.leaving = false;
-    this.refreshHome();
+    this.visible = true;
+    this.watchSession();
   }
 
   onPageHide(): void {
-    clearTimeout(this.homeTimer);
+    this.visible = false;
+    this.generation++;
+    clearTimeout(this.monitor);
   }
 
-  private async refreshHome(): Promise<void> {
-    clearTimeout(this.homeTimer);
-    if (!hasLocalHost || this.leaving || this.origin) return;
-    this.homeTimer = setTimeout(() => { this.refreshHome(); }, 4000);
-    if (this.busy) return;
-    try {
-      const link = await vpnPanel(this.directory());
-      if (!this.busy && !this.origin && !this.leaving) this.active = !!localOrigin(link);
-    } catch {}
+  private watchSession(misses: number = 0, delay: number = 0): void {
+    clearTimeout(this.monitor);
+    const generation = ++this.generation;
+    if (!hasLocalHost || !this.visible || (this.origin && !this.vpn)) return;
+    this.monitor = setTimeout(async () => {
+      if (generation !== this.generation) return;
+      if (this.busy) {
+        this.watchSession(0, 1000);
+        return;
+      }
+      let current = '';
+      try {
+        current = await vpnPanel(this.directory());
+      } catch {}
+      if (generation !== this.generation || (this.origin && !this.vpn)) return;
+      if (this.busy) {
+        this.watchSession(0, 1000);
+        return;
+      }
+      const alive = !!localOrigin(current);
+      if (!alive && this.active && misses < 2) {
+        this.watchSession(misses + 1, 1500);
+        return;
+      }
+      if (alive) {
+        this.interrupted = false;
+        this.vpnFailed = false;
+      } else if (this.active) {
+        this.interrupted = true;
+      }
+      this.active = alive;
+      if (this.vpn && current !== this.link) {
+        this.clearPanel();
+        return;
+      }
+      this.watchSession(0, this.vpn ? 2000 : 4000);
+    }, delay);
   }
 
   private editPolicy(): void {
@@ -117,6 +150,11 @@ struct Index {
     try {
       const path = this.directory();
       let link = await vpnPanel(path);
+      if (!link && this.active) {
+        this.active = false;
+        this.interrupted = true;
+        return;
+      }
       if (!link && !this.leaving && !this.cancelled) {
         await requestVpn(path);
         requested = true;
@@ -131,8 +169,9 @@ struct Index {
       this.vpn = true;
       this.link = link;
       this.origin = origin;
-      this.watchVpn(link);
+      this.interrupted = false;
     } catch {
+      this.interrupted = false;
       this.vpnFailed = !this.cancelled;
       if (requested) {
         try {
@@ -142,27 +181,8 @@ struct Index {
     } finally {
       this.requesting = false;
       this.busy = false;
+      this.watchSession();
     }
-  }
-
-  private watchVpn(session: string, misses: number = 0): void {
-    this.monitor = setTimeout(async () => {
-      if (this.leaving || !this.vpn || session !== this.link) return;
-      let current = '';
-      try {
-        current = await vpnPanel(this.directory());
-      } catch {}
-      if (this.leaving || !this.vpn || session !== this.link) return;
-      if (current === session || this.busy) {
-        this.watchVpn(session);
-      } else if (!current && misses < 2) {
-        this.watchVpn(session, misses + 1);
-      } else {
-        this.active = !!localOrigin(current);
-        this.clearPanel();
-        this.vpnFailed = !this.active;
-      }
-    }, 2000);
   }
 
   private clearPanel(): void {
@@ -172,11 +192,11 @@ struct Index {
     this.origin = '';
     this.link = '';
     this.invalid = false;
-    this.refreshHome();
+    this.watchSession();
   }
 
   private async openLocal(): Promise<void> {
-    if (this.busy || this.origin) return;
+    if (this.busy || this.origin || this.active) return;
     this.busy = true;
     this.failed = false;
     this.invalid = false;
@@ -196,13 +216,13 @@ struct Index {
       this.failed = true;
     } finally {
       this.busy = false;
+      this.watchSession();
     }
   }
 
   aboutToDisappear(): void {
     this.leaving = true;
-    clearTimeout(this.homeTimer);
-    clearTimeout(this.monitor);
+    this.onPageHide();
     if (this.local && !this.busy) this.disconnect();
   }
 
@@ -214,6 +234,7 @@ struct Index {
         if (this.vpn || stopHomeVpn) {
           await stopVpn();
           this.active = false;
+          this.interrupted = false;
         } else {
           await stopLocal();
         }
@@ -289,8 +310,10 @@ struct Index {
             Image($r('app.media.icon')).width(74).height(74)
             Text('FunClash').fontSize(32).fontWeight(FontWeight.Bold)
             if (hasLocalHost) {
-              Text(this.active ? $r('app.string.vpnActive') : $r('app.string.vpnInfo')).fontSize(16).lineHeight(25)
-              Button(this.busy ? $r('app.string.waiting') : (this.active ? $r('app.string.viewVpn') : $r('app.string.openVpn')))
+              Text(this.active ? $r('app.string.vpnActive') :
+                (this.interrupted ? $r('app.string.vpnEnded') : $r('app.string.vpnInfo'))).fontSize(16).lineHeight(25)
+              Button(this.busy ? $r('app.string.waiting') : (this.active ? $r('app.string.viewVpn') :
+                (this.interrupted ? $r('app.string.reconnect') : $r('app.string.openVpn'))))
                 .width('100%').height(48).backgroundColor('#864877')
                 .enabled(!this.busy && !this.editing).onClick(() => { this.openVpn(); })
               if (this.active) {

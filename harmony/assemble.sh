@@ -6,7 +6,8 @@ if [[ ${1:-} == local ]]; then
   test -s harmony/entry/libs/arm64-v8a/libfunclash_api.so
   test -s harmony/entry/libs/arm64-v8a/libfunclash.so
   cp harmony/local/{LocalHost,FunClashVpn}.ets harmony/entry/src/main/ets/pages/
-  jq '.module.extensionAbilities=[{"name":"FunClashVpn","srcEntry":"./ets/pages/FunClashVpn.ets","type":"vpn","exported":false}]' \
+  jq '.module.requestPermissions += [{"name":"ohos.permission.GET_NETWORK_INFO"}] |
+    .module.extensionAbilities=[{"name":"FunClashVpn","srcEntry":"./ets/pages/FunClashVpn.ets","type":"vpn","exported":false}]' \
     harmony/entry/src/main/module.json5 > "$RUNNER_TEMP/module.json5"
   mv "$RUNNER_TEMP/module.json5" harmony/entry/src/main/module.json5
   cp -r harmony/local/types harmony/entry/

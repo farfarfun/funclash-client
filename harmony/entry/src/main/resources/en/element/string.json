@@ -107,6 +107,14 @@
     {
       "name": "saveApps",
       "value": "Save list"
+    },
+    {
+      "name": "vpnEnded",
+      "value": "VPN disconnected. Check the network before reconnecting. You may be asked for permission again."
+    },
+    {
+      "name": "reconnect",
+      "value": "Reconnect VPN"
     }
   ]
 }

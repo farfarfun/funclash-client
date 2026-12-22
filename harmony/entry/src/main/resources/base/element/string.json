@@ -107,6 +107,14 @@
     {
       "name": "saveApps",
       "value": "保存名单"
+    },
+    {
+      "name": "vpnEnded",
+      "value": "VPN 已断开。请确认网络可用后重新连接，系统可能会再次请求授权。"
+    },
+    {
+      "name": "reconnect",
+      "value": "重新连接 VPN"
     }
   ]
 }

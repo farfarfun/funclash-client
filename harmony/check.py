@@ -40,7 +40,10 @@ with ZipFile(BytesIO(package)) as archive:
         assert png.startswith(b'\x89PNG\r\n\x1a\n')
         size = struct.unpack('>II', png[16:24])
         assert size == (1024, 1024), (role, size)
-    assert [p['name'] for p in module['module']['requestPermissions']] == ['ohos.permission.INTERNET']
+    permissions = ['ohos.permission.INTERNET']
+    if mode == 'local':
+        permissions.append('ohos.permission.GET_NETWORK_INFO')
+    assert sorted(p['name'] for p in module['module']['requestPermissions']) == sorted(permissions)
     extensions = module['module'].get('extensionAbilities', [])
     if mode == 'local':
         vpn, = extensions

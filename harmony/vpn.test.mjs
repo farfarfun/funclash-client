@@ -18,7 +18,19 @@ assert.equal(new AppPolicy('bypass\n' + names, 256).names.length, 64);
 assert.equal(new AppPolicy('only\n org.app \norg.app', 64).encode(), 'only\norg.app');
 for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected']) {
   const events = [];
-  let tick, resume, config;
+  let tick, resume, config, registered;
+  const listeners = {};
+  const timers = new Map();
+  let changes = 0;
+  let unregistered = 0;
+  const network = {
+    on(event, callback) { listeners[event] = callback; },
+    register(callback) {
+      registered = callback;
+      if (mode !== 'exit') callback();
+    },
+    unregister() { unregistered++; },
+  };
   const pending = new Promise(resolve => { resume = resolve; });
   const connection = {
     async create(options) {
@@ -40,7 +52,10 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
       if (mode === 'failed') throw Error();
       if (mode === 'starting') await pending;
     },
-    host: { alive: () => mode !== 'exit' },
+    connection: { createNetConnection: () => network },
+    host: { alive: () => mode !== 'exit', networkChanged() { changes++; } },
+    setTimeout(callback) { timers.set(callback, callback); return callback; },
+    clearTimeout(id) { timers.delete(id); },
     setInterval(callback) { tick = callback; return 3; },
     clearInterval() {},
     async stopLocal() { events.push('close'); },
@@ -58,15 +73,98 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   assert.deepEqual(Array.from(config.routes, r => r.destination.address.address), ['0.0.0.0', '::']);
   assert.ok(config.routes.every(r => r.destination.prefixLength === 0 && r.isDefaultRoute));
   assert.equal(config.dnsAddresses[0], '198.18.0.2');
+  if (mode === 'stop') {
+    const available = netId => listeners.netAvailable({ netId });
+    const lost = netId => listeners.netLost({ netId });
+    available(1);
+    available(1);
+    assert.equal(timers.size, 0);
+    lost(1);
+    available(2);
+    available(3);
+    lost(2);
+    assert.equal(timers.size, 1);
+    for (const callback of timers.values()) callback();
+    assert.equal(changes, 1);
+    lost(3);
+    assert.equal(timers.size, 0);
+    available(3);
+    assert.equal(timers.size, 1);
+    for (const callback of timers.values()) callback();
+    assert.equal(changes, 2);
+    available(4);
+    vpn.onDestroy();
+    available(5);
+    assert.equal(timers.size, 0);
+  }
   if (mode === 'exit') tick();
   else vpn.onDestroy();
   resume();
   await flush();
   vpn.onDestroy();
   await flush();
+  if (mode === 'exit') registered();
+  assert.equal(unregistered, ['stop', 'exit'].includes(mode) ? 1 : 0);
   const expected = ['destroy'];
   if (!['invalid', 'creating', 'rejected'].includes(mode)) expected.push(9);
   if (['stop', 'starting', 'exit'].includes(mode)) expected.push('close');
   if (['failed', 'invalid', 'exit', 'rejected'].includes(mode)) expected.push('stop');
   assert.deepEqual(events.sort(), expected.sort(), mode);
 }
+
+const page = readFileSync(new URL('entry/src/main/ets/pages/Index.ets', import.meta.url), 'utf8')
+  .split('  build()')[0].replace(/^import .*;$/gm, '')
+  .replace('@Entry\n@Component\nstruct Index', 'class Index').replaceAll('@State ', '') + '}';
+const session = 'http://127.0.0.1:7899/#token=' + 'x'.repeat(43);
+let pendingRead, next, starts = 0, stops = 0;
+let current = session;
+const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
+  hasLocalHost: true,
+  webview: { WebviewController: class {} },
+  localOrigin: link => link === session ? 'http://127.0.0.1:7899' : '',
+  vpnPanel: () => pendingRead ?? current,
+  async requestVpn() { starts++; },
+  async stopVpn() { stops++; current = ''; },
+  setTimeout(fn) { next = fn; return 1; },
+  clearTimeout() { next = undefined; },
+});
+home.directory = () => '/sandbox/service';
+home.onPageShow();
+await next();
+assert.equal(home.active, true);
+await home.openVpn();
+assert.equal(home.vpn, true);
+let resolveRead;
+pendingRead = new Promise(resolve => { resolveRead = resolve; });
+const stale = next();
+home.onPageHide();
+assert.equal(next, undefined);
+home.onPageShow();
+pendingRead = undefined;
+await next();
+const scheduled = next;
+resolveRead('');
+await stale;
+assert.equal(next, scheduled);
+current = '';
+await next();
+await next();
+assert.equal(home.vpn, true);
+await next();
+assert.equal(home.vpn, false);
+assert.equal(home.interrupted, true);
+assert.equal(starts, 0);
+assert.equal(stops, 0);
+current = session;
+await next();
+assert.equal(home.interrupted, false);
+current = '';
+await home.openVpn();
+assert.equal(starts, 0);
+current = session;
+await next();
+await home.disconnect(true);
+await next();
+assert.equal(home.active, false);
+assert.equal(home.interrupted, false);
+assert.equal(stops, 1);

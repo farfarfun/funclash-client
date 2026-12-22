@@ -107,6 +107,14 @@
     {
       "name": "saveApps",
       "value": "リストを保存"
+    },
+    {
+      "name": "vpnEnded",
+      "value": "VPN が切断されました。ネットワークを確認して再接続してください。再度許可が必要になる場合があります。"
+    },
+    {
+      "name": "reconnect",
+      "value": "VPN に再接続"
     }
   ]
 }

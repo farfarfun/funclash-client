@@ -1,5 +1,5 @@
 import { readPolicy } from './PolicyStore';
-import { vpnExtension, VpnExtensionAbility } from '@kit.NetworkKit';
+import { connection, vpnExtension, VpnExtensionAbility } from '@kit.NetworkKit';
 import { Want } from '@kit.AbilityKit';
 import { startLocal, stopLocal, stopVpn, vpnWant } from './LocalHost';
 import host from 'libfunclash.so';
@@ -20,6 +20,44 @@ export default class FunClashVpn extends VpnExtensionAbility {
   private started: boolean = false;
   private starting?: Promise<string>;
   private timer: number = -1;
+  private network?: connection.NetConnection;
+  private handover: number = -1;
+
+  private watchNetwork(): void {
+    try {
+      const network = connection.createNetConnection();
+      let current = -1;
+      let lost = false;
+      network.on('netLost', (net: connection.NetHandle) => {
+        if (this.stopped || net.netId !== current) return;
+        lost = true;
+        clearTimeout(this.handover);
+      });
+      network.on('netAvailable', (net: connection.NetHandle) => {
+        if (this.stopped || (!lost && current === net.netId)) return;
+        const changed = current !== -1;
+        current = net.netId;
+        lost = false;
+        if (!changed) return;
+        clearTimeout(this.handover);
+        this.handover = setTimeout(() => {
+          if (!this.stopped && !lost) host.networkChanged();
+        }, 800);
+      });
+      network.register((error) => {
+        if (error) return;
+        if (this.stopped) {
+          try {
+            network.unregister(() => {});
+          } catch {}
+        } else {
+          this.network = network;
+        }
+      });
+    } catch {
+      console.warn('Network change monitoring unavailable');
+    }
+  }
 
   onCreate(want: Want): void {
     this.connect();
@@ -66,6 +104,7 @@ export default class FunClashVpn extends VpnExtensionAbility {
         return;
       }
       this.started = true;
+      this.watchNetwork();
       this.timer = setInterval(() => {
         if (!host.alive()) this.shutdown(true);
       }, 500);
@@ -82,6 +121,10 @@ export default class FunClashVpn extends VpnExtensionAbility {
     if (this.stopped) return;
     this.stopped = true;
     clearInterval(this.timer);
+    clearTimeout(this.handover);
+    try {
+      this.network?.unregister(() => {});
+    } catch {}
     try {
       await this.starting;
     } catch {}

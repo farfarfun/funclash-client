@@ -7,6 +7,7 @@ extern bool funclash_open(const char *path, const uint8_t *key, int32_t fd, char
 extern void funclash_close(void);
 extern bool funclash_vpn_panel(const char *path, char *link);
 extern bool funclash_alive(void);
+extern void funclash_network_changed(void);
 
 static napi_value open_host(napi_env env, napi_callback_info info) {
     size_t count = 3, length, offset;
@@ -53,6 +54,13 @@ static napi_value vpn_panel(napi_env env, napi_callback_info info) {
     return result;
 }
 
+static napi_value network_changed(napi_env env, napi_callback_info info) {
+    funclash_network_changed();
+    napi_value result;
+    napi_get_undefined(env, &result);
+    return result;
+}
+
 static napi_value alive(napi_env env, napi_callback_info info) {
     napi_value result;
     napi_get_boolean(env, funclash_alive(), &result);
@@ -64,6 +72,7 @@ static napi_value init(napi_env env, napi_value exports) {
         {.utf8name = "open", .method = open_host},
         {.utf8name = "close", .method = close_host},
         {.utf8name = "vpnPanel", .method = vpn_panel},
+        {.utf8name = "networkChanged", .method = network_changed},
         {.utf8name = "alive", .method = alive},
     };
     return napi_define_properties(env, exports, sizeof(properties) / sizeof(properties[0]), properties) == napi_ok ? exports : NULL;
