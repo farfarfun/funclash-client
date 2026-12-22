@@ -514,8 +514,12 @@ jobs:
           rm fixture.p12
           bash "$GITHUB_WORKSPACE/test/android_upgrade.sh"
 
+  harmony:
+    if: github.ref == 'refs/heads/master' && inputs.platform == 'release'
+    uses: ./.github/workflows/harmony.yaml
+
   collect:
-    needs: package
+    needs: [package, harmony]
     if: github.ref == 'refs/heads/master' && inputs.platform == 'release'
     runs-on: ubuntu-24.04
     steps:
@@ -523,9 +527,15 @@ jobs:
         with:
           pattern: FunClash-*-native-*
           path: packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: FunClash-HarmonyOS-unsigned
+          path: harmony
       - name: Check provenance and separate unsigned APKs
         run: |
           mkdir desktop android
+          (cd harmony && sha256sum -c --strict SHA256SUMS)
+          cp harmony/FunClash-*-harmony-panel-unsigned.hap desktop/
           for folder in packages/*; do
             (cd "$folder" && sha256sum -c --strict SHA256SUMS)
             grep -Fx "$WORKSPACE funclash-dev" "$folder/commits.txt"
