@@ -1,7 +1,19 @@
 name: HarmonyOS HAP
 on:
   workflow_call:
+    inputs:
+      workspace:
+        required: true
+        type: string
+    secrets:
+      FUNROUTE_SOURCE_URL:
+        required: true
   workflow_dispatch:
+    inputs:
+      workspace:
+        description: Full workspace commit for a VPN build with a temporary engine grant
+        required: false
+        type: string
   push:
     branches: [feature/harmony, feature/next, master]
     paths: ['harmony/**', '.github/workflows/harmony.yaml']
@@ -36,8 +48,48 @@ jobs:
           path: controller/build/web
           if-no-files-found: error
           retention-days: 1
+  core:
+    if: inputs.workspace && github.repository == 'farfarfun/funclash-client' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/next')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: farfarfun/funclash-dev
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check pinned client and workspace
+        env:
+          WORKSPACE: ${{ inputs.workspace }}
+        run: |
+          [[ $WORKSPACE =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$WORKSPACE" HEAD
+          git checkout --detach "$WORKSPACE"
+          test "$(git rev-parse HEAD:apps/funclash-client)" = "$GITHUB_SHA"
+          git submodule update --init --depth 1 apps/funclash-client apps/funclash-api apps/funclash-cli
+      - name: Fetch the pinned engine for packaging
+        env:
+          ARCHIVE: ${{ secrets.FUNROUTE_SOURCE_URL }}
+        run: |
+          engine=$(git rev-parse HEAD:apps/funroute)
+          [[ $ARCHIVE == "https://codeload.github.com/farfarfun/funroute/legacy.tar.gz/$engine?"* ]]
+          mkdir -p apps/funroute
+          curl --silent --fail --proto '=https' --retry 2 "$ARCHIVE" | tar -xz --strip-components=1 -C apps/funroute 2>/dev/null
+          test -s apps/funroute/Cargo.toml
+      - run: bash tools/harmony-core.sh release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: harmony-libraries
+          path: native/*.so
+          if-no-files-found: error
+          retention-days: 1
   bundle:
-    needs: panel
+    needs: [panel, core]
+    if: >-
+      !cancelled() && needs.panel.result == 'success' &&
+      ((inputs.workspace && needs.core.result == 'success') ||
+       (!inputs.workspace && needs.core.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -48,8 +100,13 @@ jobs:
         with:
           name: panel
           path: harmony/entry/src/main/resources/rawfile/panel
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: inputs.workspace
+        with:
+          name: harmony-libraries
+          path: harmony/entry/libs/arm64-v8a
       - name: Assemble release HAP with embedded panel
-        run: bash harmony/assemble.sh
+        run: bash harmony/assemble.sh ${{ inputs.workspace && 'local' || 'panel' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: FunClash-HarmonyOS-unsigned

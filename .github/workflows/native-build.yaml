@@ -517,6 +517,10 @@ jobs:
   harmony:
     if: github.ref == 'refs/heads/master' && inputs.platform == 'release'
     uses: ./.github/workflows/harmony.yaml
+    with:
+      workspace: ${{ inputs.workspace }}
+    secrets:
+      FUNROUTE_SOURCE_URL: ${{ secrets.FUNROUTE_SOURCE_URL }}
 
   collect:
     needs: [package, harmony]
