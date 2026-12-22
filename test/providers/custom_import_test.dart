@@ -491,6 +491,44 @@ rules:
       expect(config.proxyGroups.single.proxies, ['Auto-01']);
     });
 
+    test('native import matches the fallback across linked sections', () async {
+      const source = '''
+proxies:
+  - {name: B, type: trojan, server: a.test, port: '443', password: first}
+  - {name: A, type: trojan, server: a.test, port: 443, password: second, dialer-proxy: G}
+  - {name: A-01, type: ss, server: other.test}
+proxy-groups:
+  - {name: G, type: select, proxies: [A, B], default-selected: A}
+rules:
+  - MATCH,G
+dns:
+  nameserver: [https://dns.test/query#G]
+ntp: {dialer-proxy: G}
+''';
+      final app = _app(proxies: [
+        {
+          'name': 'A',
+          'type': 'trojan',
+          'server': 'a.test',
+          'port': 443,
+          'password': 'first',
+        },
+        {'name': 'G', 'type': 'ss', 'server': 'existing.test'},
+      ]);
+      final expected = await _read(source, app);
+      final actual = await compute(_nativeImport, (
+        bytes: utf8.encode(source),
+        app: app,
+      ));
+      expect(actual.proxies, expected.proxies);
+      expect(actual.proxies.first['name'], 'A-02');
+      expect(actual.dialers, {'A-02': 'G-01'});
+      expect(actual.proxyGroups, expected.proxyGroups);
+      expect(actual.rules, expected.rules);
+      expect(actual.overrides, expected.overrides);
+      expect(actual.overrides.dns.nameserver, ['https://dns.test/query#G-01']);
+    });
+
     test('batch renaming keeps references and survives reimport', () async {
       final bytes = utf8.encode([
         'proxies:',

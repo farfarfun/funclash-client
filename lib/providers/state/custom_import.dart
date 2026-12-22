@@ -325,6 +325,39 @@ _importProxies(
   required Set<String> groupNames,
   required bool native,
 }) async {
+  if (native) {
+    if (!isRustRuntimeReady) await initRustRuntime();
+    List<Object?> entry(Map<String, dynamic> proxy) => [
+      _nameOf(proxy),
+      _comparable(proxy),
+      _identityOf(proxy),
+      proxy['dialer-proxy']?.toString() ?? '',
+    ];
+    final response = await planProxyImport(
+      request: jsonEncode([
+        existing.map(entry).toList(),
+        proxies.map(entry).toList(),
+        groups.map(_nameOf).toList(),
+        groupNames.toList(),
+        reservedCustomProxyNames.toList(),
+      ]),
+    );
+    if (response != null) {
+      final result = jsonDecode(response) as Map<String, dynamic>;
+      return (
+        names: Map<String, String>.from(result['names'] as Map),
+        importedGroupNames: List<String>.from(result['groups'] as List),
+        added: [
+          for (final item in result['added'] as List)
+            {
+              ..._withoutDialer(proxies[item[0] as int]),
+              'name': item[1] as String,
+            },
+        ],
+        dialers: Map<String, String>.from(result['dialers'] as Map),
+      );
+    }
+  }
   const equality = DeepCollectionEquality();
   final held = LinkedHashMap<Object?, String>(
     equals: equality.equals,
@@ -384,12 +417,9 @@ _importProxies(
     }
   }
   final groupSlots = [for (final group in groups) reserve(_nameOf(group))];
-  if (native && pending.isNotEmpty && !isRustRuntimeReady) {
-    await initRustRuntime();
-  }
-  final replacements = native && pending.isNotEmpty
-      ? await allocateProxyNames(names: pending, reserved: taken.toList())
-      : [for (final name in pending) freeProxyName(name, taken)];
+  final replacements = [
+    for (final name in pending) freeProxyName(name, taken),
+  ];
   var next = 0;
   final names = <String, String>{};
   String resolve(String original, String? slot) {

@@ -42,3 +42,6 @@ Future<List<String>> allocateProxyNames({
 }) => throw UnsupportedError(
   'native name allocation belongs to the desktop host',
 );
+
+Future<String?> planProxyImport({required String request}) =>
+    throw UnsupportedError('native proxy import requires the desktop host');

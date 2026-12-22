@@ -5,6 +5,7 @@ export 'package:rust_api/rust_api.dart'
         PreparedProfile,
         assembleProfile,
         allocateProxyNames,
+        planProxyImport,
         convertSubscription,
         convertShareLinks;
 

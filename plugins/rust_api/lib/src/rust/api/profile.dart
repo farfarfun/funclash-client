@@ -44,6 +44,9 @@ Future<List<String>> allocateProxyNames({
   reserved: reserved,
 );
 
+Future<String?> planProxyImport({required String request}) =>
+    RustLib.instance.api.crateApiProfilePlanProxyImport(request: request);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<PreparedProfile>>
 abstract class PreparedProfile implements RustOpaqueInterface {
   Future<String> preview();
