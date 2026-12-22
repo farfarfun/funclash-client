@@ -97,7 +97,22 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
   }
 
   void _onSearch(String value) {
-    ref.read(queryProvider(QueryTag.proxies).notifier).value = value;
+    void apply() {
+      ref.read(queryProvider(QueryTag.proxies).notifier).value = value;
+    }
+
+    if (value.isEmpty) {
+      debouncer.cancel(this);
+      apply();
+      return;
+    }
+    debouncer.call(this, apply, duration: const Duration(milliseconds: 90));
+  }
+
+  @override
+  void dispose() {
+    debouncer.cancel(this);
+    super.dispose();
   }
 
   @override

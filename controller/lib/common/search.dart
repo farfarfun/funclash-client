@@ -27,7 +27,12 @@ class SearchQuery {
     return matchesText(textOf(fields));
   }
 
-  bool matchesText(String text) => terms.every(text.contains);
+  bool matchesText(String text) {
+    for (final term in terms) {
+      if (!text.contains(term)) return false;
+    }
+    return true;
+  }
 }
 
 extension SearchIterableExt<T> on Iterable<T> {
