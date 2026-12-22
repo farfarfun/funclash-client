@@ -60,12 +60,15 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<List<TrackerInfo>> connections(String page) async =>
       _trackers(await activity(page));
 
+  final _livePages = LivePageCache();
+
   Future<List<TrackerInfo>?> liveConnections({
     required String query,
     required int pages,
     required bool Function() current,
   }) async {
     final rows = await readLivePages(
+      cache: _livePages,
       query: query,
       pages: pages,
       current: current,
@@ -353,6 +356,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
   }
 
   Future<void> unbind() async {
+    _livePages.clear();
     clearProxySnapshot();
     if (_session != null && _service != null) _services.add(null);
     _session = null;
@@ -486,21 +490,55 @@ final class PanelCoreClient extends CoreHandlerInterface {
   }
 }
 
+final class LivePageCache {
+  String? _query;
+  String? _snapshot;
+  int? _next;
+  List<Map<String, dynamic>> _rows = const [];
+
+  void clear() {
+    _query = null;
+    _snapshot = null;
+    _next = null;
+    _rows = const [];
+  }
+}
+
+bool liveQueryTooLong(String query) => utf8.encode(query).length > 512;
+
 Future<List<Map<String, dynamic>>?> readLivePages({
+  LivePageCache? cache,
   required String query,
   required int pages,
   required bool Function() current,
   required Future<Map<String, dynamic>> Function(Map<String, Object>) fetch,
 }) async {
-  final rows = <Map<String, dynamic>>[];
+  if (liveQueryTooLong(query)) return [];
+  final extend = cache != null && cache._query == query &&
+      cache._next != null && cache._rows.length == (pages - 1) * 200;
+  final rows = <Map<String, dynamic>>[if (extend) ...cache._rows];
   final args = <String, Object>{
     'view': 'live',
     'paged': true,
-    if (query.isNotEmpty && utf8.encode(query).length <= 512) 'query': query,
+    'recover': true,
+    if (query.isNotEmpty) 'query': query,
+    if (extend) 'cursor': cache._next!,
+    if (extend) 'snapshot': cache._snapshot!,
   };
-  for (var page = 0; page < pages; page++) {
+  cache?.clear();
+  var restarted = false;
+  var page = extend ? pages - 1 : 0;
+  while (page < pages) {
     final result = await fetch(args);
     if (!current()) return null;
+    if (result['stale'] == true && page > 0 && !restarted) {
+      restarted = true;
+      rows.clear();
+      args.remove('cursor');
+      args.remove('snapshot');
+      page = 0;
+      continue;
+    }
     final batch = result['rows'] as List;
     final token = result['snapshot'];
     if (batch.length > 200 || (page > 0 && token != args['snapshot'])) {
@@ -508,13 +546,23 @@ Future<List<Map<String, dynamic>>?> readLivePages({
     }
     rows.addAll(batch.cast<Map<String, dynamic>>());
     final next = result['next'];
-    if (next == null) break;
+    if (next == null) {
+      cache?.clear();
+      break;
+    }
     if (token is! String || next is! int ||
         next <= (args['cursor'] as int? ?? 0) || batch.isEmpty) {
       throw const FormatException('Invalid connection cursor');
     }
     args['snapshot'] = token;
     args['cursor'] = next;
+    page++;
+    if (page == pages && cache != null) {
+      cache._query = query;
+      cache._snapshot = token;
+      cache._next = next;
+      cache._rows = rows;
+    }
   }
   return rows;
 }

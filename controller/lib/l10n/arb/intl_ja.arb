@@ -150,6 +150,7 @@
   "updateVerified": "SHA-256 を確認しました。保存して手動でインストールしてください。",
   "releasePage": "リリースページ",
   "checkUpdate": "更新を確認",
+  "liveSearchLimit": "検索内容を512バイト以内にしてください。",
   "platformUpdatePending": "このプラットフォーム向けの更新はまだ利用できません。しばらくしてから再度ご確認ください。",
   "discoverNewVersion": "新しいバージョンが見つかりました",
   "checkUpdateError": "すでに最新バージョンです",
