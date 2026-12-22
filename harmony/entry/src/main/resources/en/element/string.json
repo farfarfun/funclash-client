@@ -29,10 +29,6 @@
       "value": "Local proxy"
     },
     {
-      "name": "localInfo",
-      "value": "Manage subscriptions and nodes on this device. Only apps configured to use 127.0.0.1:7890 are routed. Leaving this panel stops the service."
-    },
-    {
       "name": "openLocal",
       "value": "Open local panel"
     },
@@ -191,6 +187,54 @@
     {
       "name": "hideRemote",
       "value": "Hide remote management"
+    },
+    {
+      "name": "networkSettings",
+      "value": "Network settings"
+    },
+    {
+      "name": "mixedPort",
+      "value": "HTTP / SOCKS port · 1024–65535"
+    },
+    {
+      "name": "checkPort",
+      "value": "Check port"
+    },
+    {
+      "name": "nextPort",
+      "value": "Next free port"
+    },
+    {
+      "name": "portFree",
+      "value": "Port currently available."
+    },
+    {
+      "name": "portBusy",
+      "value": "Port in use, possibly by FunClash."
+    },
+    {
+      "name": "noPort",
+      "value": "No free port among the next 100 ports."
+    },
+    {
+      "name": "invalidNetwork",
+      "value": "Check the port and MTU ranges."
+    },
+    {
+      "name": "dnsHijack",
+      "value": "Intercept DNS requests on port 53"
+    },
+    {
+      "name": "networkHint",
+      "value": "The VPN DNS address still works when disabled. Changes apply on next start."
+    },
+    {
+      "name": "saveNetwork",
+      "value": "Save settings"
+    },
+    {
+      "name": "localInfo",
+      "value": "Manage subscriptions and nodes. The panel shows the manual proxy address. Leaving stops the local service."
     }
   ]
 }

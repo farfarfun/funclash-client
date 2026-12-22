@@ -1,24 +1,53 @@
-import { fileIo } from '@kit.CoreFileKit';
-import { deviceInfo } from '@kit.BasicServicesKit';
-import { AppPolicy } from './AppPolicy';
+import { vpnExtension } from '@kit.NetworkKit';
+import { settings } from './LocalHost';
 
-export const appLimit: number = deviceInfo.sdkApiVersion >= 23 ? 256 : 64;
-
-export function readPolicy(dir: string): AppPolicy {
-  const path = dir + '/vpn-apps';
-  return fileIo.accessSync(path) ? AppPolicy.decode(fileIo.readTextSync(path), appLimit) :
-    new AppPolicy('all', '', '', appLimit);
+export interface NetworkOptions {
+  port: number;
+  mtu: number;
+  ipv6: boolean;
+  dnsHijack: boolean;
 }
 
-export function writePolicy(dir: string, policy: AppPolicy): void {
-  const path = dir + '/vpn-apps';
-  const temp = path + '.tmp';
-  const file = fileIo.openSync(temp, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
-  try {
-    const text = policy.encode();
-    if (fileIo.writeSync(file.fd, text) !== text.length) throw new Error('Incomplete policy');
-  } finally {
-    fileIo.closeSync(file);
-  }
-  fileIo.renameSync(temp, path);
+export interface VpnPlan {
+  network: NetworkOptions;
+  vpn: vpnExtension.VpnConfig;
+}
+
+export interface Policy {
+  mode: string;
+  allow: string[];
+  bypass: string[];
+  limit: number;
+}
+
+export interface Selection {
+  names: string[];
+}
+
+interface PolicyInput {
+  mode: string;
+  allow: string;
+  bypass: string;
+}
+
+interface Command {
+  action: string;
+  policy?: PolicyInput;
+  network?: NetworkOptions;
+  port?: number;
+  mode?: string;
+  selected?: string;
+  input?: string;
+  add?: boolean;
+}
+
+interface Failure {
+  error?: string;
+}
+
+export async function callSettings<T>(dir: string, request: Command): Promise<T> {
+  const reply = await settings(dir, JSON.stringify(request));
+  const value = JSON.parse(reply) as Failure;
+  if (value.error) throw new Error(value.error);
+  return value as T;
 }

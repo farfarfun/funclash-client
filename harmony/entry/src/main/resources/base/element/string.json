@@ -29,10 +29,6 @@
       "value": "本机代理"
     },
     {
-      "name": "localInfo",
-      "value": "在本机管理订阅和节点。启动代理后，请在需要代理的应用中设置 127.0.0.1:7890。退出本机面板将停止服务。"
-    },
-    {
       "name": "openLocal",
       "value": "打开本机面板"
     },
@@ -191,6 +187,54 @@
     {
       "name": "hideRemote",
       "value": "收起远程管理"
+    },
+    {
+      "name": "networkSettings",
+      "value": "网络设置"
+    },
+    {
+      "name": "mixedPort",
+      "value": "HTTP / SOCKS 端口 · 1024–65535"
+    },
+    {
+      "name": "checkPort",
+      "value": "检测端口"
+    },
+    {
+      "name": "nextPort",
+      "value": "下一个可用端口"
+    },
+    {
+      "name": "portFree",
+      "value": "端口当前可用。"
+    },
+    {
+      "name": "portBusy",
+      "value": "端口已占用，可能是正在运行的 FunClash。"
+    },
+    {
+      "name": "noPort",
+      "value": "后续 100 个端口中没有可用端口。"
+    },
+    {
+      "name": "invalidNetwork",
+      "value": "请检查端口和 MTU 的范围。"
+    },
+    {
+      "name": "dnsHijack",
+      "value": "接管 53 端口的 DNS 请求"
+    },
+    {
+      "name": "networkHint",
+      "value": "关闭后仍处理 VPN 虚拟 DNS 地址的请求。保存后下次启动生效。"
+    },
+    {
+      "name": "saveNetwork",
+      "value": "保存网络设置"
+    },
+    {
+      "name": "localInfo",
+      "value": "管理订阅和节点。手动代理地址在本机面板顶部显示，退出面板将停止本机服务。"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { ownBundle } from './AppPolicy';
+import { deviceInfo } from '@kit.BasicServicesKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { asset } from '@kit.AssetStoreKit';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
@@ -34,9 +34,9 @@ async function vaultKey(path: string): Promise<Uint8Array> {
 }
 
 @Concurrent
-function startWorker(path: string, key: Uint8Array, fd: number): string {
+function startWorker(path: string, key: Uint8Array, fd: number, network: string): string {
   try {
-    return host.open(path, key, fd);
+    return host.open(path, key, fd, network);
   } finally {
     key.fill(0);
   }
@@ -47,10 +47,10 @@ function stopWorker(): void {
   host.close();
 }
 
-export async function startLocal(path: string, fd: number = -1): Promise<string> {
+export async function startLocal(path: string, fd: number, network: string): Promise<string> {
   const key = await vaultKey(path);
   try {
-    return await taskpool.execute(startWorker, path, key, fd) as string;
+    return await taskpool.execute(startWorker, path, key, fd, network) as string;
   } finally {
     key.fill(0);
   }
@@ -61,7 +61,7 @@ export async function stopLocal(): Promise<void> {
 }
 
 export const vpnWant: Want = {
-  bundleName: ownBundle,
+  bundleName: 'com.farfarfun.funclash',
   abilityName: 'FunClashVpn'
 };
 
@@ -85,4 +85,13 @@ export async function requestVpn(path: string): Promise<void> {
 
 export async function stopVpn(): Promise<void> {
   await vpnExtension.stopVpnExtensionAbility(vpnWant);
+}
+
+@Concurrent
+function settingsWorker(dir: string, api: number, request: string): string {
+  return host.settings(dir, api, request);
+}
+
+export async function settings(dir: string, request: string): Promise<string> {
+  return await taskpool.execute(settingsWorker, dir, deviceInfo.sdkApiVersion, request) as string;
 }

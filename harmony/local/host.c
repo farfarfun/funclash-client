@@ -2,26 +2,30 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
 
-extern bool funclash_open(const char *path, const uint8_t *key, int32_t fd, char *link);
+extern bool funclash_open(const char *path, const uint8_t *key, int32_t fd, const char *network, char *link);
+extern bool funclash_settings(const char *path, int32_t api, const char *request, char *out, size_t capacity);
 extern void funclash_close(void);
 extern bool funclash_vpn_panel(const char *path, char *link);
 extern bool funclash_alive(void);
 extern void funclash_network_changed(void);
 
 static napi_value open_host(napi_env env, napi_callback_info info) {
-    size_t count = 3, length, offset;
+    size_t count = 4, length, offset;
     int32_t fd;
-    napi_value args[3], buffer, result;
+    napi_value args[4], buffer, result;
     napi_typedarray_type type;
     void *key;
-    char path[4096], link[128];
-    if (napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != 3 ||
+    char path[4096], link[128], network[256];
+    if (napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != 4 ||
+        napi_get_value_string_utf8(env, args[3], network, sizeof(network), &length) != napi_ok ||
+        length >= sizeof(network) - 1 || strlen(network) != length ||
         napi_get_value_int32(env, args[2], &fd) != napi_ok ||
         napi_get_value_string_utf8(env, args[0], path, sizeof(path), &length) != napi_ok ||
         length >= sizeof(path) - 1 || path[0] != '/' || strlen(path) != length ||
         napi_get_typedarray_info(env, args[1], &type, &length, &key, &buffer, &offset) != napi_ok ||
-        type != napi_uint8_array || length != 32 || !key || !funclash_open(path, key, fd, link)) {
+        type != napi_uint8_array || length != 32 || !key || !funclash_open(path, key, fd, network, link)) {
         napi_throw_error(env, NULL, "Local service unavailable");
         return NULL;
     }
@@ -30,6 +34,30 @@ static napi_value open_host(napi_env env, napi_callback_info info) {
         napi_throw_error(env, NULL, "Local panel unavailable");
         return NULL;
     }
+    return result;
+}
+
+static napi_value settings(napi_env env, napi_callback_info info) {
+    size_t count = 3, length;
+    int32_t api;
+    napi_value args[3], result;
+    char path[4096];
+    const size_t capacity = 192 * 1024;
+    char *request = NULL, *out = NULL;
+    if (napi_get_cb_info(env, info, &count, args, NULL, NULL) != napi_ok || count != 3 ||
+        napi_get_value_string_utf8(env, args[0], path, sizeof(path), &length) != napi_ok ||
+        length >= sizeof(path) - 1 || path[0] != '/' || strlen(path) != length ||
+        napi_get_value_int32(env, args[1], &api) != napi_ok ||
+        napi_get_value_string_utf8(env, args[2], NULL, 0, &length) != napi_ok || length >= capacity ||
+        !(request = malloc(length + 1)) || !(out = malloc(capacity)) ||
+        napi_get_value_string_utf8(env, args[2], request, length + 1, &length) != napi_ok ||
+        strlen(request) != length || !funclash_settings(path, api, request, out, capacity) ||
+        napi_create_string_utf8(env, out, NAPI_AUTO_LENGTH, &result) != napi_ok) {
+        napi_throw_error(env, NULL, "Settings unavailable");
+        result = NULL;
+    }
+    free(out);
+    free(request);
     return result;
 }
 
@@ -69,6 +97,7 @@ static napi_value alive(napi_env env, napi_callback_info info) {
 
 static napi_value init(napi_env env, napi_value exports) {
     napi_property_descriptor properties[] = {
+        {.utf8name = "settings", .method = settings},
         {.utf8name = "open", .method = open_host},
         {.utf8name = "close", .method = close_host},
         {.utf8name = "vpnPanel", .method = vpn_panel},

@@ -29,10 +29,6 @@
       "value": "端末内プロキシ"
     },
     {
-      "name": "localInfo",
-      "value": "この端末でサブスクリプションとノードを管理します。127.0.0.1:7890 を指定したアプリのみが対象です。パネルを閉じるとサービスが停止します。"
-    },
-    {
       "name": "openLocal",
       "value": "端末のパネルを開く"
     },
@@ -191,6 +187,54 @@
     {
       "name": "hideRemote",
       "value": "リモート管理を閉じる"
+    },
+    {
+      "name": "networkSettings",
+      "value": "ネットワーク設定"
+    },
+    {
+      "name": "mixedPort",
+      "value": "HTTP / SOCKS ポート · 1024–65535"
+    },
+    {
+      "name": "checkPort",
+      "value": "ポートを確認"
+    },
+    {
+      "name": "nextPort",
+      "value": "次の空きポート"
+    },
+    {
+      "name": "portFree",
+      "value": "ポートは現在使用可能です。"
+    },
+    {
+      "name": "portBusy",
+      "value": "使用中です。FunClash が使用している可能性があります。"
+    },
+    {
+      "name": "noPort",
+      "value": "次の 100 ポートに空きがありません。"
+    },
+    {
+      "name": "invalidNetwork",
+      "value": "ポートと MTU の範囲を確認してください。"
+    },
+    {
+      "name": "dnsHijack",
+      "value": "ポート 53 の DNS 要求を処理"
+    },
+    {
+      "name": "networkHint",
+      "value": "無効時も VPN の仮想 DNS は動作します。次回起動時に反映されます。"
+    },
+    {
+      "name": "saveNetwork",
+      "value": "設定を保存"
+    },
+    {
+      "name": "localInfo",
+      "value": "サブスクリプションとノードを管理します。手動プロキシのアドレスはパネル上部に表示されます。終了するとサービスが停止します。"
     }
   ]
 }

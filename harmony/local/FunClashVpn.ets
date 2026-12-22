@@ -1,18 +1,8 @@
-import { readPolicy } from './PolicyStore';
+import { callSettings, VpnPlan } from './PolicyStore';
 import { connection, vpnExtension, VpnExtensionAbility } from '@kit.NetworkKit';
 import { Want } from '@kit.AbilityKit';
-import { startLocal, stopLocal, stopVpn, vpnWant } from './LocalHost';
+import { startLocal, stopLocal, stopVpn } from './LocalHost';
 import host from 'libfunclash.so';
-
-function defaultRoute(address: string, family: number): vpnExtension.RouteInfo {
-  return {
-    interface: 'vpn-tun',
-    destination: { address: { address: address, family: family }, prefixLength: 0 },
-    gateway: { address: address, family: family },
-    hasGateway: false,
-    isDefaultRoute: true
-  };
-}
 
 export default class FunClashVpn extends VpnExtensionAbility {
   private connection?: vpnExtension.VpnConnection;
@@ -65,28 +55,12 @@ export default class FunClashVpn extends VpnExtensionAbility {
 
   private async connect(): Promise<void> {
     try {
-      const policy = readPolicy(this.context.filesDir);
-      const config: vpnExtension.VpnConfig = {
-        addresses: [
-          { address: { address: '198.18.0.1', family: 1 }, prefixLength: 30 },
-          { address: { address: 'fdfe:dcba:9876::1', family: 2 }, prefixLength: 126 }
-        ],
-        routes: [defaultRoute('0.0.0.0', 1), defaultRoute('::', 2)],
-        dnsAddresses: ['198.18.0.2'],
-        mtu: 1400,
-        isIPv4Accepted: true,
-        isIPv6Accepted: true,
-        isBlocking: false
-      };
-      if (policy.mode === 'only') {
-        config.trustedApplications = policy.allow;
-      } else {
-        config.blockedApplications = [vpnWant.bundleName!].concat(policy.mode === 'bypass' ? policy.bypass : []);
-      }
+      const plan = await callSettings<VpnPlan>(this.context.filesDir, { action: 'plan' });
+      if (this.stopped) return;
       const connection = vpnExtension.createVpnConnection(this.context);
       let fd: number;
       try {
-        fd = await connection.create(config);
+        fd = await connection.create(plan.vpn);
       } catch {
         await connection.destroy();
         throw new Error('VPN creation failed');
@@ -97,7 +71,7 @@ export default class FunClashVpn extends VpnExtensionAbility {
       }
       this.connection = connection;
       if (fd < 3) throw new Error('Invalid VPN descriptor');
-      this.starting = startLocal(this.context.filesDir + '/service', fd);
+      this.starting = startLocal(this.context.filesDir + '/service', fd, JSON.stringify(plan.network));
       await this.starting;
       if (this.stopped) {
         await stopLocal();

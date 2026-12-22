@@ -1,4 +1,3 @@
-import { AppPolicy, ownBundle } from './entry/src/main/ets/pages/AppPolicy.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
@@ -8,19 +7,6 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('local/FunClashVpn.ets', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '').replace('export default class', 'class');
 const script = stripTypeScriptTypes(source) + ';new FunClashVpn()';
-const bundleName = ownBundle;
-const names = Array.from({ length: 64 }, (_, i) => 'org.app' + i).join('\n');
-for (const bad of ['only\n', 'only\n' + ownBundle, 'bypass\n' + names, 'bypass\n*', 'other', 'only\norg..app']) {
-  assert.throws(() => AppPolicy.decode(bad, 64));
-}
-assert.equal(AppPolicy.decode('only\n' + names, 64).allow.length, 64);
-assert.equal(AppPolicy.decode('bypass\n' + names, 256).bypass.length, 64);
-assert.equal(AppPolicy.decode('only\n org.app \norg.app', 64).allow.join(''), 'org.app');
-for (const mode of ['all', 'only', 'bypass']) {
-  const policy = new AppPolicy(mode, 'org.allowed', 'org.direct', 64);
-  assert.deepEqual(AppPolicy.decode(policy.encode(), 64), policy);
-}
-assert.throws(() => AppPolicy.decode('{"mode":"all"}', 64));
 for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected']) {
   const events = [];
   let tick, resume, config, registered;
@@ -48,11 +34,10 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   };
   const vpn = runInNewContext(script, {
     VpnExtensionAbility: class { context = { filesDir: '/sandbox' }; },
-    vpnWant: { bundleName },
-    readPolicy: () => new AppPolicy(mode === 'stop' ? 'only' : mode === 'exit' ? 'bypass' : 'all',
-      'org.app', 'org.direct', 64),
+    callSettings: async () => ({ network: { mtu: 1350 }, vpn: { mtu: 1350, trustedApplications: ['org.app'] } }),
     vpnExtension: { createVpnConnection: () => connection },
-    async startLocal(path, fd) {
+    async startLocal(path, fd, net) {
+      assert.equal(JSON.parse(net).mtu, config.mtu);
       events.push(fd);
       if (mode === 'failed') throw Error();
       if (mode === 'starting') await pending;
@@ -68,16 +53,8 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   });
   vpn.onCreate({});
   await flush();
-  if (mode === 'stop') {
-    assert.equal(config.blockedApplications, undefined);
-    assert.deepEqual(Array.from(config.trustedApplications), ['org.app']);
-  } else {
-    assert.equal(config.trustedApplications, undefined);
-    assert.deepEqual(Array.from(config.blockedApplications), mode === 'exit' ? [bundleName, 'org.direct'] : [bundleName]);
-  }
-  assert.deepEqual(Array.from(config.routes, r => r.destination.address.address), ['0.0.0.0', '::']);
-  assert.ok(config.routes.every(r => r.destination.prefixLength === 0 && r.isDefaultRoute));
-  assert.equal(config.dnsAddresses[0], '198.18.0.2');
+  assert.equal(config.mtu, 1350);
+  assert.deepEqual(config.trustedApplications, ['org.app']);
   if (mode === 'stop') {
     const available = netId => listeners.netAvailable({ netId });
     const lost = netId => listeners.netLost({ netId });

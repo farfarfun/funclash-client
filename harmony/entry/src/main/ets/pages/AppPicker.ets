@@ -1,12 +1,13 @@
-import { AppChoice, catalog, matching, updateSelection } from './AppCatalog';
-import { AppPolicy, bundles } from './AppPolicy';
-import { appLimit, readPolicy, writePolicy } from './PolicyStore';
+import { AppChoice, catalog, matching } from './AppCatalog';
+import { callSettings, Policy, Selection } from './PolicyStore';
 
 @Component
 export struct AppPicker {
   @Link editing: boolean;
   @Link saved: boolean;
   @Link cancel: boolean;
+  @State busy: boolean = true;
+  @State appLimit: number = 0;
   @State mode: string = 'all';
   @State allowed: string[] = [];
   @State bypassed: string[] = [];
@@ -20,8 +21,13 @@ export struct AppPicker {
   private choices: AppChoice[] = [];
 
   aboutToAppear(): void {
+    this.load();
+  }
+
+  private async load(): Promise<void> {
     try {
-      const policy = readPolicy(this.getUIContext().getHostContext()!.filesDir);
+      const policy = await callSettings<Policy>(this.getUIContext().getHostContext()!.filesDir, { action: 'read' });
+      this.appLimit = policy.limit;
       this.mode = policy.mode;
       this.allowed = policy.allow;
       this.bypassed = policy.bypass;
@@ -29,6 +35,8 @@ export struct AppPicker {
       this.filter();
     } catch {
       this.unavailable = true;
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -37,7 +45,7 @@ export struct AppPicker {
   }
 
   private limit(): number {
-    return this.mode === 'only' ? appLimit : appLimit - 1;
+    return this.mode === 'only' ? this.appLimit : this.appLimit - 1;
   }
 
   private filter(): void {
@@ -53,23 +61,28 @@ export struct AppPicker {
     this.filter();
   }
 
-  private change(ids: string[], add: boolean): void {
+  private async change(ids: string[], add: boolean): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
     try {
-      const names = updateSelection(this.selected(), ids, add, this.limit());
+      const reply = await callSettings<Selection>(this.getUIContext().getHostContext()!.filesDir, {
+        action: 'select', mode: this.mode, input: ids.join('\n'), add: add, selected: this.selected().join('\n')
+      });
+      const names = reply.names;
       if (this.mode === 'only') this.allowed = names;
       else this.bypassed = names;
       this.error = false;
       if (this.selectedOnly) this.filter();
     } catch {
       this.error = true;
+    } finally {
+      this.busy = false;
     }
   }
 
-  private addInput(): void {
+  private async addInput(): Promise<void> {
     try {
-      const ids = bundles(this.input, this.limit());
-      if (!ids.length) throw new Error('Missing bundle');
-      this.change(ids, true);
+      await this.change([this.input], true);
       if (this.error) return;
       this.choices = catalog(this.allowed.concat(this.bypassed));
       this.manual = false;
@@ -82,14 +95,21 @@ export struct AppPicker {
     }
   }
 
-  private save(): void {
+  private async save(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
     try {
-      const policy = new AppPolicy(this.mode, this.allowed.join('\n'), this.bypassed.join('\n'), appLimit);
-      writePolicy(this.getUIContext().getHostContext()!.filesDir, policy);
+      await callSettings<Object>(this.getUIContext().getHostContext()!.filesDir, {
+        action: 'savePolicy', policy: {
+          mode: this.mode, allow: this.allowed.join('\n'), bypass: this.bypassed.join('\n')
+        }
+      });
       this.saved = true;
       this.editing = false;
     } catch {
       this.error = true;
+    } finally {
+      this.busy = false;
     }
   }
 
@@ -192,6 +212,6 @@ export struct AppPicker {
             })
         }
       }
-    }.padding(16).width('100%').height('100%').constraintSize({ maxWidth: 560 })
+    }.enabled(!this.busy).padding(16).width('100%').height('100%').constraintSize({ maxWidth: 560 })
   }
 }

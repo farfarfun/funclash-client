@@ -1,3 +1,5 @@
+import { NetworkSettings } from './NetworkSettings';
+import { callSettings, NetworkOptions } from './PolicyStore';
 import { AppPicker } from './AppPicker';
 import { webview } from '@kit.ArkWeb';
 import { isPairingLink, localOrigin, panelPath } from './Panel';
@@ -48,6 +50,8 @@ struct Index {
   @State setup: boolean = false;
   @State missingProfile: boolean = false;
   @State active: boolean = false;
+  @State networkEditing: boolean = false;
+  @State localPort: number = 0;
   @State editing: boolean = false;
   @State cancelPolicy: boolean = false;
   @State policySaved: boolean = false;
@@ -208,7 +212,9 @@ struct Index {
     this.invalid = false;
     this.vpnFailed = false;
     try {
-      const link = await startLocal(this.directory());
+      const net = await callSettings<NetworkOptions>(this.getUIContext().getHostContext()!.filesDir, { action: 'network' });
+      this.localPort = net.port;
+      const link = await startLocal(this.directory(), -1, JSON.stringify(net));
       const origin = localOrigin(link);
       if (this.leaving || !origin) {
         await stopLocal();
@@ -258,6 +264,10 @@ struct Index {
   onBackPress(): boolean {
     if (this.requesting) this.cancelled = true;
     if (this.busy) return true;
+    if (this.networkEditing) {
+      this.networkEditing = false;
+      return true;
+    }
     if (this.editing) {
       this.cancelPolicy = !this.cancelPolicy;
       return true;
@@ -296,7 +306,9 @@ struct Index {
 
   build() {
     Column() {
-      if (this.editing) {
+      if (this.networkEditing) {
+        NetworkSettings({ editing: $networkEditing, saved: $policySaved })
+      } else if (this.editing) {
         AppPicker({ editing: $editing, saved: $policySaved, cancel: $cancelPolicy })
       } else if (this.origin) {
         Row() {
@@ -307,6 +319,9 @@ struct Index {
           Button(this.vpn ? $r('app.string.stopVpn') : (this.local ? $r('app.string.stopLocal') : $r('app.string.disconnect')))
             .enabled(!this.busy).onClick(() => { this.disconnect(); })
         }.padding(12).width('100%')
+        if (this.local) {
+          Text('HTTP / SOCKS · 127.0.0.1:' + this.localPort.toString()).fontSize(13)
+        }
         if (this.missingProfile) {
           Text($r('app.string.importFirst')).fontColor('#B3261E')
         }
@@ -349,6 +364,8 @@ struct Index {
               if (this.vpnFailed) {
                 Text($r('app.string.vpnError')).fontColor('#B3261E')
               }
+              Button($r('app.string.networkSettings')).enabled(!this.busy)
+                .onClick(() => { this.networkEditing = true; })
               Button($r('app.string.appPolicy')).enabled(!this.busy).onClick(() => {
                 this.cancelPolicy = false;
                 this.editing = true;

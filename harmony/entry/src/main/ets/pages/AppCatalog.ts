@@ -50,13 +50,3 @@ export function matching(rows: AppChoice[], query: string, selected: string[], s
   return rows.filter((row: AppChoice) => (!selectedOnly || ids.has(row.id)) &&
     (row.title.toLowerCase().includes(key) || row.id.toLowerCase().includes(key)));
 }
-
-export function updateSelection(selected: string[], ids: string[], add: boolean, limit: number): string[] {
-  const result = new Set<string>(selected);
-  for (const id of ids) {
-    if (add) result.add(id);
-    else result.delete(id);
-  }
-  if (result.size > limit) throw new Error('Too many applications');
-  return Array.from(result);
-}
