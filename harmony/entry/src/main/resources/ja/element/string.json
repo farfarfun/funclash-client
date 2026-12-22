@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "remote",
+      "value": "リモート管理"
+    },
+    {
+      "name": "instructions",
+      "value": "信頼された HTTPS 証明書を使用する FunClash ホストのペアリングリンクを入力してください。この端末の通信は転送されません。"
+    },
+    {
+      "name": "address",
+      "value": "HTTPS ペアリングリンク"
+    },
+    {
+      "name": "invalid",
+      "value": "アドレスとトークンを確認してください。証明書の指紋付きリンクは未対応です。"
+    },
+    {
+      "name": "connect",
+      "value": "パネルを開く"
+    },
+    {
+      "name": "disconnect",
+      "value": "切断"
+    }
+  ]
+}

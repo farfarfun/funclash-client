@@ -1,0 +1,10 @@
+{
+  "app": {
+    "bundleName": "com.farfarfun.funclash",
+    "vendor": "farfarfun",
+    "versionCode": 3001701,
+    "versionName": "3.0.17",
+    "icon": "$media:icon",
+    "label": "$string:app_name"
+  }
+}

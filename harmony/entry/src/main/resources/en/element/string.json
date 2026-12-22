@@ -1,0 +1,28 @@
+{
+  "string": [
+    {
+      "name": "remote",
+      "value": "Remote management"
+    },
+    {
+      "name": "instructions",
+      "value": "Enter the pairing link from a FunClash host with a trusted HTTPS certificate. This controls the host and does not route traffic from this phone."
+    },
+    {
+      "name": "address",
+      "value": "HTTPS pairing link"
+    },
+    {
+      "name": "invalid",
+      "value": "Check the address and token. Certificate fingerprint links are not supported yet."
+    },
+    {
+      "name": "connect",
+      "value": "Open panel"
+    },
+    {
+      "name": "disconnect",
+      "value": "Disconnect"
+    }
+  ]
+}
