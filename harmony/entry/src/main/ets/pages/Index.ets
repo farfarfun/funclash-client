@@ -1,6 +1,6 @@
 import { Dashboard } from './Dashboard';
 import { NetworkSettings } from './NetworkSettings';
-import { callSettings, NetworkOptions } from './PolicyStore';
+import { Attempt, callSettings, NetworkOptions, Startup } from './PolicyStore';
 import { AppPicker } from './AppPicker';
 import { webview } from '@kit.ArkWeb';
 import { isPairingLink, localOrigin, panelPath } from './Panel';
@@ -166,15 +166,23 @@ struct Index {
         if (link || !this.visible) throw new Error('VPN still active');
       }
       if (!link && !this.leaving && !this.cancelled) {
-        await callSettings<Object>(this.getUIContext().getHostContext()!.filesDir, { action: 'preflight' });
+        const dir = this.getUIContext().getHostContext()!.filesDir;
+        const attempt = await callSettings<Attempt>(dir, { action: 'preflight' });
         if (this.leaving || this.cancelled || !this.visible) return;
         this.startError = 'permission';
-        await requestVpn(path);
+        await requestVpn(path, attempt.session);
         this.startError = 'timeout';
         requested = true;
         for (let i = 0; i < 100 && !this.leaving && !this.cancelled && !link; i++) {
           await new Promise<void>((resolve) => { setTimeout(resolve, 300); });
           link = await vpnPanel(path);
+          if (!link && i % 3 === 0) {
+            const failure = await callSettings<Startup>(dir, { action: 'failure', session: attempt.session });
+            if (failure.reason) {
+              this.startError = failure.reason;
+              break;
+            }
+          }
         }
       }
       const origin = localOrigin(link);
@@ -198,6 +206,18 @@ struct Index {
       this.requesting = false;
       this.busy = false;
       this.watchSession();
+    }
+  }
+
+  private failureMessage(): Resource {
+    switch (this.startError) {
+      case 'port_in_use': return $r('app.string.portBusy');
+      case 'permission': return $r('app.string.permissionError');
+      case 'timeout': return $r('app.string.startTimeout');
+      case 'key': return $r('app.string.vaultError');
+      case 'core': return $r('app.string.localError');
+      case 'tunnel': return $r('app.string.tunnelError');
+      default: return $r('app.string.vpnError');
     }
   }
 
@@ -373,9 +393,7 @@ struct Index {
                 Button($r('app.string.cancelVpn')).onClick(() => { this.cancelled = true; })
               }
               if (this.vpnFailed) {
-                Text(this.startError === 'port_in_use' ? $r('app.string.portBusy') :
-                  (this.startError === 'permission' ? $r('app.string.permissionError') :
-                  (this.startError === 'timeout' ? $r('app.string.startTimeout') : $r('app.string.vpnError')))).fontColor('#B3261E')
+                Text(this.failureMessage()).fontColor('#B3261E')
               }
               Button($r('app.string.networkSettings')).enabled(!this.busy)
                 .onClick(() => { this.networkEditing = true; })

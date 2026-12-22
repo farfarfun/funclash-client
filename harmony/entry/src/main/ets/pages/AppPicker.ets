@@ -7,6 +7,7 @@ export struct AppPicker {
   @Link saved: boolean;
   @Link cancel: boolean;
   @State busy: boolean = true;
+  @State bypassLimit: number = 0;
   @State appLimit: number = 0;
   @State mode: string = 'all';
   @State allowed: string[] = [];
@@ -28,6 +29,7 @@ export struct AppPicker {
     try {
       const policy = await callSettings<Policy>(this.getUIContext().getHostContext()!.filesDir, { action: 'read' });
       this.appLimit = policy.limit;
+      this.bypassLimit = policy.bypassLimit;
       this.mode = policy.mode;
       this.allowed = policy.allow;
       this.bypassed = policy.bypass;
@@ -45,7 +47,7 @@ export struct AppPicker {
   }
 
   private limit(): number {
-    return this.mode === 'only' ? this.appLimit : this.appLimit - 1;
+    return this.mode === 'only' ? this.appLimit : this.bypassLimit;
   }
 
   private filter(): void {

@@ -19,7 +19,7 @@ let written;
 const picker = runInNewContext(stripTypeScriptTypes(source) + ';new AppPicker()', {
   catalog, matching,
   async callSettings(dir, request) {
-    if (request.action === 'read') return { mode:'only', allow:['org.private'], bypass:[], limit:64 };
+    if (request.action === 'read') return { mode:'only', allow:['org.private'], bypass:[], limit:64, bypassLimit:63 };
     if (request.action === 'savePolicy') {
       if (!request.policy.allow) throw Error();
       written = request.policy;
@@ -33,6 +33,7 @@ picker.getUIContext = () => ({ getHostContext: () => ({ filesDir: '/sandbox' }) 
 await picker.load();
 assert.equal(picker.rows.length, 25);
 picker.changeMode('bypass');
+assert.equal(picker.limit(), 63);
 picker.input = 'org.other\n' + ownBundle;
 await picker.addInput();
 assert.equal(picker.error, true);

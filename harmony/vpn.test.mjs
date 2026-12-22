@@ -9,6 +9,7 @@ const source = readFileSync(new URL('local/FunClashVpn.ets', import.meta.url), '
 const script = stripTypeScriptTypes(source) + ';new FunClashVpn()';
 for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected']) {
   const events = [];
+  let failure;
   let tick, resume, config, registered;
   const listeners = {};
   const timers = new Map();
@@ -34,7 +35,10 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   };
   const vpn = runInNewContext(script, {
     VpnExtensionAbility: class { context = { filesDir: '/sandbox' }; },
-    callSettings: async () => ({ network: { mtu: 1350 }, vpn: { mtu: 1350, trustedApplications: ['org.app'] } }),
+    async callSettings(_, args) {
+      if (args.action === 'reportFailure') failure = args;
+      return { network: { mtu: 1350 }, vpn: { mtu: 1350, trustedApplications: ['org.app'] } };
+    },
     vpnExtension: { createVpnConnection: () => connection },
     async startLocal(path, fd, net) {
       assert.equal(JSON.parse(net).mtu, config.mtu);
@@ -51,8 +55,12 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
     async stopLocal() { events.push('close'); },
     async stopVpn() { events.push('stop'); },
   });
-  vpn.onCreate({});
+  vpn.onCreate({parameters:{session:'345'}});
   await flush();
+  if (['rejected', 'failed', 'invalid'].includes(mode)) {
+    assert.equal(failure.session, '345');
+    assert.equal(failure.reason, mode === 'failed' ? 'core' : 'tunnel');
+  }
   assert.equal(config.mtu, 1350);
   assert.deepEqual(config.trustedApplications, ['org.app']);
   if (mode === 'stop') {
@@ -102,12 +110,19 @@ let pendingRead, next, starts = 0, stops = 0;
 let current = session;
 const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   hasLocalHost: true,
-  async callSettings(_, args) { assert.equal(args.action, "preflight"); return {}; },
+  async callSettings(_, args) {
+    if (args.action === 'failure') {
+      assert.equal(args.session, '123');
+      return {reason:'key'};
+    }
+    assert.equal(args.action, 'preflight');
+    return {session:'123'};
+  },
   hasProfileStore: () => false,
   webview: { WebviewController: class {} },
   localOrigin: link => link === session ? 'http://127.0.0.1:7899' : '',
   vpnPanel: () => pendingRead ?? current,
-  async requestVpn() { starts++; },
+  async requestVpn(_, id) { assert.equal(id, '123'); starts++; },
   async stopVpn() { stops++; current = ''; },
   setTimeout(fn) { next = fn; return 1; },
   clearTimeout() { next = undefined; },
@@ -205,3 +220,12 @@ home.link = 'https://panel.example/#token=abc';
 home.onBackPress();
 assert.equal(home.link, '');
 assert.equal(home.remoteExpanded, false);
+
+home.active = false;
+current = '';
+const failure = home.openVpn();
+await flush();
+await next();
+await failure;
+assert.equal(home.startError, 'key');
+assert.equal(home.vpnFailed, true);

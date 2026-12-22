@@ -18,6 +18,7 @@ export interface Policy {
   allow: string[];
   bypass: string[];
   limit: number;
+  bypassLimit: number;
 }
 
 export interface Selection {
@@ -30,9 +31,18 @@ interface PolicyInput {
   bypass: string;
 }
 
+export interface Attempt {
+  session: string;
+}
+
+export interface Startup {
+  reason?: string;
+}
+
 interface Command {
   session?: string;
   id?: string;
+  reason?: string;
   action: string;
   policy?: PolicyInput;
   network?: NetworkOptions;

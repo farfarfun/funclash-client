@@ -78,9 +78,10 @@ export function hasProfileStore(path: string): boolean {
   return fileIo.accessSync(path + '/profiles.enc');
 }
 
-export async function requestVpn(path: string): Promise<void> {
+export async function requestVpn(path: string, session: string): Promise<void> {
   if (!hasProfileStore(path)) throw new Error('Missing profile');
-  await vpnExtension.startVpnExtensionAbility(vpnWant);
+  const want: Want = { bundleName: vpnWant.bundleName, abilityName: vpnWant.abilityName, parameters: { session: session } };
+  await vpnExtension.startVpnExtensionAbility(want);
 }
 
 export async function stopVpn(): Promise<void> {

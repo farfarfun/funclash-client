@@ -50,10 +50,11 @@ export default class FunClashVpn extends VpnExtensionAbility {
   }
 
   onCreate(want: Want): void {
-    this.connect();
+    this.connect(want.parameters?.['session'] as string);
   }
 
-  private async connect(): Promise<void> {
+  private async connect(session: string): Promise<void> {
+    let reason = 'tunnel';
     try {
       const plan = await callSettings<VpnPlan>(this.context.filesDir, { action: 'plan' });
       if (this.stopped) return;
@@ -71,6 +72,7 @@ export default class FunClashVpn extends VpnExtensionAbility {
       }
       this.connection = connection;
       if (fd < 3) throw new Error('Invalid VPN descriptor');
+      reason = 'core';
       this.starting = startLocal(this.context.filesDir + '/service', fd, JSON.stringify(plan.network));
       await this.starting;
       if (this.stopped) {
@@ -82,7 +84,14 @@ export default class FunClashVpn extends VpnExtensionAbility {
       this.timer = setInterval(() => {
         if (!host.alive()) this.shutdown(true);
       }, 500);
-    } catch {
+    } catch (error) {
+      if (session && !this.stopped) {
+        try {
+          await callSettings<Object>(this.context.filesDir, {
+            action: 'reportFailure', session: session, reason: error.message === 'Profile key unavailable' ? 'key' : reason
+          });
+        } catch {}
+      }
       await this.shutdown(true);
     }
   }

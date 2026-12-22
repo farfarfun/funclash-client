@@ -279,6 +279,14 @@
     {
       "name": "startTimeout",
       "value": "未等到 VPN 就绪，请检查订阅和网络设置后重试。"
+    },
+    {
+      "name": "vaultError",
+      "value": "无法读取订阅密钥，请解锁设备后重试。"
+    },
+    {
+      "name": "tunnelError",
+      "value": "未能创建 VPN 网卡，请检查系统授权和网络设置。"
     }
   ]
 }
