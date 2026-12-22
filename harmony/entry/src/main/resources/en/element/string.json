@@ -50,7 +50,7 @@
     },
     {
       "name": "vpnInfo",
-      "value": "First import and select a subscription in the local panel, then exit it. The VPN routes other apps according to the selected profile. Going back leaves the VPN on."
+      "value": "Import and select a subscription in the local panel, then tap Start VPN. Once authorized, the VPN routes other apps according to that profile. Going back leaves the VPN on."
     },
     {
       "name": "openVpn",
@@ -67,6 +67,14 @@
     {
       "name": "vpnError",
       "value": "VPN unavailable. Select a subscription, unlock the device and allow VPN access."
+    },
+    {
+      "name": "startVpn",
+      "value": "Start VPN"
+    },
+    {
+      "name": "cancelVpn",
+      "value": "Cancel connection"
     }
   ]
 }

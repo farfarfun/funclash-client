@@ -14,6 +14,7 @@ if [[ ${1:-} == local ]]; then
   mv "$RUNNER_TEMP/package.json5" harmony/entry/oh-package.json5
 fi
 node --experimental-strip-types harmony/paths.test.mjs
+node --experimental-strip-types harmony/vpn.test.mjs
 IFS=+ read -r version code <<< "$(yq -r .version pubspec.yaml)"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $code =~ ^[1-9][0-9]*$ ]]
 jq --arg version "$version" --argjson code "$code" '.app.versionName=$version | .app.versionCode=$code' \

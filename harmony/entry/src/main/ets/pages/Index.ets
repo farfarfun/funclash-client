@@ -41,43 +41,52 @@ struct Index {
   @State vpn: boolean = false;
   @State vpnFailed: boolean = false;
   private monitor: number = -1;
+  private cancelled: boolean = false;
+  @State requesting: boolean = false;
 
   private directory(): string {
     return this.getUIContext().getHostContext()!.filesDir + '/service';
   }
 
   private async openVpn(): Promise<void> {
-    if (this.busy || this.origin) return;
+    if (this.busy || this.leaving || (this.origin && !this.local)) return;
+    if (this.local) {
+      await this.disconnect();
+      if (this.origin || this.leaving) return;
+    }
     this.busy = true;
+    this.cancelled = false;
+    this.requesting = true;
     this.failed = false;
     this.invalid = false;
     this.vpnFailed = false;
-    const path = this.directory();
     let requested = false;
     try {
+      const path = this.directory();
       let link = await vpnPanel(path);
-      if (!link && !this.leaving) {
+      if (!link && !this.leaving && !this.cancelled) {
         await requestVpn(path);
         requested = true;
-        for (let i = 0; i < 100 && !this.leaving && !link; i++) {
+        for (let i = 0; i < 100 && !this.leaving && !this.cancelled && !link; i++) {
           await new Promise<void>((resolve) => { setTimeout(resolve, 300); });
           link = await vpnPanel(path);
         }
       }
       const origin = localOrigin(link);
-      if (!origin || this.leaving) throw new Error('VPN unavailable');
+      if (!origin || this.leaving || this.cancelled) throw new Error('VPN unavailable');
       this.vpn = true;
       this.link = link;
       this.origin = origin;
       this.watchVpn(link);
     } catch {
-      this.vpnFailed = true;
+      this.vpnFailed = !this.cancelled;
       if (requested) {
         try {
           await stopVpn();
         } catch {}
       }
     } finally {
+      this.requesting = false;
       this.busy = false;
     }
   }
@@ -159,6 +168,7 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.requesting) this.cancelled = true;
     if (this.busy) return true;
     if (!this.origin) return false;
     if (this.vpn) {
@@ -191,6 +201,9 @@ struct Index {
       if (this.origin) {
         Row() {
           Text(this.vpn ? $r('app.string.vpn') : (this.local ? $r('app.string.local') : this.origin)).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          if (this.local) {
+            Button($r('app.string.startVpn')).enabled(!this.busy).onClick(() => { this.openVpn(); })
+          }
           Button(this.vpn ? $r('app.string.stopVpn') : (this.local ? $r('app.string.stopLocal') : $r('app.string.disconnect')))
             .enabled(!this.busy).onClick(() => { this.disconnect(); })
         }.padding(12).width('100%')
@@ -215,6 +228,9 @@ struct Index {
               Button(this.busy ? $r('app.string.waiting') : $r('app.string.openVpn'))
                 .width('100%').height(48).backgroundColor('#864877')
                 .enabled(!this.busy).onClick(() => { this.openVpn(); })
+              if (this.requesting) {
+                Button($r('app.string.cancelVpn')).onClick(() => { this.cancelled = true; })
+              }
               if (this.vpnFailed) {
                 Text($r('app.string.vpnError')).fontColor('#B3261E')
               }

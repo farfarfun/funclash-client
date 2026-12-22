@@ -27,7 +27,6 @@ export default class FunClashVpn extends VpnExtensionAbility {
   private async connect(): Promise<void> {
     try {
       const connection = vpnExtension.createVpnConnection(this.context);
-      this.connection = connection;
       const fd = await connection.create({
         addresses: [
           { address: { address: '198.18.0.1', family: 1 }, prefixLength: 30 },
@@ -45,6 +44,7 @@ export default class FunClashVpn extends VpnExtensionAbility {
         await connection.destroy();
         return;
       }
+      this.connection = connection;
       if (fd < 3) throw new Error('Invalid VPN descriptor');
       this.starting = startLocal(this.context.filesDir + '/service', fd);
       await this.starting;
