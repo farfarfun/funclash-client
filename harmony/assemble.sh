@@ -17,6 +17,7 @@ fi
 sed -i '/^[/][/]# sourceMappingURL=flutter[.]js[.]map$/d' harmony/entry/src/main/resources/rawfile/panel/flutter{,_bootstrap}.js
 node --experimental-strip-types harmony/paths.test.mjs
 node --experimental-strip-types harmony/vpn.test.mjs
+node --experimental-strip-types harmony/picker.test.mjs
 IFS=+ read -r version code <<< "$(yq -r .version pubspec.yaml)"
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && $code =~ ^[1-9][0-9]*$ ]]
 jq --arg version "$version" --argjson code "$code" '.app.versionName=$version | .app.versionCode=$code' \

@@ -131,6 +131,54 @@
     {
       "name": "importFirst",
       "value": "サブスクリプションを追加して選択してから VPN を起動してください。"
+    },
+    {
+      "name": "catalogHint",
+      "value": "候補一覧です。端末のアプリは読み取りません。インストール済みのものを選択してください。"
+    },
+    {
+      "name": "searchApps",
+      "value": "名前またはバンドル名で検索"
+    },
+    {
+      "name": "showAll",
+      "value": "すべて表示"
+    },
+    {
+      "name": "showSelected",
+      "value": "選択済み"
+    },
+    {
+      "name": "addApps",
+      "value": "手動追加"
+    },
+    {
+      "name": "noApps",
+      "value": "該当なし。バンドル名を手動で追加できます。"
+    },
+    {
+      "name": "selectVisible",
+      "value": "結果を全選択"
+    },
+    {
+      "name": "clearVisible",
+      "value": "結果の選択を解除"
+    },
+    {
+      "name": "discardPrompt",
+      "value": "未保存のアプリ別設定を破棄しますか？"
+    },
+    {
+      "name": "keepEditing",
+      "value": "編集を続ける"
+    },
+    {
+      "name": "discard",
+      "value": "破棄"
+    },
+    {
+      "name": "allAppsHint",
+      "value": "FunClash 以外のすべてのアプリが VPN を使用します。両方のリストは保持されます。"
     }
   ]
 }

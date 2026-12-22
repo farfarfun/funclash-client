@@ -118,7 +118,7 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
 }
 
 const page = readFileSync(new URL('entry/src/main/ets/pages/Index.ets', import.meta.url), 'utf8')
-  .split('  @Builder')[0].replace(/^import .*;$/gm, '')
+  .split('  build()')[0].replace(/^import .*;$/gm, '')
   .replace('@Entry\n@Component\nstruct Index', 'class Index').replaceAll('@State ', '') + '}';
 const session = 'http://127.0.0.1:7899/#token=' + 'x'.repeat(43);
 let pendingRead, next, starts = 0, stops = 0;
@@ -181,3 +181,12 @@ await home.openVpn();
 assert.equal(home.missingProfile, true);
 assert.equal(home.local, true);
 assert.equal(starts, 0);
+
+home.local = false;
+home.origin = '';
+home.editing = true;
+assert.ok(home.onBackPress());
+assert.equal(home.editing, true);
+assert.equal(home.cancelPolicy, true);
+assert.ok(home.onBackPress());
+assert.equal(home.cancelPolicy, false);

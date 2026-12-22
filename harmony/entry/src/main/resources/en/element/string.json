@@ -131,6 +131,54 @@
     {
       "name": "importFirst",
       "value": "Import and select a subscription before starting the VPN."
+    },
+    {
+      "name": "catalogHint",
+      "value": "Common apps only. No installed apps were scanned. Choose apps installed on this device."
+    },
+    {
+      "name": "searchApps",
+      "value": "Search names or bundle IDs"
+    },
+    {
+      "name": "showAll",
+      "value": "Show all"
+    },
+    {
+      "name": "showSelected",
+      "value": "Selected"
+    },
+    {
+      "name": "addApps",
+      "value": "Add IDs"
+    },
+    {
+      "name": "noApps",
+      "value": "No matches. Add a bundle ID manually."
+    },
+    {
+      "name": "selectVisible",
+      "value": "Select results"
+    },
+    {
+      "name": "clearVisible",
+      "value": "Clear results"
+    },
+    {
+      "name": "discardPrompt",
+      "value": "Discard unsaved per-app VPN settings?"
+    },
+    {
+      "name": "keepEditing",
+      "value": "Keep editing"
+    },
+    {
+      "name": "discard",
+      "value": "Discard"
+    },
+    {
+      "name": "allAppsHint",
+      "value": "All apps except FunClash use the VPN. Both lists are kept."
     }
   ]
 }

@@ -131,6 +131,54 @@
     {
       "name": "importFirst",
       "value": "Перед запуском VPN импортируйте и выберите подписку."
+    },
+    {
+      "name": "catalogHint",
+      "value": "Каталог популярных приложений. Список установленных приложений не считывается. Выберите установленные приложения."
+    },
+    {
+      "name": "searchApps",
+      "value": "Поиск по названию или пакету"
+    },
+    {
+      "name": "showAll",
+      "value": "Все"
+    },
+    {
+      "name": "showSelected",
+      "value": "Выбранные"
+    },
+    {
+      "name": "addApps",
+      "value": "Добавить"
+    },
+    {
+      "name": "noApps",
+      "value": "Нет совпадений. Добавьте пакет вручную."
+    },
+    {
+      "name": "selectVisible",
+      "value": "Выбрать все"
+    },
+    {
+      "name": "clearVisible",
+      "value": "Снять выбор"
+    },
+    {
+      "name": "discardPrompt",
+      "value": "Отменить несохранённые изменения списка приложений?"
+    },
+    {
+      "name": "keepEditing",
+      "value": "Продолжить"
+    },
+    {
+      "name": "discard",
+      "value": "Отменить"
+    },
+    {
+      "name": "allAppsHint",
+      "value": "VPN используют все приложения, кроме FunClash. Оба списка сохраняются."
     }
   ]
 }

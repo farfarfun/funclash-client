@@ -6,7 +6,7 @@ interface Lists {
   bypass: string;
 }
 
-function bundles(text: string, limit: number): string[] {
+export function bundles(text: string, limit: number): string[] {
   const names = new Set<string>();
   for (const line of text.split('\n')) {
     const name = line.trim();

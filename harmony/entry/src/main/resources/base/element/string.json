@@ -131,6 +131,54 @@
     {
       "name": "importFirst",
       "value": "请先导入并选中订阅，再启动 VPN。"
+    },
+    {
+      "name": "catalogHint",
+      "value": "常用应用目录，未读取本机安装列表。请勾选已安装的应用。"
+    },
+    {
+      "name": "searchApps",
+      "value": "搜索名称或鸿蒙包名"
+    },
+    {
+      "name": "showAll",
+      "value": "显示全部"
+    },
+    {
+      "name": "showSelected",
+      "value": "只看已选"
+    },
+    {
+      "name": "addApps",
+      "value": "添加包名"
+    },
+    {
+      "name": "noApps",
+      "value": "没有匹配的应用，可手动添加包名。"
+    },
+    {
+      "name": "selectVisible",
+      "value": "全选当前结果"
+    },
+    {
+      "name": "clearVisible",
+      "value": "取消当前选择"
+    },
+    {
+      "name": "discardPrompt",
+      "value": "放弃尚未保存的分应用设置？"
+    },
+    {
+      "name": "keepEditing",
+      "value": "继续编辑"
+    },
+    {
+      "name": "discard",
+      "value": "放弃修改"
+    },
+    {
+      "name": "allAppsHint",
+      "value": "除 FunClash 自身外，全部应用的流量交给 VPN 处理。已保存的两份名单将保留。"
     }
   ]
 }

@@ -1,5 +1,4 @@
-import { AppPolicy } from './AppPolicy';
-import { appLimit, readPolicy, writePolicy } from './PolicyStore';
+import { AppPicker } from './AppPicker';
 import { webview } from '@kit.ArkWeb';
 import { isPairingLink, localOrigin, panelPath } from './Panel';
 import { hasLocalHost, hasProfileStore, requestVpn, startLocal, stopLocal, stopVpn, vpnPanel } from './LocalHost';
@@ -50,11 +49,8 @@ struct Index {
   @State missingProfile: boolean = false;
   @State active: boolean = false;
   @State editing: boolean = false;
-  @State policyMode: string = 'all';
-  @State allowedApps: string = '';
-  @State bypassedApps: string = '';
+  @State cancelPolicy: boolean = false;
   @State policySaved: boolean = false;
-  @State policyError: boolean = false;
   @State interrupted: boolean = false;
   private visible: boolean = false;
   private generation: number = 0;
@@ -117,33 +113,6 @@ struct Index {
       this.setup = !hasProfileStore(this.directory());
     } catch {
       this.setup = false;
-    }
-  }
-
-  private editPolicy(): void {
-    this.policyError = false;
-    this.policySaved = false;
-    this.editing = !this.editing;
-    if (!this.editing) return;
-    try {
-      const policy = readPolicy(this.getUIContext().getHostContext()!.filesDir);
-      this.policyMode = policy.mode;
-      this.allowedApps = policy.allow.join('\n');
-      this.bypassedApps = policy.bypass.join('\n');
-    } catch {
-      this.policyError = true;
-    }
-  }
-
-  private savePolicy(): void {
-    try {
-      const policy = new AppPolicy(this.policyMode, this.allowedApps, this.bypassedApps, appLimit);
-      writePolicy(this.getUIContext().getHostContext()!.filesDir, policy);
-      this.editing = false;
-      this.policySaved = true;
-      this.policyError = false;
-    } catch {
-      this.policyError = true;
     }
   }
 
@@ -275,8 +244,8 @@ struct Index {
   onBackPress(): boolean {
     if (this.requesting) this.cancelled = true;
     if (this.busy) return true;
-    if (!this.origin && this.editing) {
-      this.editing = false;
+    if (this.editing) {
+      this.cancelPolicy = !this.cancelPolicy;
       return true;
     }
     if (!this.origin) return false;
@@ -305,18 +274,11 @@ struct Index {
     return response;
   }
 
-  @Builder
-  policyOption(mode: string, label: Resource) {
-    Row() {
-      Text(label).layoutWeight(1)
-      Radio({ value: mode, group: 'vpnPolicy' }).checked(this.policyMode === mode)
-        .onChange((checked: boolean) => { if (checked) this.policyMode = mode; })
-    }.width('100%').onClick(() => { this.policyMode = mode; })
-  }
-
   build() {
     Column() {
-      if (this.origin) {
+      if (this.editing) {
+        AppPicker({ editing: $editing, saved: $policySaved, cancel: $cancelPolicy })
+      } else if (this.origin) {
         Row() {
           Text(this.vpn ? $r('app.string.vpn') : (this.local ? $r('app.string.local') : this.origin)).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
           if (this.local) {
@@ -349,14 +311,14 @@ struct Index {
                 Text($r('app.string.vpnInfo')).fontSize(16).lineHeight(25)
                 Button(this.busy ? $r('app.string.waiting') : $r('app.string.setupVpn'))
                   .width('100%').height(48).backgroundColor('#864877')
-                  .enabled(!this.busy && !this.editing).onClick(() => { this.openLocal(); })
+                  .enabled(!this.busy).onClick(() => { this.openLocal(); })
               } else {
                 Text(this.active ? $r('app.string.vpnActive') :
                   (this.interrupted ? $r('app.string.vpnEnded') : $r('app.string.vpn'))).fontSize(16).lineHeight(25)
                 Button(this.busy ? $r('app.string.waiting') : (this.active ? $r('app.string.viewVpn') :
                   (this.interrupted ? $r('app.string.reconnect') : $r('app.string.startVpn'))))
                   .width('100%').height(48).backgroundColor('#864877')
-                  .enabled(!this.busy && !this.editing).onClick(() => { this.openVpn(); })
+                  .enabled(!this.busy).onClick(() => { this.openVpn(); })
               }
               if (this.active) {
                 Button($r('app.string.stopVpn')).enabled(!this.busy).onClick(() => { this.disconnect(true); })
@@ -367,36 +329,20 @@ struct Index {
               if (this.vpnFailed) {
                 Text($r('app.string.vpnError')).fontColor('#B3261E')
               }
-              Button(this.editing ? $r('app.string.cancelEdit') : $r('app.string.appPolicy'))
-                .enabled(!this.busy).onClick(() => { this.editPolicy(); })
+              Button($r('app.string.appPolicy')).enabled(!this.busy).onClick(() => {
+                this.cancelPolicy = false;
+                this.policySaved = false;
+                this.editing = true;
+              })
               if (this.policySaved) {
                 Text($r('app.string.savedApps')).fontSize(14)
-              }
-              if (this.editing) {
-                Text($r('app.string.policyHint')).fontSize(14)
-                this.policyOption('all', $r('app.string.allApps'))
-                this.policyOption('only', $r('app.string.onlyApps'))
-                this.policyOption('bypass', $r('app.string.skipApps'))
-                if (this.policyMode === 'only') {
-                  TextArea({ text: this.allowedApps, placeholder: 'com.example.app' })
-                    .height(120).maxLength(appLimit * 129)
-                    .onChange((value: string) => { this.allowedApps = value; })
-                } else if (this.policyMode === 'bypass') {
-                  TextArea({ text: this.bypassedApps, placeholder: 'com.example.app' })
-                    .height(120).maxLength((appLimit - 1) * 129)
-                    .onChange((value: string) => { this.bypassedApps = value; })
-                }
-                if (this.policyError) {
-                  Text($r('app.string.policyError')).fontColor('#B3261E')
-                }
-                Button($r('app.string.saveApps')).enabled(!this.busy).onClick(() => { this.savePolicy(); })
               }
               if (!this.setup && !this.active) {
                 Divider()
                 Text($r('app.string.local')).fontSize(22).fontWeight(FontWeight.Medium)
                 Text($r('app.string.localInfo')).fontSize(16).lineHeight(25)
                 Button($r('app.string.openLocal')).width('100%').height(48).backgroundColor('#864877')
-                  .enabled(!this.busy && !this.editing).onClick(() => { this.openLocal(); })
+                  .enabled(!this.busy).onClick(() => { this.openLocal(); })
               }
               if (this.failed) {
                 Text($r('app.string.localError')).fontColor('#B3261E')
@@ -417,7 +363,7 @@ struct Index {
               Text($r('app.string.invalid')).fontColor('#B3261E')
             }
             Button($r('app.string.connect')).width('100%').height(48).backgroundColor('#864877')
-              .enabled(!this.busy && !this.editing && this.link.length > 0)
+              .enabled(!this.busy && this.link.length > 0)
               .onClick(() => {
                 this.failed = false;
                 const origin = panelOrigin(this.link);
