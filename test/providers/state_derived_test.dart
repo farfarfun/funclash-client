@@ -264,7 +264,10 @@ void main() {
     }
     container.read(sortNumProvider.notifier).add();
     expect(matches('Tokyo 100'), isEmpty);
-    expect(matches('Tokyo 10'), [for (var i = 101; i < 110; i++) 'Tokyo $i']);
+    expect(matches('Tokyo 10'), [
+      for (var i = 101; i < 1000; i++)
+        if ('$i'.contains('10')) 'Tokyo $i',
+    ]);
     expect(matches('T'), hasLength(900));
     container.read(delayDataSourceProvider.notifier).value = {};
     expect(matches('Tokyo 100'), ['Tokyo 100']);
