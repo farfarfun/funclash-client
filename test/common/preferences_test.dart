@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:funclash/common/boot_record.dart';
+import 'package:funclash/database/database.dart';
 import 'package:funclash/common/constant.dart';
 import 'package:funclash/common/preferences.dart';
 import 'package:funclash/models/models.dart';
@@ -18,6 +19,8 @@ const _sharedState = SharedState(
   crashlytics: false,
 );
 
+import '../helpers/store_fixture.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
@@ -25,6 +28,7 @@ void main() {
   late SharedPreferences store;
 
   setUp(() async {
+    database = storeFixture();
     store = await SharedPreferences.getInstance();
     await store.clear();
   });
@@ -53,6 +57,19 @@ void main() {
         excludeSSIDs: ['home'],
       );
 
+      await database.profilesDao.put(Profile.normal(id: 42));
+      await database.resumeSubscriptions(42);
+      await store.setString(configKey, jsonEncode(config));
+      final legacy = await preferences.getConfig();
+      await preferences.migrateSettings(legacy!);
+      final ui = jsonDecode(store.getString(configKey)!) as Map;
+      expect(ui['settingsVersion'], 1);
+      expect(ui.keys, isNot(contains('currentProfileId')));
+      expect(ui.keys, isNot(contains('networkProps')));
+      expect(ui.keys, isNot(contains('davProps')));
+      expect(ui.keys, isNot(contains('vpnProps')));
+      expect(ui.keys, isNot(contains('excludeSSIDs')));
+      expect(ui.keys, isNot(contains('patchClashConfig')));
       expect(await preferences.saveConfig(config), isTrue);
       final restored = await preferences.getConfig();
 

@@ -522,7 +522,17 @@ void main() {
   });
 
   group('applyRestore writes the settings providers', () {
+    test('does not activate a missing subscription from a backup', () async {
+      final target = buildContainer();
+      await actionOf(target).applyRestore(
+        MigrationData(configMap: const {'currentProfileId': 42}),
+        RestoreOption.all,
+      );
+      expect(target.read(currentProfileIdProvider), isNull);
+    });
+
     test('restores every settings provider the config carries', () async {
+      await testDatabase.profilesDao.put(_profile(42, 'Restored'));
       final source = buildContainer();
       source
           .read(appSettingProvider.notifier)

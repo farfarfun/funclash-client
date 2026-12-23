@@ -32,8 +32,15 @@ Profile _panelProfile(ProviderReader read, String id, {bool remote = false}) {
   return profile;
 }
 
-bool _changeMode(ProviderReader read, String mode) {
-  read(setupActionProvider.notifier).changeMode(Mode.values.byName(mode));
+Future<bool> _changeMode(
+  ProviderReader read, String mode, bool Function()? authorized,
+) async {
+  final desired = Mode.values.byName(mode);
+  final current = read(configProvider);
+  final config = current.copyWith.patchClashConfig(mode: desired);
+  await database.saveSettings(config, authorized: () =>
+      authorized?.call() != false && read(configProvider) == current);
+  read(setupActionProvider.notifier).changeMode(desired);
   return true;
 }
 
@@ -73,7 +80,7 @@ Future<Object?> handlePanelHostAction(
   return switch ((method, arguments)) {
     ('panel.setMode', final String value)
         when panelDecision('mode', {'mode': value}) != null =>
-      _changeMode(read, value),
+      await _changeMode(read, value, authorized),
     ('panel.activity', final String view) => await _activity(read, view),
     ('panel.delays', {'profileId': final String id, 'nodes': final List names})
         when id == read(currentProfileProvider)?.id.toString() &&

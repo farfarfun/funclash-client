@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:funclash/common/boot_record.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/system_dns.dart';
+import 'package:funclash/database/database.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/remote/panel_settings.dart';
@@ -43,18 +44,36 @@ class Preferences {
   }
 
   Future<Map<String, Object?>?> getConfigMap() async {
+    final preferences = await sharedPreferencesCompleter.future;
+    final raw = preferences?.getString(configKey);
+    if (raw == null) return null;
+    final Map<String, dynamic> ui;
     try {
-      final preferences = await sharedPreferencesCompleter.future;
-      final configString = preferences?.getString(configKey);
-      if (configString == null) return null;
-      final Map<String, Object?>? configMap = json.decode(configString);
-      return configMap;
-    } catch (e) {
-      commonPrint.log(
-        'getConfigMap error ${e.toString()}',
-        logLevel: LogLevel.warning,
-      );
+      ui = jsonDecode(raw);
+    } catch (_) {
       return null;
+    }
+    if (ui.remove('settingsVersion') != 1) return ui;
+    final settings = await database.loadSettings();
+    ui['appSettingProps'] = {
+      if (ui['appSettingProps'] case final Map app) ...app.cast<String, dynamic>(),
+      'checkCertificate': settings.remove('checkCertificate'),
+    };
+    return {...ui, ...settings};
+  }
+
+  Future<void> migrateSettings(Config config) async {
+    final store = await sharedPreferencesCompleter.future;
+    final raw = store?.getString(configKey);
+    if (raw == null) return;
+    final Object? data;
+    try {
+      data = jsonDecode(raw);
+    } on FormatException {
+      return;
+    }
+    if (data is Map && !data.containsKey('settingsVersion') && !await saveConfig(config)) {
+      throw StateError('Cannot migrate settings');
     }
   }
 
@@ -97,7 +116,16 @@ class Preferences {
 
   Future<bool> saveConfig(Config config) async {
     final preferences = await sharedPreferencesCompleter.future;
-    return preferences?.setString(configKey, json.encode(config)) ?? false;
+    if (preferences == null) return false;
+    await database.saveSettings(config);
+    return preferences.setString(configKey, jsonEncode({
+      'settingsVersion': 1,
+      'appSettingProps': config.appSettingProps.toJson()..remove('checkCertificate'),
+      'windowProps': config.windowProps,
+      'themeProps': config.themeProps,
+      'hotKeyActions': config.hotKeyActions,
+      'proxiesStyleProps': config.proxiesStyleProps,
+    }));
   }
 
   Future<SystemDnsRecord?> getSystemDnsRecord() async {

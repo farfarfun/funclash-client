@@ -7,6 +7,7 @@ import 'package:funclash/remote/panel_address.dart';
 import 'package:funclash/remote/panel_protocol.dart' show panelDecision;
 import 'package:funclash/common/system_dns.dart';
 import 'package:funclash/common/rust_runtime.dart' show acceptsPanelTarget, invokeApi;
+import 'package:funclash/database/database.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';

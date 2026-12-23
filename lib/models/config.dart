@@ -430,6 +430,21 @@ abstract class Config with _$Config {
   }
 }
 
+extension BusinessSettings on Config {
+  Map<String, Object?> get coreSettings => {
+    'patchClashConfig': patchClashConfig,
+    'networkProps': networkProps,
+    'checkCertificate': appSettingProps.checkCertificate,
+  };
+
+  Map<String, Object?> get businessSettings => {
+    ...coreSettings,
+    'vpnProps': vpnProps,
+    'davProps': davProps,
+    'excludeSSIDs': excludeSSIDs,
+  };
+}
+
 const _legacyOverrideDnsKey = 'overrideDns';
 
 /// An off `overrideDns` left a profile's own DNS section alone.

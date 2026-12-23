@@ -3,6 +3,7 @@ import 'dart:ui' show Brightness, Color;
 
 import 'package:funclash/common/app_ports.dart';
 import 'package:funclash/common/preferences.dart';
+import 'package:funclash/database/database.dart';
 import 'package:funclash/models/config.dart';
 import 'package:funclash/providers/action.dart';
 import 'package:funclash/providers/actions/system_exit.dart';
@@ -12,6 +13,8 @@ import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/store_fixture.dart';
 
 class TestSystemAction extends SystemAction {
   final List<String> calls = [];
@@ -262,6 +265,7 @@ void main() {
   test(
     'saving preferences captures the latest normal window geometry',
     () async {
+      database = storeFixture();
       SharedPreferences.setMockInitialValues({});
       const geometry = WindowProps(width: 1180, height: 760, left: 72, top: 48);
       windowPort = _GeometryWindowPort(geometry);
@@ -286,6 +290,7 @@ void main() {
   test(
     'a geometry failure does not prevent saving the current config',
     () async {
+      database = storeFixture();
       SharedPreferences.setMockInitialValues({});
       const current = WindowProps(width: 900, height: 640, left: 24, top: 16);
       windowPort = _GeometryWindowPort(

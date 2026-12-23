@@ -13,5 +13,6 @@ Future<void> clearAppData() async {
     );
   }
   await safeDeletePath(await appPath.databasePath);
+  await safeDeletePath(await appPath.settingsPath);
   await safeDeletePath(await appPath.profilesPath);
 }

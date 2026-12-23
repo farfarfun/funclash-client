@@ -1,4 +1,5 @@
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart' show lifecycleDecision;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/action.dart';
@@ -24,10 +25,9 @@ class _VpnContainerState extends ConsumerState<VpnManager> {
       vpnOptionsProvider.select((state) => state.value?.effective),
       (prev, next) {
         final running = ref.read(runningVpnOptionsProvider)?.effective;
-        if (next != null &&
-            prev != next &&
-            running != null &&
-            running != next) {
+        if (lifecycleDecision('restartVpn', {
+          'previous': prev, 'next': next, 'running': running,
+        }) == true) {
           _showRestartTip();
         }
       },

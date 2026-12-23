@@ -154,6 +154,21 @@ class Database {
     'group': group, 'proxy': proxy,
   }, authorized: current);
 
+  Future<Map<String, dynamic>> loadSettings() async =>
+      jsonDecode(await _read({'op': 'loadSettings'}));
+
+  Future<void> saveSettings(
+    Config config, {bool validateOnly = false, bool Function()? authorized}
+  ) => _serial(() async {
+    final store = await _store;
+    final encoded = await compute(_encodeRequest, {
+      'op': validateOnly ? 'validateSettings' : 'saveSettings',
+      'settings': config.businessSettings,
+    });
+    if (authorized?.call() == false) throw StateError('Session revoked');
+    await store.request(request: encoded);
+  });
+
   Future<int> beginRefresh(Profile profile) async => jsonDecode(await _read({
     'op': 'beginRefresh',
     'id': profile.id,

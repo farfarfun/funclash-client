@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart' show lifecycleDecision;
 import 'package:funclash/core/core.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -51,16 +52,22 @@ class _CoreContainerState extends ConsumerState<CoreManager>
         unawaited(ref.read(setupActionProvider.notifier).fullSetup());
       });
     });
-    ref.listenManual(updateParamsProvider, (prev, next) {
-      if (prev != next) {
-        ref.read(setupActionProvider.notifier).updateConfigDebounce();
+    ref.listenManual(configProvider, (prev, next) {
+      if (prev == null || (prev.patchClashConfig == next.patchClashConfig &&
+          prev.networkProps == next.networkProps &&
+          prev.appSettingProps.checkCertificate == next.appSettingProps.checkCertificate)) {
+        return;
       }
-    });
-    ref.listenManual(setupPatchProvider, (prev, next) {
-      if (prev != next) {
-        ref
-            .read(setupActionProvider.notifier)
-            .applyProfileDebounce(silence: true);
+      switch (lifecycleDecision('settings', {
+        'before': prev.coreSettings,
+        'after': next.coreSettings,
+      })) {
+        case 'update':
+          ref.read(setupActionProvider.notifier).updateConfigDebounce();
+        case 'apply':
+          ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+        case 'reject':
+          dialogs.showNotifier(currentAppLocalizations.databaseWriteFailedTip, level: MessageLevel.error);
       }
     });
     ref.listenManual(appSettingProvider.select((state) => state.openLogs), (

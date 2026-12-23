@@ -130,7 +130,12 @@ class BackupAction extends _$BackupAction {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
     await ref.read(profilesProvider.notifier).pendingWrites;
     await database.snapshot(databaseSnapshotPath);
-    final configMap = ref.read(configProvider).copyWith(davProps: null).toJson();
+    final config = ref.read(configProvider);
+    final configMap = config.copyWith(
+      davProps: null,
+      networkProps: config.networkProps.copyWith(authentication: const AuthenticationProps()),
+      patchClashConfig: config.patchClashConfig.copyWith(secret: ''),
+    ).toJson();
     configMap['version'] = await preferences.getVersion();
     final archivePath = join(workDir, 'backup.zip');
     await backupTask((
@@ -154,6 +159,18 @@ class BackupAction extends _$BackupAction {
     final config = option == RestoreOption.onlyProfiles || configMap == null
         ? null
         : Config.fromJson(configMap);
+    final restoredConfig = config == null ? null : config.copyWith(
+      patchClashConfig: config.patchClashConfig.copyWith(
+        secret: ref.read(patchClashConfigProvider).secret,
+      ).ensureControllerSecret(),
+      networkProps: config.networkProps.copyWith(
+        authentication: ref.read(networkSettingProvider).authentication,
+      ),
+      davProps: ref.read(davSettingProvider),
+    );
+    if (restoredConfig != null) {
+      await database.saveSettings(restoredConfig, validateOnly: true);
+    }
     final isOverride =
         ref.read(appSettingProvider).restoreStrategy ==
         RestoreStrategy.override;
@@ -176,24 +193,22 @@ class BackupAction extends _$BackupAction {
     ref.read(profilesActionProvider.notifier).clearRollbackHistory();
     await _clearReplacedProviderCaches(previousProviders);
     await _clearOutdatedCompiledRuleSets(data.clashProviders);
-    if (config == null) {
+    if (restoredConfig == null) {
       return;
     }
     // A desktop backup carries no package lists; the apps picked here stay.
-    final accessControlProps = config.vpnProps.accessControlProps.hasPackages
-        ? config.vpnProps.accessControlProps
+    final accessControlProps = restoredConfig.vpnProps.accessControlProps.hasPackages
+        ? restoredConfig.vpnProps.accessControlProps
         : ref.read(vpnSettingProvider).accessControlProps;
-    final restored = await database.resumeSubscriptions(config.currentProfileId, reset: true);
-    writeConfig(
-      ref.read,
-      config.copyWith(
-        currentProfileId: restored,
-        davProps: config.davProps ?? ref.read(davSettingProvider),
-        vpnProps: config.vpnProps.copyWith(
-          accessControlProps: accessControlProps,
-        ),
-      ),
+    final restored = await database.resumeSubscriptions(
+      restoredConfig.currentProfileId, reset: true,
     );
+    final saved = restoredConfig.copyWith(
+      currentProfileId: restored,
+      vpnProps: restoredConfig.vpnProps.copyWith(accessControlProps: accessControlProps),
+    );
+    await database.saveSettings(saved);
+    writeConfig(ref.read, saved);
   }
 
   Future<void> _clearReplacedProviderCaches(
