@@ -20,6 +20,12 @@ Future<void> buildPanelBundle() async {
     runInShell: Platform.isWindows,
   );
   if (await build.exitCode != 0) throw StateError('The Web panel build failed');
+  final api = await Process.start(
+    'bash',
+    ['../funclash-api/profile/web/build.sh', 'build/web'],
+    mode: ProcessStartMode.inheritStdio,
+  );
+  if (await api.exitCode != 0) throw StateError('The Web API build failed');
   await archivePanelBundle(
     Directory('build/web'),
     panelBundlePath,

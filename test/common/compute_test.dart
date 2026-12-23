@@ -3,6 +3,8 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
 
+import '../helpers/reference_sort.dart';
+
 void main() {
   test('stable ties across groups respect URL and preserve selected timeouts', () {
     final members = List.generate(80, (i) => Proxy(name: 'n$i', type: 'ss'));

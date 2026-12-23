@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+export 'package:funclash_controller/common/group_worker_web.dart' show planGroups;
+
 Future<void> initRustRuntime() async {}
 
 bool get isRustRuntimeReady => false;
@@ -49,12 +51,6 @@ Future<String?> planProxyImport({
   required List<int> bytes,
   required String request,
 }) => throw UnsupportedError('native proxy import requires the desktop host');
-
-Future<Uint32List?> delayOrder({
-  required List<int> delays,
-  required List<int> groups,
-  required List<int> sizes,
-}) async => null;
 
 String summarizeLogRows(Iterable<(String, String)> rows) =>
     throw UnsupportedError('native log summaries require the desktop host');

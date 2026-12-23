@@ -1,3 +1,4 @@
+import 'package:funclash_controller/common/group_worker_native.dart' as controller;
 import 'package:rust_api/rust_api.dart';
 
 export 'package:rust_api/rust_api.dart'
@@ -8,11 +9,18 @@ export 'package:rust_api/rust_api.dart'
         prepareProfile,
         allocateProxyNames,
         planProxyImport,
-        delayOrder,
         convertSubscription,
         convertShareLinks;
 
-Future<void> initRustRuntime() => RustLib.init();
+Future<void> initRustRuntime() async {
+  await RustLib.init();
+  controller.planGroups = planGroups;
+}
+
+Future<String> planGroups(String request) async {
+  if (!isRustRuntimeReady) await initRustRuntime();
+  return planProxyGroups(request: request);
+}
 
 bool get isRustRuntimeReady => isRustLibInitialized;
 

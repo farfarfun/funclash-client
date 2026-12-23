@@ -1,24 +1,18 @@
-import 'dart:typed_data';
-
-import 'package:flutter/foundation.dart' show compute, debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 
+import '../helpers/reference_sort.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
-
-Future<List<Group>> _worker(ComputeGroupsState state) async {
-  await initEditorNative();
-  return buildGroups(state, native: true);
-}
 
 void main() {
   setUpAll(initEditorNative);
 
-  for (final count in [5000, 10000, 20000]) {
-    test('native delay ordering matches the fallback for $count nodes', () async {
+  for (final count in [5, 5000, 10000, 20000]) {
+    test('native delay ordering matches the reference for $count nodes', () async {
       final names = [for (var i = 0; i < count; i++) 'node$i'];
       final values = {
         for (var i = 0; i < count; i++) names[i]: (i * 97) % 151 - 2,
@@ -51,39 +45,28 @@ void main() {
         selectedMap: const {'Nested': 'node3'},
         defaultTestUrl: 'default',
       );
-      final fallback = await buildGroups(state);
-      expect(fallback, hasLength(3));
-      expect(await buildGroups(state, native: true), fallback);
-      expect(await compute(_worker, state), fallback);
-      final samples = <String, List<int>>{};
-      final watch = Stopwatch();
-      void record(String key) {
-        samples.putIfAbsent(key, () => []).add(watch.elapsedMicroseconds);
-        watch.reset();
-      }
-
+      final unsorted = await buildGroups(
+        state.copyWith(sortType: ProxiesSortType.none),
+        planGroups,
+      );
+      expect(unsorted, hasLength(3));
+      expect(unsorted[0].all.map((p) => p.name), ['Nested', ...names]);
+      final expected = computeSort(
+        groups: unsorted,
+        sortType: state.sortType,
+        delayMap: state.delayMap,
+        selectedMap: state.selectedMap,
+        defaultTestUrl: state.defaultTestUrl,
+      );
+      expect(await toGroupsTask(state), expected);
+      final samples = <int>[];
       for (var round = 0; round < 5; round++) {
-        watch
-          ..reset()
-          ..start();
-        final delays = Int32List.fromList(values.values.toList());
-        final flags = Uint8List(count);
-        final sizes = Uint32List.fromList([count]);
-        record('pack');
-        final order = await delayOrder(delays: delays, groups: flags, sizes: sizes);
-        record('bridge+sort');
-        expect(order, hasLength(count));
-        watch.reset();
-        final dart = await buildGroups(state);
-        record('dart-total');
-        final native = await buildGroups(state, native: true);
-        record('native-total');
-        expect(native, dart);
+        final watch = Stopwatch()..start();
+        final native = await buildGroups(state, planGroups);
+        samples.add(watch.elapsedMicroseconds);
+        expect(native, expected);
       }
-      final medians = {
-        for (final entry in samples.entries)
-          entry.key: (entry.value..sort())[2],
-      };
+      final medians = (samples..sort())[2];
       debugPrint('delay-order nodes=$count median-us=$medians');
     });
   }

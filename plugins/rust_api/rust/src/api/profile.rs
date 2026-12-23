@@ -58,8 +58,8 @@ pub fn plan_proxy_import(bytes: Vec<u8>, request: String) -> Option<String> {
 }
 
 #[frb]
-pub fn delay_order(delays: Vec<i32>, groups: Vec<u8>, sizes: Vec<u32>) -> Option<Vec<u32>> {
-    profile::delay_order(&delays, &groups, &sizes)
+pub fn plan_proxy_groups(request: String) -> Result<String, String> {
+    profile::group_order(&request).ok_or_else(|| "invalid group data".to_owned())
 }
 
 #[frb(opaque)]

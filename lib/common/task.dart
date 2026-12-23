@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data' show Int32List, Uint32List;
 
 import 'package:archive/archive.dart' show Archive, ArchiveFile, ZipEncoder;
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash_controller/common/group_order.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -53,11 +53,13 @@ Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
 }
 
 Future<IndexedGroups> indexedGroupsTask(ComputeGroupsState data) =>
-    compute(_indexGroups, (data, isRustRuntimeReady));
+    compute(_indexGroups, (data, planGroups));
 
-Future<IndexedGroups> _indexGroups((ComputeGroupsState, bool) input) async {
-  final (state, native) = input;
-  final groups = await buildGroups(state, native: native);
+Future<IndexedGroups> _indexGroups(
+  (ComputeGroupsState, GroupPlanner) input,
+) async {
+  final (state, plan) = input;
+  final groups = await buildGroups(state, plan);
   final index = SelectionIndex([
     if (state.sortType != ProxiesSortType.delay)
       for (final group in groups)
@@ -90,87 +92,18 @@ final class IndexedGroups {
 }
 
 @visibleForTesting
-Future<List<Group>> buildGroups(
-  ComputeGroupsState state, {
-  bool native = false,
-}) async {
-  final proxiesData = state.proxiesData;
-  final all = proxiesData.all;
-  final sortType = state.sortType;
-  final delayMap = state.delayMap;
-  final selectedMap = state.selectedMap;
-  final defaultTestUrl = state.defaultTestUrl;
-  final proxies = proxiesData.proxies;
-  if (proxies.isEmpty) return [];
-  final groups = <Group>[];
-  final members = <String, Proxy>{};
-  for (final groupName in all) {
-    final raw = proxies[groupName];
-    if (raw is! Map) continue;
-    if (!GroupTypeExtension.valueList.contains(raw['type'])) continue;
-    final memberNames = raw['all'];
-    final group = Map<String, dynamic>.from(raw);
-    group.remove('all');
-    groups.add(Group.fromJson(group).copyWith(all: [
-      if (memberNames is List)
-        for (final name in memberNames.whereType<String>())
-          if (proxies[name] case final Map<String, dynamic> proxy)
-            members.putIfAbsent(name, () => Proxy.fromJson(proxy)),
-    ]));
-  }
-  if (native && sortType == ProxiesSortType.delay) {
-    final sorted = await _sortDelays(groups, state);
-    if (sorted != null) return sorted;
-  }
-  return computeSort(
-    groups: groups,
-    sortType: sortType,
-    delayMap: delayMap,
-    selectedMap: selectedMap,
-    defaultTestUrl: defaultTestUrl,
-  );
-}
-
-Future<List<Group>?> _sortDelays(
-  List<Group> groups,
-  ComputeGroupsState state,
-) async {
-  final sizes = Uint32List.fromList([
-    for (final group in groups) group.all.length,
-  ]);
-  final count = sizes.fold<int>(0, (total, size) => total + size);
-  if (count < 5000) return null;
-  final resolver = SelectedProxyResolver(
-    groups: groups,
-    selectedMap: state.selectedMap,
-  );
-  final delays = Int32List(count);
-  final flags = Uint8List(count);
-  var offset = 0;
-  for (final group in groups) {
-    final url = group.testUrl.takeFirstValid([state.defaultTestUrl]);
-    for (final proxy in group.all) {
-      final value = resolver.delayStateOf(
-        proxy.name,
-        testUrl: url,
-        delayMap: state.delayMap,
-      );
-      if (value.delay < -0x80000000 || value.delay > 0x7fffffff) return null;
-      delays[offset] = value.delay;
-      flags[offset++] = value.group ? 1 : 0;
-    }
-  }
-  if (!isRustRuntimeReady) await initRustRuntime();
-  final order = await delayOrder(delays: delays, groups: flags, sizes: sizes);
-  if (order == null || order.length != count) return null;
-  offset = 0;
-  return groups.map((group) {
-    final members = group.all;
-    return group.copyWith(
-      all: List.generate(members.length, (_) => members[order[offset++]], growable: false),
+Future<List<Group>> buildGroups(ComputeGroupsState state, GroupPlanner plan) =>
+    orderedGroups<Group, Proxy>(
+      plan: plan,
+      all: state.proxiesData.all,
+      proxies: state.proxiesData.proxies,
+      sort: state.sortType.name,
+      delays: state.delayMap,
+      selected: state.selectedMap,
+      defaultUrl: state.defaultTestUrl,
+      proxy: Proxy.fromJson,
+      group: (data, members) => Group.fromJson(data).copyWith(all: members),
     );
-  }).toList();
-}
 
 Future<ClashConfig> clashConfigTask(Map<String, dynamic> data) async {
   return compute<Map<String, dynamic>, ClashConfig>(buildClashConfig, data);
