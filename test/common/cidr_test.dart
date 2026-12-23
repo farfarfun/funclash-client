@@ -2,13 +2,16 @@ import 'package:funclash/common/cidr.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
-  test('invalid prefix formats cannot expand or subtract routes', () {
-    expect(subtractCidrs(['10.0.0.0/8'], ['10.0.0.0/0x8', '10.0.0.0/+8']), ['10.0.0.0/8']);
+  setUpAll(initEditorNative);
+  test('invalid prefix formats cannot expand or subtract routes', () async {
+    expect(await subtractCidrsTask(['10.0.0.0/8'], ['10.0.0.0/0x8', '10.0.0.0/+8']), ['10.0.0.0/8']);
   });
 
-  test('cuts a block out of a range as the fewest covering blocks', () {
-    expect(subtractCidrs(['0.0.0.0/0'], ['10.0.0.0/8']), [
+  test('cuts a block out of a range as the fewest covering blocks', () async {
+    expect(await subtractCidrsTask(['0.0.0.0/0'], ['10.0.0.0/8']), [
       '0.0.0.0/5',
       '8.0.0.0/7',
       '11.0.0.0/8',
@@ -20,12 +23,12 @@ void main() {
     ]);
   });
 
-  test('a family without an included block counts as whole on request', () {
+  test('a family without an included block counts as whole on request', () async {
     expect(
-      subtractCidrs(['10.0.0.0/8'], ['10.1.0.0/16']),
+      await subtractCidrsTask(['10.0.0.0/8'], ['10.1.0.0/16']),
       isNot(contains('::/0')),
     );
-    expect(subtractCidrs(['10.0.0.0/8'], const [], wholeWhenEmpty: true), [
+    expect(await subtractCidrsTask(['10.0.0.0/8'], const [], wholeWhenEmpty: true), [
       '10.0.0.0/8',
       '::/0',
     ]);
@@ -55,23 +58,23 @@ void main() {
     }
   });
 
-  test('merges overlapping blocks and ignores what does not parse', () {
-    expect(subtractCidrs(['10.0.0.0/8', 'bad', '10.1.0.0/16'], const []), [
+  test('merges overlapping blocks and ignores what does not parse', () async {
+    expect(await subtractCidrsTask(['10.0.0.0/8', 'bad', '10.1.0.0/16'], const []), [
       '10.0.0.0/8',
     ]);
   });
 
-  test('bypassing private ranges covers exactly the rest of both families', () {
-    final routes = subtractCidrs(
+  test('bypassing private ranges covers exactly the rest of both families', () async {
+    final routes = await subtractCidrsTask(
       const [],
       privateRouteAddress,
       wholeWhenEmpty: true,
     );
 
     expect(routes, hasLength(87));
-    expect(subtractCidrs(privateRouteAddress, routes), privateRouteAddress);
+    expect(await subtractCidrsTask(privateRouteAddress, routes), privateRouteAddress);
     expect(
-      subtractCidrs(
+      await subtractCidrsTask(
         const ['0.0.0.0/0', '::/0'],
         [...routes, ...privateRouteAddress],
       ),
@@ -92,13 +95,13 @@ void main() {
     );
   });
 
-  test('the task subtracts as the function does', () async {
-    const include = ['10.0.0.0/8', '2001:db8::/32'];
-    const exclude = ['10.1.0.0/16', '2001:db8:1::/48'];
-
+  test('subtracts both families through the native API', () async {
     expect(
-      await subtractCidrsTask(include, exclude, wholeWhenEmpty: true),
-      subtractCidrs(include, exclude, wholeWhenEmpty: true),
+      await subtractCidrsTask(
+        ['10.0.0.0/8', '2001:db8::/32'],
+        ['10.0.0.0/9', '2001:db8:8000::/33'],
+      ),
+      ['10.128.0.0/9', '2001:db8::/33'],
     );
   });
 }

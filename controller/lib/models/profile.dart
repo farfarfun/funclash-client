@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/common/subscription_quota.dart';
@@ -9,11 +7,6 @@ import 'clash_config.dart';
 
 part 'generated/profile.freezed.dart';
 part 'generated/profile.g.dart';
-
-typedef ValidateConfig =
-    Future<String> Function(String path, String ageSecretKey);
-
-typedef CommitProfile = Future<void> Function(Profile profile, String path);
 
 @freezed
 abstract class SubscriptionInfo with _$SubscriptionInfo {
@@ -26,9 +19,6 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
 
   factory SubscriptionInfo.fromJson(Map<String, Object?> json) =>
       _$SubscriptionInfoFromJson(json);
-
-  factory SubscriptionInfo.formHString(String? info) =>
-      SubscriptionInfo.fromJson(parseSubscriptionQuota(info));
 }
 
 extension SubscriptionInfoExt on SubscriptionInfo {
@@ -65,27 +55,6 @@ abstract class Profile with _$Profile {
 
   factory Profile.fromJson(Map<String, Object?> json) =>
       _$ProfileFromJson(json);
-
-  factory Profile.normal({int? id, String? label, String url = ''}) {
-    return Profile(
-      type: url.isEmpty ? ProfileType.file : ProfileType.url,
-      label: label ?? '',
-      url: url,
-      id: id ?? snowflake.id,
-      autoUpdateDuration: defaultUpdateDuration,
-    );
-  }
-
-  factory Profile.custom({int? id, String? label}) {
-    return Profile(
-      id: id ?? snowflake.id,
-      type: ProfileType.custom,
-      label: label ?? '',
-      lastUpdateDate: DateTime.now(),
-      autoUpdate: false,
-      autoUpdateDuration: defaultUpdateDuration,
-    );
-  }
 }
 
 /// A profile leaving out one of the global rules its extension would add.
@@ -100,73 +69,12 @@ extension ProfilesExt on List<Profile> {
     final index = indexWhere((profile) => profile.id == profileId);
     return index == -1 ? null : this[index];
   }
-
-  Profile optimizeLabel(Profile profile) {
-    return profile.copyWith(
-      label: uniqueLabelFor(
-        profile.label,
-        fallback: profile.defaultLabel,
-        taken: (label) =>
-            any((item) => item.label == label && item.id != profile.id),
-      ),
-    );
-  }
 }
 
 extension ProfileExtension on Profile {
-  bool get realAutoUpdate => type == ProfileType.url && autoUpdate;
-
   String get realLabel => label.takeFirstValid([defaultLabel]);
 
   String get defaultLabel => url.webUri?.host ?? id.toString();
 
-  String get fileName => '$id.yaml';
-
   String get updatingKey => 'profile_$id';
-
-  Future<String> get path => appPath.getProfilePath(id.toString());
-
-  Future<Profile> update({
-    required ValidateConfig validate,
-    CommitProfile? commit,
-  }) async {
-    final response = await request.getFileResponseForUrl(url);
-    final disposition = response.headers.value('content-disposition');
-    final userinfo = response.headers.value('subscription-userinfo');
-    return copyWith(
-      label: label.takeFirstValid([
-        getFileNameForDisposition(disposition),
-        defaultLabel,
-      ]),
-      subscriptionInfo: SubscriptionInfo.formHString(userinfo),
-    ).saveFile(
-      decompressUnlabeled(response.data ?? Uint8List(0)),
-      validate: validate,
-      commit: commit,
-    );
-  }
-
-  Future<Profile> saveFile(
-    Uint8List bytes, {
-    required ValidateConfig validate,
-    CommitProfile? commit,
-  }) async {
-    final tempPath = await appPath.tempFilePath;
-    try {
-      await safeWritePathAsBytes(tempPath, bytes);
-      final message = await validate(tempPath, ageSecretKey);
-      if (message.isNotEmpty) {
-        throw MessageException(message);
-      }
-      final updated = copyWith(lastUpdateDate: DateTime.now());
-      if (commit == null) {
-        await safeCopyPath(tempPath, await path);
-      } else {
-        await commit(updated, tempPath);
-      }
-      return updated;
-    } finally {
-      await safeDeletePath(tempPath);
-    }
-  }
 }

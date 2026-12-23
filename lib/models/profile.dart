@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -28,7 +30,14 @@ abstract class SubscriptionInfo with _$SubscriptionInfo {
       _$SubscriptionInfoFromJson(json);
 
   factory SubscriptionInfo.formHString(String? info) =>
-      SubscriptionInfo.fromJson(parseSubscriptionQuota(info));
+      info == null || info.isEmpty
+          ? const SubscriptionInfo()
+          : SubscriptionInfo.fromJson(
+              jsonDecode(profileDecision(request: jsonEncode({
+                'op': 'quota',
+                'header': info,
+              }))) as Map<String, dynamic>,
+            );
 }
 
 extension SubscriptionInfoExt on SubscriptionInfo {

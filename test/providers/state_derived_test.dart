@@ -1,5 +1,4 @@
 import 'package:funclash/common/app_ports.dart';
-import 'package:funclash/common/cidr.dart';
 import 'package:funclash/common/constant.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/l10n/l10n.dart';
@@ -875,7 +874,7 @@ void main() {
     await container.read(vpnOptionsProvider.future);
     expect(
       container.read(sharedStateProvider).vpnOptions?.routeAddress,
-      subtractCidrs(const [], privateRouteAddress, wholeWhenEmpty: true),
+      await const Tun().vpnRouteAddress(bypassPrivateRoute: true),
     );
   });
 
