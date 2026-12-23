@@ -16,6 +16,7 @@ Future<List<G>> orderedGroups<G, P>({
   if (proxies.isEmpty) return [];
   final request = jsonEncode({
     'op': 'groups',
+    'visibility': true,
     'all': all,
     'proxies': proxies,
     'sort': sort,
@@ -30,7 +31,9 @@ Future<List<G>> orderedGroups<G, P>({
   return [
     for (final row in order.cast<List>())
       group(
-        Map<String, dynamic>.from(proxies[row.first] as Map)..remove('all'),
+        Map<String, dynamic>.from(proxies[row.first] as Map)
+          ..remove('all')
+          ..['hidden'] = row[1] as bool,
         [
           for (final name in (row.last as List).cast<String>())
             members.putIfAbsent(
