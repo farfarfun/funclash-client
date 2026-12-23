@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -71,6 +72,7 @@ void main() {
 
   late MockCoreHandlerInterface core;
 
+  setUpAll(initEditorNative);
   setUpAll(() async {
     registerFallbackValue(
       const ChangeProxyParams(groupName: 'G', proxyName: 'P'),
@@ -280,6 +282,25 @@ void main() {
         verifyNever(core.resetConnections);
       },
     );
+
+    test('out-of-order failures restore the last accepted pick', () async {
+      final first = Completer<ChangeProxyResult>();
+      final second = Completer<ChangeProxyResult>();
+      final results = [first, second];
+      when(() => core.changeProxy(any())).thenAnswer(
+        (_) => results.removeAt(0).future,
+      );
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final action = actionOf(container);
+      final a = action.changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+      final b = action.changeProxy(groupName: 'Proxy', proxyName: 'HK-02');
+      first.complete(const ChangeProxyResult(message: 'failed'));
+      expect(await a, isFalse);
+      expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-02');
+      second.complete(const ChangeProxyResult(message: 'failed'));
+      expect(await b, isFalse);
+      expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-00');
+    });
 
     test('rolls the selection back when the Core answers a message', () async {
       when(() => core.changeProxy(any())).thenAnswer(

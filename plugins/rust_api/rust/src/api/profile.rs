@@ -120,3 +120,32 @@ impl SubscriptionUpdates {
         self.inner.stage_previous(&request, &path)
     }
 }
+
+#[frb(opaque)]
+#[derive(Default)]
+pub struct ProxyPicks {
+    inner: funclash_profile::picks::Picks,
+}
+
+impl ProxyPicks {
+    #[frb(sync)]
+    pub fn create() -> Self {
+        Self::default()
+    }
+
+    #[frb(sync)]
+    pub fn choose(&self, group: String, current: String, next: String, preview: bool) -> u32 {
+        self.inner.choose(group, current, next, preview)
+    }
+
+    #[frb(sync)]
+    pub fn settle(
+        &self,
+        group: String,
+        token: u32,
+        accepted: bool,
+        displayed: String,
+    ) -> Option<String> {
+        self.inner.settle(&group, token, accepted, &displayed)
+    }
+}

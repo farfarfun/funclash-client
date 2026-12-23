@@ -25,11 +25,17 @@ class ProxiesAction extends _$ProxiesAction {
 
   Timer? _delayFlushTimer;
 
-  final Map<String, String> _pendingSelectedRollback = {};
+  ProxyPicks? _picks;
+
+  void _clearPicks() {
+    _picks?.dispose();
+    _picks = null;
+  }
 
   @override
   void build() {
     ref.onDispose(() {
+      _clearPicks();
       _delayFlushTimer?.cancel();
       for (final job in _delayTestJobs) {
         job.cancelled = true;
@@ -37,7 +43,10 @@ class ProxiesAction extends _$ProxiesAction {
       }
     });
     ref.listen(currentProfileIdProvider, (previous, next) {
-      if (previous != next) cancelDelayTests();
+      if (previous != next) {
+        _clearPicks();
+        cancelDelayTests();
+      }
     });
     ref.listen(coreStatusProvider, (_, next) {
       if (next != CoreStatus.connected) {
@@ -90,24 +99,27 @@ class ProxiesAction extends _$ProxiesAction {
   void changeProxyDebounce(String groupName, String proxyName) {
     final profileId = ref.read(currentProfileIdProvider);
     if (!system.isWeb) {
-      _pendingSelectedRollback.putIfAbsent(
-        groupName,
-        () => _currentSelectedName(groupName),
+      (_picks ??= ProxyPicks.create()).choose(
+        group: groupName,
+        current: _currentSelectedName(groupName),
+        next: proxyName,
+        preview: true,
       );
       ref
           .read(profilesActionProvider.notifier)
           .updateCurrentSelectedMap(groupName, proxyName);
     }
+    final session = _picks;
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
     ) async {
-      if (profileId != ref.read(currentProfileIdProvider)) {
-        _pendingSelectedRollback.remove(groupName);
+      if (!ref.mounted || !identical(session, _picks) ||
+          profileId != ref.read(currentProfileIdProvider)) {
         return;
       }
       await changeProxy(groupName: groupName, proxyName: proxyName);
-      updateGroupsDebounce();
+      if (ref.mounted && identical(session, _picks)) updateGroupsDebounce();
     }, args: [groupName, proxyName]);
   }
 
@@ -206,10 +218,13 @@ class ProxiesAction extends _$ProxiesAction {
       return ok == true;
     }
     final profilesAction = ref.read(profilesActionProvider.notifier);
-    final profileId = ref.read(currentProfileIdProvider);
-    final rollbackName =
-        _pendingSelectedRollback.remove(groupName) ??
-        _currentSelectedName(groupName);
+    final picks = _picks ??= ProxyPicks.create();
+    final token = picks.choose(
+      group: groupName,
+      current: _currentSelectedName(groupName),
+      next: proxyName,
+      preview: false,
+    );
     profilesAction.updateCurrentSelectedMap(groupName, proxyName);
     final ChangeProxyResult result;
     try {
@@ -228,16 +243,28 @@ class ProxiesAction extends _$ProxiesAction {
         'changeProxy failed: ${error.runtimeType}',
         logLevel: coreFailureLogLevel(error),
       );
-      if (profileId == ref.read(currentProfileIdProvider) &&
-          _currentSelectedName(groupName) == proxyName) {
-        profilesAction.updateCurrentSelectedMap(groupName, rollbackName);
-      }
+      if (!ref.mounted || !identical(picks, _picks)) return false;
+      final restore = picks.settle(
+        group: groupName,
+        token: token,
+        accepted: false,
+        displayed: _currentSelectedName(groupName),
+      );
+      if (restore == null) return false;
+      profilesAction.updateCurrentSelectedMap(groupName, restore);
       dialogs.showNotifier(
         currentAppLocalizations.changeProxyFailedTip,
         level: MessageLevel.error,
       );
       return false;
     }
+    if (!ref.mounted || !identical(picks, _picks)) return true;
+    picks.settle(
+      group: groupName,
+      token: token,
+      accepted: true,
+      displayed: _currentSelectedName(groupName),
+    );
     if (result.changed) panelCoreBridge?.refreshProxies();
     return true;
   }

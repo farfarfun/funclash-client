@@ -75,3 +75,21 @@ abstract interface class SubscriptionUpdates {
   Future<void> stagePrevious({required String request, required String path});
   void dispose();
 }
+
+abstract interface class ProxyPicks {
+  static ProxyPicks create() =>
+      throw UnsupportedError('proxy selection belongs to the host');
+  int choose({
+    required String group,
+    required String current,
+    required String next,
+    required bool preview,
+  });
+  String? settle({
+    required String group,
+    required int token,
+    required bool accepted,
+    required String displayed,
+  });
+  void dispose();
+}
