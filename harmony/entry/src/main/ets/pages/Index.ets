@@ -61,10 +61,13 @@ struct Index {
   @State startError: string = '';
   @State visible: boolean = false;
   private generation: number = 0;
+  private resumeStart?: () => void;
 
   onPageShow(): void {
     this.leaving = false;
     this.visible = true;
+    this.resumeStart?.();
+    this.resumeStart = undefined;
     this.checkSetup();
     this.watchSession();
   }
@@ -144,8 +147,10 @@ struct Index {
     this.invalid = false;
     this.vpnFailed = false;
     this.startError = '';
-    let requested = false;
+    let requested = '';
+    let dir = '';
     try {
+      dir = this.getUIContext().getHostContext()!.filesDir;
       const path = this.directory();
       let link = await vpnPanel(path);
       if (!link && this.active) {
@@ -166,15 +171,18 @@ struct Index {
         if (link || !this.visible) throw new Error('VPN still active');
       }
       if (!link && !this.leaving && !this.cancelled) {
-        const dir = this.getUIContext().getHostContext()!.filesDir;
         const attempt = await callSettings<Attempt>(dir, { action: 'preflight' });
         if (this.leaving || this.cancelled || !this.visible) return;
         this.startError = 'permission';
         await requestVpn(path, attempt.session);
         this.startError = 'timeout';
-        requested = true;
+        requested = attempt.session;
         for (let i = 0; i < 100 && !this.leaving && !this.cancelled && !link; i++) {
           await new Promise<void>((resolve) => { setTimeout(resolve, 300); });
+          if (!this.visible && !this.leaving) {
+            await new Promise<void>((resolve) => { this.resumeStart = () => resolve(); });
+          }
+          if (this.leaving || this.cancelled) break;
           link = await vpnPanel(path);
           if (!link && i % 3 === 0) {
             const failure = await callSettings<Startup>(dir, { action: 'failure', session: attempt.session });
@@ -185,8 +193,11 @@ struct Index {
           }
         }
       }
+      if (requested && !this.leaving &&
+        !(await callSettings<boolean>(dir, { action: 'currentAttempt', session: requested }))) return;
+      if (this.leaving) return;
       const origin = localOrigin(link);
-      if (!origin || this.leaving || this.cancelled) throw new Error('VPN unavailable');
+      if (!origin || this.cancelled) throw new Error('VPN unavailable');
       if (requested) this.policySaved = false;
       this.active = true;
       this.vpn = true;
@@ -196,10 +207,10 @@ struct Index {
     } catch (error) {
       if (error.message === 'port_in_use') this.startError = error.message;
       this.interrupted = false;
-      this.vpnFailed = !this.cancelled;
+      this.vpnFailed = !this.cancelled && !this.leaving;
       if (requested) {
         try {
-          await stopVpn();
+          if (await callSettings<boolean>(dir, { action: 'currentAttempt', session: requested })) await stopVpn();
         } catch {}
       }
     } finally {
@@ -245,7 +256,7 @@ struct Index {
       const link = await startLocal(this.directory(), -1, JSON.stringify(net));
       const origin = localOrigin(link);
       if (this.leaving || !origin) {
-        await stopLocal();
+        await stopLocal(link);
         this.failed = true;
         return;
       }
@@ -262,6 +273,8 @@ struct Index {
 
   aboutToDisappear(): void {
     this.leaving = true;
+    this.resumeStart?.();
+    this.resumeStart = undefined;
     this.onPageHide();
     if (this.local && !this.busy) this.disconnect();
   }
@@ -276,7 +289,7 @@ struct Index {
           this.active = false;
           this.interrupted = false;
         } else {
-          await stopLocal();
+          await stopLocal(this.link);
         }
         this.local = false;
       } catch {

@@ -43,8 +43,8 @@ function startWorker(path: string, key: Uint8Array, fd: number, network: string)
 }
 
 @Concurrent
-function stopWorker(): void {
-  host.close();
+function stopWorker(link: string): void {
+  host.close(link);
 }
 
 export async function startLocal(path: string, fd: number, network: string): Promise<string> {
@@ -56,8 +56,8 @@ export async function startLocal(path: string, fd: number, network: string): Pro
   }
 }
 
-export async function stopLocal(): Promise<void> {
-  await taskpool.execute(stopWorker);
+export async function stopLocal(link: string): Promise<void> {
+  await taskpool.execute(stopWorker, link);
 }
 
 export const vpnWant: Want = {

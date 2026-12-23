@@ -6,7 +6,7 @@
 
 extern bool funclash_open(const char *path, const uint8_t *key, int32_t fd, const char *network, char *link);
 extern bool funclash_settings(const char *path, int32_t api, const char *request, char *out, size_t capacity);
-extern void funclash_close(void);
+extern void funclash_close(const char *link);
 extern bool funclash_vpn_panel(const char *path, char *link);
 extern bool funclash_alive(void);
 extern void funclash_network_changed(void);
@@ -30,7 +30,7 @@ static napi_value open_host(napi_env env, napi_callback_info info) {
         return NULL;
     }
     if (napi_create_string_utf8(env, link, NAPI_AUTO_LENGTH, &result) != napi_ok) {
-        funclash_close();
+        funclash_close(link);
         napi_throw_error(env, NULL, "Local panel unavailable");
         return NULL;
     }
@@ -62,7 +62,16 @@ static napi_value settings(napi_env env, napi_callback_info info) {
 }
 
 static napi_value close_host(napi_env env, napi_callback_info info) {
-    funclash_close();
+    size_t count = 1, length;
+    napi_value arg;
+    char link[128];
+    if (napi_get_cb_info(env, info, &count, &arg, NULL, NULL) != napi_ok || count != 1 ||
+        napi_get_value_string_utf8(env, arg, link, sizeof(link), &length) != napi_ok ||
+        length == 0 || length >= sizeof(link) - 1 || strlen(link) != length) {
+        napi_throw_error(env, NULL, "Invalid local session");
+        return NULL;
+    }
+    funclash_close(link);
     napi_value value;
     napi_get_undefined(env, &value);
     return value;

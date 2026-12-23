@@ -7,9 +7,10 @@ import { runInNewContext } from 'node:vm';
 const source = readFileSync(new URL('local/FunClashVpn.ets', import.meta.url), 'utf8')
   .replace(/^import .*;$/gm, '').replace('export default class', 'class');
 const script = stripTypeScriptTypes(source) + ';new FunClashVpn()';
-for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected']) {
+for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating', 'rejected', 'superseded']) {
   const events = [];
   let failure;
+  let current = true;
   let tick, resume, config, registered;
   const listeners = {};
   const timers = new Map();
@@ -36,6 +37,7 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
   const vpn = runInNewContext(script, {
     VpnExtensionAbility: class { context = { filesDir: '/sandbox' }; },
     async callSettings(_, args) {
+      if (args.action === 'currentAttempt') return current;
       if (args.action === 'reportFailure') failure = args;
       return { network: { mtu: 1350 }, vpn: { mtu: 1350, trustedApplications: ['org.app'] } };
     },
@@ -45,14 +47,15 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
       events.push(fd);
       if (mode === 'failed') throw Error();
       if (mode === 'starting') await pending;
+      return 'local-session';
     },
     connection: { createNetConnection: () => network },
-    host: { alive: () => mode !== 'exit', networkChanged() { changes++; } },
+    host: { alive: () => !['exit', 'superseded'].includes(mode), networkChanged() { changes++; } },
     setTimeout(callback) { timers.set(callback, callback); return callback; },
     clearTimeout(id) { timers.delete(id); },
     setInterval(callback) { tick = callback; return 3; },
     clearInterval() {},
-    async stopLocal() { events.push('close'); },
+    async stopLocal(link) { events.push(link === 'local-session' ? 'close' : 'wrong session'); },
     async stopVpn() { events.push('stop'); },
   });
   vpn.onCreate({parameters:{session:'345'}});
@@ -87,17 +90,18 @@ for (const mode of ['stop', 'failed', 'starting', 'exit', 'invalid', 'creating',
     available(5);
     assert.equal(timers.size, 0);
   }
-  if (mode === 'exit') tick();
+  if (mode === 'superseded') current = false;
+  if (['exit', 'superseded'].includes(mode)) tick();
   else vpn.onDestroy();
   resume();
   await flush();
   vpn.onDestroy();
   await flush();
   if (mode === 'exit') registered();
-  assert.equal(unregistered, ['stop', 'exit'].includes(mode) ? 1 : 0);
+  assert.equal(unregistered, ['stop', 'exit', 'superseded'].includes(mode) ? 1 : 0);
   const expected = ['destroy'];
   if (!['invalid', 'creating', 'rejected'].includes(mode)) expected.push(9);
-  if (['stop', 'starting', 'exit'].includes(mode)) expected.push('close');
+  if (['stop', 'starting', 'exit', 'superseded'].includes(mode)) expected.push('close');
   if (['failed', 'invalid', 'exit', 'rejected'].includes(mode)) expected.push('stop');
   assert.deepEqual(events.sort(), expected.sort(), mode);
 }
@@ -108,9 +112,11 @@ const page = readFileSync(new URL('entry/src/main/ets/pages/Index.ets', import.m
 const session = 'http://127.0.0.1:7899/#token=' + 'x'.repeat(43);
 let pendingRead, next, starts = 0, stops = 0;
 let current = session;
+let ownsAttempt = true, denied = false, reads = 0;
 const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   hasLocalHost: true,
   async callSettings(_, args) {
+    if (args.action === 'currentAttempt') return ownsAttempt;
     if (args.action === 'failure') {
       assert.equal(args.session, '123');
       return {reason:'key'};
@@ -121,8 +127,8 @@ const home = runInNewContext(stripTypeScriptTypes(page) + ';new Index()', {
   hasProfileStore: () => false,
   webview: { WebviewController: class {} },
   localOrigin: link => link === session ? 'http://127.0.0.1:7899' : '',
-  vpnPanel: () => pendingRead ?? current,
-  async requestVpn(_, id) { assert.equal(id, '123'); starts++; },
+  vpnPanel() { reads++; return pendingRead ?? current; },
+  async requestVpn(_, id) { assert.equal(id, '123'); starts++; if (denied) throw Error('denied'); },
   async stopVpn() { stops++; current = ''; },
   setTimeout(fn) { next = fn; return 1; },
   clearTimeout() { next = undefined; },
@@ -229,3 +235,46 @@ await next();
 await failure;
 assert.equal(home.startError, 'key');
 assert.equal(home.vpnFailed, true);
+
+const beforeCancel = stops;
+denied = true;
+await home.openVpn();
+assert.equal(home.startError, 'permission');
+assert.equal(home.vpnFailed, true);
+assert.equal(stops, beforeCancel);
+denied = false;
+for (ownsAttempt of [false, true]) {
+  const opening = home.openVpn();
+  await flush();
+  home.onBackPress();
+  await next();
+  await opening;
+  assert.equal(home.vpnFailed, false);
+  assert.equal(stops, beforeCancel + Number(ownsAttempt));
+}
+
+const background = home.openVpn();
+await flush();
+const delayed = next;
+home.onPageHide();
+const hiddenReads = reads;
+await delayed();
+await flush();
+assert.equal(reads, hiddenReads);
+assert.equal(next, undefined);
+current = session;
+home.onPageShow();
+await background;
+assert.equal(home.vpn, true);
+assert.equal(home.active, true);
+await home.disconnect();
+const leaving = home.openVpn();
+await flush();
+const delayedExit = next;
+home.aboutToDisappear();
+const finalReads = reads;
+await delayedExit();
+await leaving;
+assert.equal(reads, finalReads);
+assert.equal(next, undefined);
+assert.equal(home.vpnFailed, false);

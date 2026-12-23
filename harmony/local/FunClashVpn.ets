@@ -7,7 +7,9 @@ import host from 'libfunclash.so';
 export default class FunClashVpn extends VpnExtensionAbility {
   private connection?: vpnExtension.VpnConnection;
   private stopped: boolean = false;
-  private started: boolean = false;
+  private static active?: FunClashVpn;
+  private session: string = '';
+  private closing?: Promise<void>;
   private starting?: Promise<string>;
   private timer: number = -1;
   private network?: connection.NetConnection;
@@ -50,12 +52,18 @@ export default class FunClashVpn extends VpnExtensionAbility {
   }
 
   onCreate(want: Want): void {
-    this.connect(want.parameters?.['session'] as string);
+    this.connect((want.parameters?.['session'] as string) ?? '');
   }
 
   private async connect(session: string): Promise<void> {
     let reason = 'tunnel';
+    this.session = session;
     try {
+      if (!session || !(await this.current()) || this.stopped) return;
+      const previous = FunClashVpn.active;
+      FunClashVpn.active = this;
+      if (previous && previous !== this) await previous.shutdown(false);
+      if (this.stopped) return;
       const plan = await callSettings<VpnPlan>(this.context.filesDir, { action: 'plan' });
       if (this.stopped) return;
       const connection = vpnExtension.createVpnConnection(this.context);
@@ -75,11 +83,7 @@ export default class FunClashVpn extends VpnExtensionAbility {
       reason = 'core';
       this.starting = startLocal(this.context.filesDir + '/service', fd, JSON.stringify(plan.network));
       await this.starting;
-      if (this.stopped) {
-        await stopLocal();
-        return;
-      }
-      this.started = true;
+      if (this.stopped) return;
       this.watchNetwork();
       this.timer = setInterval(() => {
         if (!host.alive()) this.shutdown(true);
@@ -100,8 +104,16 @@ export default class FunClashVpn extends VpnExtensionAbility {
     this.shutdown(false);
   }
 
-  private async shutdown(finish: boolean): Promise<void> {
-    if (this.stopped) return;
+  private async current(): Promise<boolean> {
+    return callSettings<boolean>(this.context.filesDir, { action: 'currentAttempt', session: this.session });
+  }
+
+  private shutdown(finish: boolean): Promise<void> {
+    if (!this.closing) this.closing = this.release(finish);
+    return this.closing;
+  }
+
+  private async release(finish: boolean): Promise<void> {
     this.stopped = true;
     clearInterval(this.timer);
     clearTimeout(this.handover);
@@ -109,20 +121,14 @@ export default class FunClashVpn extends VpnExtensionAbility {
       this.network?.unregister(() => {});
     } catch {}
     try {
-      await this.starting;
+      if (this.starting) await stopLocal(await this.starting);
     } catch {}
     try {
       await this.connection?.destroy();
     } catch {}
-    if (this.started) {
-      try {
-        await stopLocal();
-      } catch {}
-    }
-    if (finish) {
-      try {
-        await stopVpn();
-      } catch {}
-    }
+    try {
+      if (finish && await this.current() && FunClashVpn.active === this) await stopVpn();
+    } catch {}
+    if (FunClashVpn.active === this) FunClashVpn.active = undefined;
   }
 }
