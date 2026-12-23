@@ -1,4 +1,5 @@
 import 'package:funclash_controller/common/common.dart';
+import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/l10n/l10n.dart';
