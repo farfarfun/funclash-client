@@ -73,12 +73,10 @@ class ClashProvidersAction extends _$ClashProvidersAction {
     if (next == null) return await _stored(provider.id) ?? compiled;
     await ref.read(clashProvidersProvider.notifier).put(next);
     if (evict) unawaited(_clearCache(previous!));
-    unawaited(
-      applyIfReferenced(ProviderKind.rule, {
-        next.label,
-        ?previous?.label,
-      }, force: load != 'reuse'),
-    );
+    await applyIfReferenced(ProviderKind.rule, {
+      next.label,
+      ?previous?.label,
+    }, force: load != 'reuse');
     return next;
   }
 
@@ -155,7 +153,7 @@ class ClashProvidersAction extends _$ClashProvidersAction {
     if (next == null) return false;
     if (!changed) return true;
     await database.clashProvidersDao.put(next);
-    unawaited(applyIfReferenced(ProviderKind.rule, {next.label}, force: true));
+    await applyIfReferenced(ProviderKind.rule, {next.label}, force: true);
     return false;
   }
 
