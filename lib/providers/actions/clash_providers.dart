@@ -7,6 +7,45 @@ class ClashProvidersAction extends _$ClashProvidersAction {
 
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  Map<String, Object?>? _item(ClashProvider? provider) => provider == null
+      ? null
+      : {
+          'file': provider.fileName,
+          'remote': provider.isRemote,
+          'label': provider.label,
+          'behavior': provider.behavior.name,
+          'format': provider.format.name,
+        };
+
+  Object? _plan(String action, Map<String, Object?> data) => jsonDecode(
+    profileDecision(request: jsonEncode({'op': 'resource', 'action': action, ...data})),
+  );
+
+  Future<({ClashProvider? next, bool changed, bool evict})> _merge(
+    ClashProvider compiled, {
+    required ClashProvider? before,
+    ClashProvider? previous,
+  }) async {
+    final latest = before == null ? null : await _stored(compiled.id);
+    final plan = _plan('merge', {
+      'item': _item(compiled),
+      'before': _item(before),
+      'previous': _item(previous),
+      'latest': _item(latest),
+    }) as Map<String, dynamic>;
+    if (plan['stale'] == true) {
+      if (plan['discard'] == true) await _clearCache(compiled);
+      return (next: null, changed: false, evict: false);
+    }
+    final next = (latest ?? compiled).copyWith(
+      label: plan['label'] as String,
+      url: compiled.url,
+      behavior: compiled.behavior,
+      format: compiled.format,
+    );
+    return (next: next, changed: plan['changed'] as bool, evict: plan['evict'] as bool);
+  }
+
   Future<ClashProvider> putProvider(
     ClashProvider provider, {
     ClashProvider? previous,
@@ -14,40 +53,31 @@ class ClashProvidersAction extends _$ClashProvidersAction {
     bool refresh = false,
   }) async {
     final before = await _stored(provider.id);
-    final download =
-        provider.isRemote &&
-        (refresh || provider.fileName != previous?.fileName);
-    final compiled = switch (content) {
-      final content? => await _compileContent(provider, content),
-      null when download => await _compile(provider, download: true),
-      null => provider,
+    final load = _plan('load', {
+      'item': _item(provider),
+      'previous': _item(previous),
+      'refresh': refresh,
+      'content': content != null,
+    });
+    final compiled = switch (load) {
+      'compile' => await _compileContent(provider, content!),
+      'download' => await _compile(provider, download: true),
+      'reuse' => provider,
+      _ => throw StateError('Unexpected rule provider operation'),
     };
-    final latest = before == null ? null : await _stored(provider.id);
-    if (before != null &&
-        (latest == null || latest.fileName != before.fileName)) {
-      if (latest?.fileName != compiled.fileName) {
-        await _clearCache(compiled);
-      }
-      return latest ?? compiled;
-    }
-    final next = switch ((before, latest)) {
-      (final before?, final latest?) => latest.copyWith(
-        label: compiled.label == before.label ? latest.label : compiled.label,
-        url: compiled.url,
-        behavior: compiled.behavior,
-        format: compiled.format,
-      ),
-      _ => compiled,
-    };
+    final (:next, :evict, changed: _) = await _merge(
+      compiled,
+      before: before,
+      previous: previous,
+    );
+    if (next == null) return await _stored(provider.id) ?? compiled;
     ref.read(clashProvidersProvider.notifier).put(next);
-    if (previous != null && previous.fileName != next.fileName) {
-      unawaited(_clearCache(previous));
-    }
+    if (evict) unawaited(_clearCache(previous!));
     unawaited(
       applyIfReferenced(ProviderKind.rule, {
         next.label,
         ?previous?.label,
-      }, force: content != null || download),
+      }, force: load != 'reuse'),
     );
     return next;
   }
@@ -101,26 +131,25 @@ class ClashProvidersAction extends _$ClashProvidersAction {
 
   /// A subscription's set can share the name, so match by path.
   Future<ClashProvider?> remoteProviderOf(ExternalProvider external) async {
-    final path = external.path;
-    if (external.type != 'Rule' ||
-        external.vehicleType != 'File' ||
-        path == null) {
-      return null;
-    }
-    for (final provider in await database.clashProvidersDao.query().get()) {
-      if (provider.isRemote && await provider.corePath == path) {
-        return provider;
-      }
-    }
-    return null;
+    final rows = await database.clashProvidersDao.query().get();
+    final index = _plan('external', {
+      'type': external.type,
+      'vehicle': external.vehicleType,
+      'path': external.path,
+      'entries': [
+        for (final row in rows)
+          {'remote': row.isRemote, 'path': await row.corePath},
+      ],
+    });
+    return index is int ? rows[index] : null;
   }
 
   /// Returns false when the set changed shape, which only a reapply loads.
   Future<bool> syncRemote(ClashProvider provider) async {
-    final next = await _compile(provider, download: true);
-    if (next == provider) {
-      return true;
-    }
+    final compiled = await _compile(provider, download: true);
+    final (:next, :changed, evict: _) = await _merge(compiled, before: provider);
+    if (next == null) return false;
+    if (!changed) return true;
     await database.clashProviders.put(next.toCompanion());
     unawaited(applyIfReferenced(ProviderKind.rule, {next.label}, force: true));
     return false;
@@ -128,15 +157,19 @@ class ClashProvidersAction extends _$ClashProvidersAction {
 
   /// Backups leave remote sets out and older sets have no mrs yet.
   Future<ClashProvider> prepare(ClashProvider provider) async {
-    if (await pathExists(await provider.corePath)) {
-      return provider;
-    }
+    final plan = _plan('prepare', {
+      'item': _item(provider),
+      'ready': await pathExists(await provider.corePath),
+      'cached': await pathExists(await provider.path),
+    });
+    if (plan == 'reuse') return provider;
     try {
-      final next = await _compile(
-        provider,
-        download: provider.isRemote && !await pathExists(await provider.path),
-      );
-      if (next != provider) {
+      final before = await _stored(provider.id);
+      if (before != null && before.fileName != provider.fileName) return before;
+      final compiled = await _compile(provider, download: plan == 'download');
+      final (:next, :changed, evict: _) = await _merge(compiled, before: before);
+      if (next == null) return await _stored(provider.id) ?? provider;
+      if (changed && before != null) {
         await database.clashProviders.put(next.toCompanion());
       }
       return next;
@@ -183,58 +216,49 @@ class ClashProvidersAction extends _$ClashProvidersAction {
     await safeDeletePath(await provider.compiledPath);
   }
 
-  Future<bool> _isReferenced(
-    int profileId,
-    ProviderKind kind,
-    Set<String> labels,
-  ) async {
-    return switch (kind) {
-      ProviderKind.proxy =>
-        (await database.proxyGroupsDao.query(profileId).get()).any(
-          (group) => group.use?.any(labels.contains) ?? false,
-        ),
-      ProviderKind.rule =>
-        (ref
-                    .read(profilesProvider)
-                    .getProfile(profileId)
-                    ?.overrides
-                    .ruleSets
-                    .any(labels.contains) ??
-                false) ||
-            (await database.rulesDao.queryProfileRules(profileId).get()).any(
-              (rule) => rule.ruleSets.any(labels.contains),
-            ),
-    };
-  }
-
-  /// [force] reapplies a provider whose content changed under the same path,
-  /// which leaves the generated config unchanged.
   Future<void> applyIfReferenced(
     ProviderKind kind,
     Set<String> labels, {
     bool force = false,
-  }) => _applyIf(
-    (profileId) => _isReferenced(profileId, kind, labels),
-    force: force,
-  );
+  }) => _applyIf(kind, labels, force: force);
 
-  Future<void> applyIfProxiesNamed(Set<String> names) => _applyIf(
-    (profileId) async => (await database.proxyGroupsDao.query(profileId).get())
-        .any((group) => group.proxies?.any(names.contains) ?? false),
-  );
+  Future<void> applyIfProxiesNamed(Set<String> names) =>
+      _applyIf(null, names, force: false);
 
   Future<void> _applyIf(
-    Future<bool> Function(int profileId) isReferenced, {
-    bool force = false,
+    ProviderKind? kind,
+    Set<String> labels, {
+    required bool force,
   }) async {
     final profile = ref.read(currentProfileProvider);
-    if (profile == null ||
-        profile.type != ProfileType.custom ||
-        !await isReferenced(profile.id)) {
-      return;
-    }
-    ref
-        .read(setupActionProvider.notifier)
-        .applyProfileDebounce(silence: true, force: force);
+    if (profile == null || profile.type != ProfileType.custom) return;
+    final id = profile.id;
+    final used = switch (kind) {
+      ProviderKind.proxy => providerNames(
+        await database.proxyGroupsDao.query(id).get(), const [], null,
+      ).proxy,
+      ProviderKind.rule => providerNames(
+        const [], await database.rulesDao.queryProfileRules(id).get(),
+        profile.overrides,
+      ).rule,
+      null => [
+        for (final group in await database.proxyGroupsDao.query(id).get())
+          ...?group.proxies,
+      ],
+    };
+    if (!ref.mounted) return;
+    final plan = _plan('apply', {
+      'profile': id,
+      'active': ref.read(currentProfileProvider)?.id,
+      'custom': ref.read(currentProfileProvider)?.type == ProfileType.custom,
+      'labels': labels.toList(),
+      'used': used,
+      'force': force,
+    });
+    if (plan == 'skip') return;
+    ref.read(setupActionProvider.notifier).applyProfileDebounce(
+      silence: true,
+      force: plan == 'force',
+    );
   }
 }

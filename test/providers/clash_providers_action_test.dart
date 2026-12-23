@@ -611,6 +611,28 @@ void main() {
     expect((await stored(remote.id)).behavior, RuleProviderBehavior.classical);
   });
 
+  test('a background sync cannot recreate a deleted provider', () async {
+    const remote = ClashProvider(
+      id: 53,
+      label: 'Remote',
+      url: 'https://example.com/removed.list',
+    );
+    await testDatabase.clashProvidersDao.putAll([remote.toCompanion()]);
+    await pumpEventQueue();
+    compileGate = Completer();
+    final pending = action().syncRemote(remote);
+    await pumpEventQueue();
+    action().delProvider(remote);
+    await pumpEventQueue();
+    compileGate!.complete();
+    expect(await pending, isFalse);
+    await pumpEventQueue();
+    expect(await testDatabase.clashProvidersDao.query().get(), isEmpty);
+    expect(await File(await remote.path).exists(), isFalse);
+    expect(await File(await remote.compiledPath).exists(), isFalse);
+    expect(setup.applies, 0);
+  });
+
   test('only an app-level remote set is found by the file it loads', () async {
     const remote = ClashProvider(
       id: 44,
