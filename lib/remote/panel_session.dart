@@ -33,13 +33,15 @@ final class PanelSession {
 
   bool get isClosed => _frames.isClosed;
 
-  void send(PanelFrame frame) => _socket.send(json.encode(frame.toJson()));
+  void send(PanelFrame frame) => sendRaw(json.encode(frame.toJson()));
 
-  void sendRaw(String encoded) => _socket.send(encoded);
+  void sendRaw(String encoded) {
+    if (!isClosed) _socket.send(encoded);
+  }
 
   void _receive(String message) {
     final frame = PanelFrame.fromJson(_decode(message));
-    if (frame == null) {
+    if (frame == null || isClosed) {
       return;
     }
     _frames.add(frame);
@@ -52,8 +54,8 @@ final class PanelSession {
   }
 
   Future<void> close() async {
-    await _subscription.cancel();
     _closeFrames();
+    await _subscription.cancel();
     await _socket.close();
   }
 }

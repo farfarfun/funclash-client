@@ -144,10 +144,17 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<void> importSubscription(String url, String label) =>
       _call<Object?>('panel.importSubscription', {'url': url, 'label': label});
 
-  Future<void> editSubscription(RemoteProfile profile) =>
+  Future<void> editSubscription(RemoteProfile profile, RemoteProfile original) =>
       _call<Object?>('panel.editSubscription', {
         'id': profile.id.toString(),
         'label': profile.label,
+        'expected': {
+          'label': original.label,
+          'updated': original.lastUpdateDate?.millisecondsSinceEpoch,
+          'airportUrl': original.airportUrl,
+          'autoUpdate': original.autoUpdate,
+          'intervalMinutes': original.autoUpdateDuration.inMinutes,
+        },
         if (profile.url.isNotEmpty) 'url': profile.url,
         'settings': {
           'airportUrl': profile.airportUrl,

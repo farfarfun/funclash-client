@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:funclash/common/print.dart';
 import 'package:funclash/common/rust_runtime.dart' show desktopPanelAllows;
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/core/method.dart';
@@ -18,7 +17,7 @@ final class PanelCoreBridge implements PanelChannelHandler {
 
   final CoreHandlerInterface? _core;
   final Duration? _timeout;
-  Future<Object?> Function(String method, Object? arguments)? hostAction;
+  Future<Object?> Function(String method, Object? arguments, bool Function() authorized)? hostAction;
   final _panels = <PanelSession>{};
   final _watchers = <PanelSession>{};
   void Function()? onTrafficDemand;
@@ -46,6 +45,11 @@ final class PanelCoreBridge implements PanelChannelHandler {
     }
   }
 
+  bool get connected => _panels.isNotEmpty;
+
+  void pushService(Map<String, Object?> service) =>
+      _broadcast({'service': service});
+
   void pushStartTime(int? startedAt) => _broadcast({'startedAt': startedAt});
 
   void refreshProxies() => _broadcast({'refreshProxies': true});
@@ -59,9 +63,7 @@ final class PanelCoreBridge implements PanelChannelHandler {
   @override
   void attach(PanelSession session) {
     _panels.add(session);
-    session.frames
-        .where((frame) => frame.channel == PanelChannel.core)
-        .listen(
+    session.frames.listen(
           (frame) => unawaited(_serve(session, frame)),
           onDone: () {
             _watch(session, false);
@@ -71,6 +73,16 @@ final class PanelCoreBridge implements PanelChannelHandler {
   }
 
   Future<void> _serve(PanelSession session, PanelFrame frame) async {
+    if (session.isClosed) return;
+    if (frame.channel != PanelChannel.core) {
+      final reply = PanelReply.failed(
+        PanelCall.fromJson(frame.payload)?.id ?? '',
+        code: 'panel_protocol_mismatch',
+        message: 'Upgrade the panel to use service commands',
+      );
+      session.send(PanelFrame(frame.channel, reply.toJson()));
+      return;
+    }
     if (frame.payload case {'watchTraffic': final bool enabled}) {
       _watch(session, enabled);
       return;
@@ -79,11 +91,11 @@ final class PanelCoreBridge implements PanelChannelHandler {
     if (call == null) {
       return;
     }
-    final reply = await _answer(call);
+    final reply = await _answer(session, call);
     session.send(PanelFrame(PanelChannel.core, reply.toJson()));
   }
 
-  Future<PanelReply> _answer(PanelCall call) async {
+  Future<PanelReply> _answer(PanelSession session, PanelCall call) async {
     final host = call.method.startsWith('panel.');
     final method = CoreMethod.values.asNameMap()[call.method];
     if (!host && method == null) {
@@ -108,13 +120,13 @@ final class PanelCoreBridge implements PanelChannelHandler {
         }
         return PanelReply(
           id: call.id,
-          result: await action(call.method, call.arguments),
+          result: await action(call.method, call.arguments, () => !session.isClosed && identical(hostAction, action)),
         );
-      } catch (failure) {
+      } catch (_) {
         return PanelReply.failed(
           call.id,
           code: 'panel_action_failed',
-          message: compactError(failure),
+          message: 'Host action failed or is no longer available',
         );
       }
     }
@@ -136,19 +148,16 @@ final class PanelCoreBridge implements PanelChannelHandler {
         ),
       );
     } on CoreMethodException catch (failure) {
-      return PanelReply(
-        id: call.id,
-        error: CoreMethodError(
-          code: failure.code,
-          message: failure.message,
-          details: failure.details,
-        ),
+      return PanelReply.failed(
+        call.id,
+        code: failure.code,
+        message: 'Core request failed',
       );
-    } catch (failure) {
+    } catch (_) {
       return PanelReply.failed(
         call.id,
         code: 'panel_call_failed',
-        message: compactError(failure),
+        message: 'Host request failed',
       );
     }
   }

@@ -46,6 +46,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           autoUpdate: _auto,
           autoUpdateDuration: Duration(minutes: _minutes),
         ),
+        widget.profile,
       );
       return true;
     }, tag: LoadingTag.profiles);

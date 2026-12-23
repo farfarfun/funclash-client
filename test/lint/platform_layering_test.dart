@@ -190,6 +190,23 @@ Iterable<File> _dartFilesIn(String root) sync* {
 }
 
 void main() {
+  test('both clients obey the host command boundary', () {
+    final failures = <String>[];
+    for (final root in ['lib', 'controller/lib']) {
+      for (final file in _dartFilesIn(root)) {
+        final source = file.readAsStringSync();
+        final path = p.relative(file.path, from: root);
+        if (RegExp(r'Panel(File|Config|Event)Bridge|PanelFileClient|PanelChannel\.(fs|config)\b|linkedPanelConfig').hasMatch(source) ||
+            (path.startsWith('remote/') && RegExp(r'writeConfig\(|configProvider|safeWritePath|safeDeletePath|readPathAs').hasMatch(source)) ||
+            (RegExp(r'^(views|pages|widgets)/').hasMatch(path) &&
+                RegExp(r'package:rust_api/|/core/service\.dart|\bCoreMethod\.').hasMatch(source))) {
+          failures.add(file.path);
+        }
+      }
+    }
+    expect(failures, isEmpty);
+  });
+
   test('business storage and YAML parsing stay behind the API', () {
     const packages = {'drift', 'drift_flutter', 'sqlite3', 'sqflite', 'yaml'};
     final violations = <String>[];

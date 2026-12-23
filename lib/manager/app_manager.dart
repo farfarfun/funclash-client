@@ -1,17 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/desktop_startup.dart';
 import 'package:funclash/remote/panel_address.dart';
+import 'package:funclash/remote/panel_protocol.dart' show panelDecision;
 import 'package:funclash/common/system_dns.dart';
-import 'package:funclash/common/rust_runtime.dart' show acceptsPanelTarget;
+import 'package:funclash/common/rust_runtime.dart' show acceptsPanelTarget, invokeApi;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
-import 'package:funclash/remote/panel_config_bridge.dart';
-import 'package:funclash/remote/panel_core_client.dart';
 import 'package:funclash/remote/panel_host.dart';
-import 'package:funclash/remote/panel_link_state.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/dashboard/widgets/start_button.dart';
 import 'package:funclash/widgets/animated_visibility.dart';
@@ -21,54 +20,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-Future<Object?> handlePanelHostAction(
-  ProviderReader read,
-  String method,
-  Object? arguments,
-) async {
-  return switch ((method, arguments)) {
-    ('panel.nextProfileId', null) => snowflake.id,
-    ('panel.activateProfile', final String id)
-        when acceptsPanelTarget(
-          method: method,
-          id: id,
-          profiles: [for (final p in read(profilesProvider)) p.id.toString()],
-        ) =>
-      read(
-        profilesActionProvider.notifier,
-      ).activateProfile(int.parse(id)).then((_) => null),
-    (
-      'panel.selectProxy',
-      {
-        'profileId': final String id,
-        'group': final String group,
-        'proxy': final String proxy,
-      },
-    )
-        when acceptsPanelTarget(
-          method: method,
-          id: id,
-          active: read(currentProfileProvider)?.id.toString(),
-          profiles: const [],
-        ) =>
-      await read(
-        proxiesActionProvider.notifier,
-      ).changeProxy(groupName: group, proxyName: proxy),
-    ('panel.getStartTime', null) => read(
-      setupActionProvider.notifier,
-    ).startTime?.millisecondsSinceEpoch,
-    ('panel.setRunning', final bool running) => await read(
-      setupActionProvider.notifier,
-    ).setRunning(running),
-    ('panel.applyProfile', null) => await read(
-      setupActionProvider.notifier,
-    ).applyProfile(force: true),
-    ('panel.restartCore', null) => await read(
-      coreActionProvider.notifier,
-    ).restartCore(),
-    _ => throw ArgumentError('invalid panel action: $method'),
-  };
-}
+part 'panel_actions.dart';
 
 class AppStateManager extends ConsumerStatefulWidget {
   final Widget child;
@@ -81,9 +33,6 @@ class AppStateManager extends ConsumerStatefulWidget {
 
 class _AppStateManagerState extends ConsumerState<AppStateManager>
     with WidgetsBindingObserver {
-  StreamSubscription<Config>? _panelConfigWrites;
-  StreamSubscription<void>? _proxyRefreshes;
-
   @override
   void initState() {
     super.initState();
@@ -132,8 +81,8 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     if (panel != null) {
       panelCoreBridge!.onTrafficDemand = () =>
           ref.read(setupActionProvider.notifier).syncRuntimeTicker();
-      panelCoreBridge!.hostAction = (method, arguments) =>
-          handlePanelHostAction(ref.read, method, arguments);
+      panelCoreBridge!.hostAction = (method, arguments, authorized) =>
+          handlePanelHostAction(ref.read, method, arguments, authorized: authorized);
       ref.listenManual(isStartProvider, (_, _) {
         panelCoreBridge!.pushStartTime(
           ref
@@ -142,52 +91,27 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
               ?.millisecondsSinceEpoch,
         );
       });
-      unawaited(_openPanelBridge(panel));
-    }
-    final configBridge = panelConfigBridge;
-    if (configBridge != null) {
-      ref.listenManual(configProvider, (prev, next) {
-        if (prev != next) {
-          configBridge.push(next);
-        }
-      }, fireImmediately: true);
-      _panelConfigWrites = configBridge.writes.listen(
-        (config) => writeConfig(ref.read, config),
+      void publish() {
+        if (panelCoreBridge!.connected) panelCoreBridge!.pushService(_service());
+      }
+      ref.listenManual(profilesProvider, (_, _) => publish());
+      ref.listenManual(currentProfileIdProvider, (_, _) => publish());
+      ref.listenManual(isStartProvider, (_, _) => publish());
+      ref.listenManual(
+        patchClashConfigProvider.select((config) => config.mode),
+        (_, _) => publish(),
       );
-    }
-    if (system.isWeb) {
-      _proxyRefreshes = panelCoreClient.proxyRefreshes.listen((_) {
-        ref.read(proxiesActionProvider.notifier).updateGroupsDebounce();
-        unawaited(
-          globalState.safeRun(
-            () => ref.read(providersProvider.notifier).syncProviders(),
-          ),
-        );
-      });
-      unawaited(_followHostConfig());
+      unawaited(_openPanelBridge(panel));
     }
   }
 
-  /// A panel's config is the host's, and the echo of its own write is dropped.
-  Future<void> _followHostConfig() async {
-    final session = await linkedPanelSession;
-    if (!mounted) {
-      return;
-    }
-    final client = PanelConfigClient();
-    client.bind(session, apply: (config) => writeConfig(ref.read, config));
-    ref.listenManual(configProvider, (prev, next) {
-      if (prev != next) {
-        client.push(session, next);
-      }
-    });
-  }
+  Map<String, Object?> _service() => panelServiceSnapshot(ref.read);
 
   Future<void> _openPanelBridge(PanelHost panel) async {
     final pageRoot = await appPath.panelDirPath;
     try {
       await panel.load(
-        config: () => ref.read(configProvider).toJson(),
+        config: () => {'service': _service()},
         pageRoot: pageRoot,
       );
     } catch (error) {
@@ -220,8 +144,6 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
   void dispose() {
     panelCoreBridge?.hostAction = null;
     panelCoreBridge?.onTrafficDemand = null;
-    unawaited(_panelConfigWrites?.cancel());
-    unawaited(_proxyRefreshes?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

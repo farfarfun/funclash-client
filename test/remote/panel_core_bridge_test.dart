@@ -100,7 +100,7 @@ void main() {
         PanelCoreBridge(core: core, timeout: timeout),
       );
 
-      _call(socket, 'probe', arguments: {'group': 'a', 'name': 'b'});
+      _call(socket, 'getProxies', arguments: {'group': 'a', 'name': 'b'});
       await pumpEventQueue();
 
       expect(core.lastArguments, {'group': 'a', 'name': 'b'});
@@ -125,6 +125,15 @@ void main() {
 
       const refusedPanelCoreMethods = {
         CoreMethod.initClash,
+        CoreMethod.getConfig,
+        CoreMethod.validateConfig,
+        CoreMethod.decryptConfig,
+        CoreMethod.compileRuleSet,
+        CoreMethod.dumpRuleSet,
+        CoreMethod.sideLoadExternalProvider,
+        CoreMethod.clearEffect,
+        CoreMethod.getConnections,
+        CoreMethod.probe,
         CoreMethod.shutdown,
         CoreMethod.crash,
         CoreMethod.message,
@@ -155,7 +164,7 @@ void main() {
     test('rejects service-only calls before invoking a desktop action', () async {
       var called = false;
       final socket = await _attached(
-        PanelCoreBridge(hostAction: (_, _) async => called = true),
+        PanelCoreBridge(hostAction: (_, _, _) async => called = true),
       );
 
       _call(socket, 'panel.revoke', arguments: 'private');
@@ -185,7 +194,7 @@ void main() {
       expect(socket.replies.single.error?.code, 'panel_core_unavailable');
     });
 
-    test("passes a Core failure back in the Core's own words", () async {
+    test("keeps failure codes without host details", () async {
       final core = FakeCore(
         failure: const CoreMethodException(
           code: 'transport_disconnected',
@@ -200,8 +209,8 @@ void main() {
 
       final error = socket.replies.single.error;
       expect(error?.code, 'transport_disconnected');
-      expect(error?.message, 'no core');
-      expect(error?.details, {'tries': 2});
+      expect(error?.message, isNot(contains('no core')));
+      expect(error?.details, isNull);
     });
 
     test('wraps a failure that is not the Core speaking', () async {
@@ -213,7 +222,7 @@ void main() {
 
       final error = socket.replies.single.error;
       expect(error?.code, 'panel_call_failed');
-      expect(error?.message, contains('broken'));
+      expect(error?.message, isNot(contains('broken')));
     });
 
     test('says nothing to a frame it cannot read as a call', () async {
@@ -230,25 +239,47 @@ void main() {
       expect(socket.replies, isEmpty);
     });
 
-    test('leaves the other channels alone', () async {
+    test('legacy paths and config cannot reach any host action', () async {
       final core = FakeCore();
-      final socket = await _attached(PanelCoreBridge(core: core));
-
-      for (final channel in PanelChannel.values) {
-        if (channel == PanelChannel.core) {
-          continue;
-        }
-        socket.receive(
-          PanelFrame(
-            channel,
-            const PanelCall(id: '1', method: 'getTraffic').toJson(),
-          ).toJson(),
-        );
+      var called = false;
+      final socket = await _attached(
+        PanelCoreBridge(core: core, hostAction: (_, _, _) async => called = true),
+      );
+      for (final method in [
+        'resolveSupportDir', 'readPathAsBytes', 'safeWritePathAsString',
+        'safeWritePathAsBytes', 'safeCopyPath', 'renamePath', 'safeDeletePath',
+      ]) {
+        socket.receive({
+          'c': 'fs',
+          'p': {'id': method, 'method': method, 'arguments': {'path': 'config.yaml'}},
+        });
       }
+      socket.receive({'c': 'config', 'p': {'currentProfileId': 9}});
       await pumpEventQueue();
-
+      final errors = socket.sent.map(PanelFrame.fromJson).nonNulls.map(
+        (frame) => PanelReply.fromJson(frame.payload)?.error?.code,
+      );
+      expect(errors, hasLength(8));
+      expect(errors, everyElement('panel_protocol_mismatch'));
       expect(core.calls, isEmpty);
-      expect(socket.replies, isEmpty);
+      expect(called, isFalse);
+    });
+
+    test('a pending action observes revocation before committing', () async {
+      final resumed = Completer<void>();
+      final committed = Completer<bool>();
+      final socket = await _attached(
+        PanelCoreBridge(hostAction: (_, _, authorized) async {
+          await resumed.future;
+          committed.complete(authorized());
+          return true;
+        }),
+      );
+      _call(socket, 'panel.importSubscription');
+      await pumpEventQueue();
+      await socket.close();
+      resumed.complete();
+      expect(await committed.future, isFalse);
     });
 
     test('answers each of several calls on its own id', () async {

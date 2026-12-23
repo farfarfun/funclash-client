@@ -75,7 +75,7 @@ class ProfilesAction extends _$ProfilesAction {
   bool canRollback(Profile profile) =>
       _step('undo', profile.id, profile: profile) != null;
 
-  Future<void> rollback(Profile profile) => _fileWrites.run(() async {
+  Future<void> rollback(Profile profile, {bool Function()? authorized}) => _fileWrites.run(() async {
     final id = profile.id;
     final updates = _updates;
     if (updates == null || !canRollback(profile)) {
@@ -88,7 +88,7 @@ class ProfilesAction extends _$ProfilesAction {
       final error = await _core.validateConfig(temp);
       if (error.isNotEmpty) throw Exception(error);
       final stat = await _profileStat(path);
-      if (!ref.mounted || !identical(updates, _updates) ||
+      if (authorized?.call() == false || !ref.mounted || !identical(updates, _updates) ||
           _step('undo', id, profile: ref.read(profilesProvider).getProfile(id),
               extra: {'stat': stat}) == null) {
         throw StateError('Subscription changed');
@@ -129,9 +129,6 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<int> _nextId() async =>
-      system.isWeb ? await panelCoreClient.nextProfileId() : snowflake.id;
-
   Future<void> activateProfile(int id) async {
     if (system.isWeb) {
       await panelCoreClient.activateProfile(id);
@@ -156,9 +153,15 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<void> deleteProfile(int id) async {
-    _step('delete', id);
+  Future<void> deleteProfile(int id, {bool Function()? authorized}) async {
     await _fileWrites.run(() async {
+      if (authorized != null) {
+        final profile = ref.read(profilesProvider).getProfile(id);
+        if (profile == null || (await providerUsers(profile)).isNotEmpty || !authorized()) {
+          throw StateError('Subscription unavailable');
+        }
+      }
+      _step('delete', id);
       await ref.read(profilesProvider.notifier).del(id);
       await safeDeletePath(await appPath.getProfilePath(id.toString()));
     });
@@ -264,6 +267,36 @@ class ProfilesAction extends _$ProfilesAction {
     );
   }
 
+  Future<bool> panelSubscription(
+    String method,
+    Map<String, dynamic> data, {
+    bool Function()? authorized,
+  }) async {
+    await ref.read(profilesProvider.notifier).pendingWrites;
+    final draft = await database.draftSubscription(method, data);
+    Future<void> commit(Profile next, String? staged) => _fileWrites.run(() async {
+      final reload = await database.saveSubscription(
+        next, draft.previous, staged, authorized,
+      );
+      if (!ref.mounted) return;
+      if (ref.read(currentProfileIdProvider) == null) {
+        ref.read(currentProfileIdProvider.notifier).value = next.id;
+      } else if (reload && ref.read(currentProfileIdProvider) == next.id) {
+        ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+      }
+    });
+    if (draft.download) {
+      await draft.profile.update(
+        parseQuota: _core.parseSubscriptionQuota,
+        validate: (path, key) => _core.validateProfile(path, key),
+        commit: commit,
+      );
+    } else {
+      await commit(draft.profile, null);
+    }
+    return true;
+  }
+
   Future<void> updateProfiles() async {
     for (final id in ref.read(profilesProvider).map((profile) => profile.id)) {
       final profile = ref.read(profilesProvider).getProfile(id);
@@ -276,6 +309,7 @@ class ProfilesAction extends _$ProfilesAction {
     Profile profile, {
     bool showLoading = false,
     bool apply = true,
+    bool Function()? authorized,
   }) async {
     final id = profile.id;
     if (ref.read(profilesProvider).getProfile(id) == null) return;
@@ -285,7 +319,7 @@ class ProfilesAction extends _$ProfilesAction {
         ? ref.read(updatingKeysProvider.notifier).start(profile.updatingKey)
         : null;
     Profile? current() {
-      if (!ref.mounted || !identical(updates, _updates)) return null;
+      if (authorized?.call() == false || !ref.mounted || !identical(updates, _updates)) return null;
       final latest = ref.read(profilesProvider).getProfile(id);
       return _step('check', id, ticket: ticket, profile: latest) == true
           ? latest
@@ -297,7 +331,7 @@ class ProfilesAction extends _$ProfilesAction {
         await panelCoreClient.updateSubscription(id);
         return;
       }
-      ref.read(profilesProvider.notifier).put(profile);
+      if (authorized == null) ref.read(profilesProvider.notifier).put(profile);
       await profile.update(
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
@@ -346,7 +380,7 @@ class ProfilesAction extends _$ProfilesAction {
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () async => _withAgeSecretKey(
-        Profile.normal(id: await _nextId(), label: platformFile.name),
+        Profile.normal(id: snowflake.id, label: platformFile.name),
         (profile) => profile.saveFile(
           bytes,
           validate: (path, key) => _core.validateProfile(path, key),
@@ -360,7 +394,7 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<Profile> createCustomProfile(String label) async =>
-      Profile.custom(id: await _nextId(), label: label);
+      Profile.custom(id: snowflake.id, label: label);
 
   void touchProfile(int id) {
     final profile = ref.read(profilesProvider).getProfile(id);
@@ -432,7 +466,7 @@ class ProfilesAction extends _$ProfilesAction {
     for (final (:label, :url, :ageSecretKey, :content)
         in config.proxyProviders) {
       final profile = Profile.normal(
-        id: await _nextId(),
+        id: snowflake.id,
         label: label,
         url: url,
       ).copyWith(ageSecretKey: ageSecretKey);
@@ -511,12 +545,12 @@ class ProfilesAction extends _$ProfilesAction {
     final profile = await globalState.loadingRun(
       tag: LoadingTag.profiles,
       () async => link.isShareLink
-          ? _fromShareLinks(Profile.normal(id: await _nextId(), label: label), [
+          ? _fromShareLinks(Profile.normal(id: snowflake.id, label: label), [
               link,
             ])
           : _withAgeSecretKey(
               Profile.normal(
-                id: await _nextId(),
+                id: snowflake.id,
                 label: label,
                 url: link,
               ).copyWith(ageSecretKey: ageSecretKey),
@@ -542,7 +576,7 @@ class ProfilesAction extends _$ProfilesAction {
       [
         for (final batch in batches)
           (
-            profile: Profile.normal(id: await _nextId(), url: batch['url'] as String),
+            profile: Profile.normal(id: snowflake.id, url: batch['url'] as String),
             shareLinks: (batch['shares'] as List).cast<String>(),
           ),
       ],

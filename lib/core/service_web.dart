@@ -25,14 +25,14 @@ CoreHandlerInterface? _linkedPanelClient() {
   final client = panelCoreClient;
   PanelLinker(
     client,
-  ).link().then(_report).onError<Object>(_reportFailure).ignore();
+  ).link(requireService: true).then(_report).onError<Object>(_reportFailure).ignore();
   return client;
 }
 
 void _report(PanelLinkResult result) {
   commonPrint.log('panel link: $result');
-  if (result case PanelLinked(:final session, :final config)) {
-    reportPanelLinked(session, config: config);
+  if (result case PanelLinked(:final session)) {
+    reportPanelLinked(session);
   } else {
     reportPanelRefused(StateError('$result'));
   }

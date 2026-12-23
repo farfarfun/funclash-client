@@ -7,7 +7,6 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/remote/panel_core_bridge.dart';
 import 'package:funclash/remote/panel_core_client.dart';
-import 'package:funclash/remote/panel_link_state.dart';
 import 'package:funclash/remote/panel_linker.dart';
 import 'package:funclash/remote/panel_server.dart';
 import 'package:funclash/remote/panel_session.dart';
@@ -73,14 +72,14 @@ void main() {
     addTearDown(container.dispose);
     container.read(initProvider.notifier).value = true;
     bridge = PanelCoreBridge(
-      hostAction: (method, arguments) =>
-          handlePanelHostAction(container.read, method, arguments),
+      hostAction: (method, arguments, authorized) =>
+          handlePanelHostAction(container.read, method, arguments, authorized: authorized),
     );
     container.listen(isStartProvider, (_, _) {
       bridge.pushStartTime(setup.startTime?.millisecondsSinceEpoch);
     });
     server = PanelServer(
-      config: () => {'currentProfileId': 369053277628665856},
+      config: () => {'service': panelServiceSnapshot(container.read)},
     );
     addTearDown(server.dispose);
     server.sessions.listen(bridge.attach);
@@ -149,17 +148,21 @@ void main() {
     expect(bridge.needsTraffic, isFalse);
   });
 
-  test('allocates a different host ID for every request', () async {
-    final ids = await Future.wait([
-      client.nextProfileId(),
-      client.nextProfileId(),
-    ]);
-    expect(ids.toSet(), hasLength(2));
+  test('the service snapshot omits subscription and host credentials', () {
+    const id = 369053277628665857;
+    container.read(profilesProvider.notifier).put(
+      Profile.normal(id: id, label: 'Office', url: 'https://example.org/private')
+          .copyWith(ageSecretKey: 'secret'),
+    );
+    final data = panelServiceSnapshot(container.read);
+    expect(data.keys, unorderedEquals(['mode', 'active', 'startedAt', 'profiles']));
+    expect((data['profiles'] as List).single['id'], id.toString());
+    expect(data.toString(), isNot(contains('private')));
+    expect(data.toString(), isNot(contains('secret')));
+    expect(linked.config.keys, ['service']);
   });
 
   test('a panel starts and stops through the host running state', () async {
-    reportPanelLinked(linked.session, config: linked.config);
-    expect((await linkedPanelConfig)['currentProfileId'], 369053277628665856);
     expect(await client.getStartTime(), isNull);
 
     final started = client.startTimes.first;

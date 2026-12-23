@@ -1,0 +1,140 @@
+part of 'app_manager.dart';
+
+Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
+  'mode': read(patchClashConfigProvider).mode.name,
+  'active': read(currentProfileIdProvider)?.toString(),
+  'startedAt': read(setupActionProvider.notifier).startTime?.millisecondsSinceEpoch,
+  'profiles': [
+    for (final p in read(profilesProvider))
+      {
+        'id': p.id.toString(),
+        'label': p.realLabel,
+        'kind': p.type.name,
+        'updated': p.lastUpdateDate?.millisecondsSinceEpoch,
+        'quota': p.subscriptionInfo?.toJson(),
+        'picks': p.selectedMap,
+        'canRollback': read(profilesActionProvider.notifier).canRollback(p),
+        'settings': {
+          'autoUpdate': p.realAutoUpdate,
+          'intervalMinutes': p.autoUpdateDuration.inMinutes,
+          if (p.airportUrl != p.url) 'airportUrl': p.airportUrl,
+        },
+      },
+  ],
+};
+
+Profile _panelProfile(ProviderReader read, String id, {bool remote = false}) {
+  final profile = read(profilesProvider).getProfile(int.tryParse(id));
+  if (profile == null || profile.id.toString() != id ||
+      (remote && profile.type != ProfileType.url)) {
+    throw ArgumentError('Subscription unavailable');
+  }
+  return profile;
+}
+
+bool _changeMode(ProviderReader read, String mode) {
+  read(setupActionProvider.notifier).changeMode(Mode.values.byName(mode));
+  return true;
+}
+
+Future<Object?> _activity(ProviderReader read, String view) async {
+  final rows = switch (view) {
+    'live' => (await read(coreHandlerProvider).getConnections()).take(200),
+    'requests' => read(requestsProvider).list.reversed.take(100),
+    'dns' => read(dnsQueriesProvider).list.reversed.take(100),
+    _ => throw ArgumentError('Unknown activity view'),
+  };
+  return jsonDecode(await invokeApi(await encodeJSONTask({
+    'op': 'activityPage',
+    'view': view,
+    'rows': rows.toList(),
+  })));
+}
+
+Future<Map<String, int?>> _delays(
+  ProviderReader read, String id, List<String> names,
+) async {
+  final core = read(coreHandlerProvider);
+  final url = read(appSettingProvider).testUrl;
+  final result = await Future.wait(names.map((name) => core.getDelay(url, name)));
+  if (read(currentProfileIdProvider)?.toString() != id) return {};
+  return {
+    for (final (i, delay) in result.indexed) names[i]: delay?.value,
+  };
+}
+
+Future<Object?> handlePanelHostAction(
+  ProviderReader read,
+  String method,
+  Object? arguments, {
+  bool Function()? authorized,
+}) async {
+  if (authorized?.call() == false) throw StateError('Session revoked');
+  return switch ((method, arguments)) {
+    ('panel.setMode', final String value)
+        when panelDecision('mode', {'mode': value}) != null =>
+      _changeMode(read, value),
+    ('panel.activity', final String view) => await _activity(read, view),
+    ('panel.delays', {'profileId': final String id, 'nodes': final List names})
+        when id == read(currentProfileProvider)?.id.toString() &&
+            names.isNotEmpty && names.length <= 6 && names.every(
+              (name) => name is String && name.isNotEmpty && name.length <= 1024,
+            ) =>
+      await _delays(read, id, names.cast<String>()),
+    ('panel.importSubscription' || 'panel.editSubscription', final Map data) =>
+      await read(profilesActionProvider.notifier).panelSubscription(
+        method, data.cast<String, dynamic>(), authorized: authorized,
+      ),
+    ('panel.updateSubscription', final String id) =>
+      await read(profilesActionProvider.notifier).updateProfile(
+        _panelProfile(read, id, remote: true), authorized: authorized,
+      ).then((_) => true),
+    ('panel.rollbackSubscription', {
+      'profileId': final String id, 'updated': final int updated,
+    }) when _panelProfile(read, id).lastUpdateDate?.millisecondsSinceEpoch == updated =>
+      await read(profilesActionProvider.notifier).rollback(_panelProfile(read, id), authorized: authorized).then((_) => true),
+    ('panel.deleteSubscription', final String id) =>
+      await read(profilesActionProvider.notifier).deleteProfile(
+        _panelProfile(read, id).id, authorized: authorized,
+      ).then((_) => true),
+    ('panel.activateProfile', final String id)
+        when acceptsPanelTarget(
+          method: method,
+          id: id,
+          profiles: [for (final p in read(profilesProvider)) p.id.toString()],
+        ) =>
+      read(
+        profilesActionProvider.notifier,
+      ).activateProfile(int.parse(id)).then((_) => null),
+    (
+      'panel.selectProxy',
+      {
+        'profileId': final String id,
+        'group': final String group,
+        'proxy': final String proxy,
+      },
+    )
+        when acceptsPanelTarget(
+          method: method,
+          id: id,
+          active: read(currentProfileProvider)?.id.toString(),
+          profiles: const [],
+        ) =>
+      await read(
+        proxiesActionProvider.notifier,
+      ).changeProxy(groupName: group, proxyName: proxy),
+    ('panel.getStartTime', null) => read(
+      setupActionProvider.notifier,
+    ).startTime?.millisecondsSinceEpoch,
+    ('panel.setRunning', final bool running) => await read(
+      setupActionProvider.notifier,
+    ).setRunning(running),
+    ('panel.applyProfile', null) => await read(
+      setupActionProvider.notifier,
+    ).applyProfile(force: true),
+    ('panel.restartCore', null) => await read(
+      coreActionProvider.notifier,
+    ).restartCore(),
+    _ => throw ArgumentError('invalid panel action: $method'),
+  };
+}

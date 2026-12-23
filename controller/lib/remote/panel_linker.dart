@@ -45,7 +45,10 @@ final class PanelLinker {
         final service = data is Map<String, dynamic>
             ? PanelService.fromJson(data)
             : null;
-        if (requireService && service == null) {
+        if (requireService && (service == null ||
+            (data is Map<String, dynamic> &&
+              (data['profiles'] as List).any((p) =>
+                  int.tryParse(p['id'] as String)?.toString() != p['id'])))) {
           await session.close();
           return const PanelRefused(PanelRejectReason.protocolMismatch);
         }

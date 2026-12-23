@@ -3,8 +3,6 @@ import 'dart:math';
 
 import 'package:funclash/common/constant.dart';
 
-// Outside `Config` on purpose: that one is mirrored to every panel and takes
-// writes back, so a panel could widen `allowLan` or read its own token.
 class PanelSettings {
   final bool enabled;
   final bool allowLan;

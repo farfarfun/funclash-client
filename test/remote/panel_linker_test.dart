@@ -73,7 +73,7 @@ void main() {
         addTearDown(server.dispose);
         await server.start(_usable);
         final bridge = PanelCoreBridge(
-          hostAction: (method, arguments) async {
+          hostAction: (method, arguments, _) async {
             expect(method, 'panel.setRunning');
             expect(arguments, true);
             return id == 1;
@@ -102,6 +102,16 @@ void main() {
       expect(second.isLinked, isTrue);
     },
   );
+
+  test('old hosts cannot fall back to whole config or file access', () async {
+    final server = await _host();
+    final client = PanelCoreClient();
+    addTearDown(client.close);
+    final result = await PanelLinker(client, page: _pageOf(server))
+        .link(requireService: true);
+    expect((result as PanelRefused).reason, PanelRejectReason.protocolMismatch);
+    expect(client.isLinked, isFalse);
+  });
 
   group('bridgeBeside', () {
     test('is the bridge path on the page own host and port', () {

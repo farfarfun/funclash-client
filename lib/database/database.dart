@@ -78,12 +78,13 @@ class Database {
 
   Future<String> revision() async => jsonDecode(await _read({'op': 'revision'}));
 
-  Future<dynamic> _write(_Row command, {bool large = false}) => _serial(() async {
+  Future<dynamic> _write(_Row command, {bool large = false, bool Function()? authorized}) => _serial(() async {
     final store = await _store;
     final request = {'write': command};
     final encoded = large
         ? await compute(_encodeRequest, request)
         : _encodeRequest(request);
+    if (authorized?.call() == false) throw StateError('Session revoked');
     final result = jsonDecode(await store.request(request: encoded));
     final table = command['table'];
     _events.add({
@@ -99,6 +100,40 @@ class Database {
     });
     return result;
   });
+
+  Future<({Profile profile, Object? previous, bool download})> draftSubscription(
+    String method,
+    Map<String, dynamic> data,
+  ) async {
+    final result = jsonDecode(await _read({
+      'op': 'draftSubscription',
+      'method': method,
+      'data': data,
+    }));
+    return (
+      profile: _profile(result['profile']),
+      previous: result['previous'],
+      download: result['download'] as bool,
+    );
+  }
+
+  Future<bool> saveSubscription(
+    Profile profile,
+    Object? previous,
+    String? staged,
+    bool Function()? authorized,
+  ) async {
+    final result = await _write({
+      'op': 'saveSubscription',
+      'profile': profile,
+      'previous': previous,
+      if (staged != null) ...{
+        'staged': staged,
+        'home': await appPath.homeDirPath,
+      },
+    }, authorized: authorized);
+    return result['reload'] as bool;
+  }
 
   Future<ProfileChanges> save(
     String table,

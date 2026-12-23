@@ -36,7 +36,7 @@ class _RecordingProfilesAction extends ProfilesAction {
   Future<List<Profile>> providerUsers(Profile profile) async => users;
 
   @override
-  Future<void> deleteProfile(int id) async => deleted.add(id);
+  Future<void> deleteProfile(int id, {bool Function()? authorized}) async => deleted.add(id);
 }
 
 Future<ProviderContainer> pumpProfiles(

@@ -385,7 +385,7 @@ class ProfileItem extends ConsumerWidget {
     final client = panelCoreClient;
     final sameSession = client.sessionGuard();
     return [
-      CommonPopupMenuItem(
+      if (profile.type == ProfileType.url) CommonPopupMenuItem(
         glyph: AppGlyphs.edit,
         label: appLocalizations.edit,
         onPressed: () => showExtend<void>(
@@ -393,7 +393,7 @@ class ProfileItem extends ConsumerWidget {
           builder: (_) => EditProfileView(profile: profile, client: client),
         ),
       ),
-      CommonPopupMenuItem(
+      if (profile.type == ProfileType.url) CommonPopupMenuItem(
         glyph: AppGlyphs.sync,
         label: appLocalizations.sync,
         onPressed: () {

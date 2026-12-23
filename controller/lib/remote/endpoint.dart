@@ -1,8 +1,12 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 bool secureAddress(Uri uri) {
   if (uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery) return false;
   return uri.scheme == 'https' ||
       (uri.scheme == 'http' &&
-          const {'localhost', '127.0.0.1', '::1'}.contains(uri.host));
+          (const {'localhost', '127.0.0.1', '::1'}.contains(uri.host) ||
+              (kIsWeb && const bool.fromEnvironment('DESKTOP_PANEL') &&
+                  uri.origin == Uri.base.origin)));
 }
 
 final class Endpoint {

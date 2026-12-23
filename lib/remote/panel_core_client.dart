@@ -55,9 +55,6 @@ final class PanelCoreClient extends CoreHandlerInterface {
 
   Stream<int?> get startTimes => _startTimes.stream;
 
-  Future<int> nextProfileId() async =>
-      (await _call<int>('panel.nextProfileId'))!;
-
   Future<void> activateProfile(int id) =>
       _call<Object?>('panel.activateProfile', id.toString());
 

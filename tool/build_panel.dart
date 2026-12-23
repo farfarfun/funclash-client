@@ -15,19 +15,24 @@ String get panelVersion =>
 Future<void> buildPanelBundle() async {
   final build = await Process.start(
     'flutter',
-    ['build', 'web', '--release', '--wasm'],
+    ['build', 'web', '--release', '--wasm', '--no-web-resources-cdn', '--dart-define=DESKTOP_PANEL=true'],
+    workingDirectory: 'controller',
     mode: ProcessStartMode.inheritStdio,
     runInShell: Platform.isWindows,
   );
   if (await build.exitCode != 0) throw StateError('The Web panel build failed');
   final api = await Process.start(
     'bash',
-    ['../funclash-api/profile/web/build.sh', 'build/web'],
+    ['../funclash-api/profile/web/build.sh', 'controller/build/web'],
     mode: ProcessStartMode.inheritStdio,
   );
   if (await api.exitCode != 0) throw StateError('The Web API build failed');
+  File('controller/build/web/LICENSE').writeAsStringSync(
+    File('controller/NOTICE').readAsStringSync() +
+        File('controller/LICENSE').readAsStringSync(),
+  );
   await archivePanelBundle(
-    Directory('build/web'),
+    Directory('controller/build/web'),
     panelBundlePath,
     version: panelVersion,
   );

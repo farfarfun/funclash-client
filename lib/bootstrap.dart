@@ -17,7 +17,6 @@ import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/remote/panel_core_client.dart';
-import 'package:funclash/remote/panel_link_state.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/disclaimer.dart';
 import 'package:funclash/views/navigation.dart';
@@ -108,7 +107,7 @@ class Bootstrap {
     await _claimDataDirectory();
     globalState.packageInfo = await PackageInfo.fromPlatform();
     var config = system.isWeb
-        ? Config.realFromJson(await linkedPanelConfig)
+        ? Config.realFromJson(null)
         : await migration.run();
     await AppLocalizations.load(
       getLocaleForString(config.appSettingProps.locale) ??

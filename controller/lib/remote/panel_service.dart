@@ -31,7 +31,11 @@ final class PanelService {
           Profile(
             id: int.parse(profile['id'] as String),
             label: profile['label'] as String,
-            type: ProfileType.url,
+            type: switch (profile['kind']) {
+              'custom' => ProfileType.custom,
+              'file' => ProfileType.file,
+              _ => ProfileType.url,
+            },
             airportUrl: profile['settings']?['airportUrl'] as String? ?? '',
             autoUpdate: profile['settings']?['autoUpdate'] as bool? ?? true,
             autoUpdateDuration: Duration(
