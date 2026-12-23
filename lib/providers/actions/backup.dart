@@ -183,9 +183,11 @@ class BackupAction extends _$BackupAction {
     final accessControlProps = config.vpnProps.accessControlProps.hasPackages
         ? config.vpnProps.accessControlProps
         : ref.read(vpnSettingProvider).accessControlProps;
+    final restored = await database.resumeSubscriptions(config.currentProfileId, reset: true);
     writeConfig(
       ref.read,
       config.copyWith(
+        currentProfileId: restored,
         davProps: config.davProps ?? ref.read(davSettingProvider),
         vpnProps: config.vpnProps.copyWith(
           accessControlProps: accessControlProps,

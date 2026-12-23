@@ -45,6 +45,9 @@ class Database {
   }
 
   @visibleForTesting
+  Future<void> holdWrites(Future<void> gate) => _serial(() => gate);
+
+  @visibleForTesting
   Future<void> waitForIdle() async {
     Future<void> pending;
     do {
@@ -150,7 +153,26 @@ class Database {
     'group': group, 'proxy': proxy,
   }, authorized: current);
 
-  Future<void> deleteProfile(int id) => profilesDao.delAll([id]);
+  Future<int?> resumeSubscriptions(int? active, {bool reset = false}) async {
+    final result = await _write({
+      'op': 'resumeSubscriptions', 'active': active, 'reset': reset,
+    });
+    return result['active'] as int?;
+  }
+
+  Future<({int? active, bool stop})> transitionSubscription(
+    int id, int? active, {required bool remove, bool Function()? authorized}
+  ) async {
+    final result = await _write({
+      'op': remove ? 'deleteSubscription' : 'activateSubscription',
+      'id': id, 'active': active,
+    }, authorized: authorized);
+    return (active: result['active'] as int?, stop: result['stop'] as bool);
+  }
+
+  Future<void> deleteProfile(int id) async {
+    await transitionSubscription(id, null, remove: true);
+  }
 
   Future<({int added, int replaced, int local})> restorePreview(
     List<Profile> profiles,

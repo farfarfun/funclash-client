@@ -155,7 +155,7 @@ void main() {
 
       scoped.read(profilesProvider.notifier).put(profile(1, label: 'Mine'));
       rows.add([profile(2, label: 'Theirs')]);
-      await settle();
+      await pumpEventQueue();
       expect(scoped.read(profilesProvider).map((item) => item.id), [1]);
 
       landing.complete();
@@ -290,7 +290,7 @@ void main() {
       await settle();
       await breakTable('profiles');
 
-      await expectLater(notifier.del(1), throwsA(isA<Exception>()));
+      await expectLater(notifier.transition(1, 1, remove: true), throwsA(isA<Exception>()));
       expect(read().map((item) => item.id), [1]);
     });
 
@@ -298,7 +298,7 @@ void main() {
       notifier.put(profile(1, label: 'Gone'));
       await settle();
 
-      await notifier.del(1);
+      await notifier.transition(1, 1, remove: true);
       await settle();
 
       expect(read(), isEmpty);

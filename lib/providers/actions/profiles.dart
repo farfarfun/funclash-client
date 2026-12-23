@@ -129,40 +129,26 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<void> activateProfile(int id) async {
-    if (system.isWeb) {
-      await panelCoreClient.activateProfile(id);
-    } else if (_updatePlan('activate', {
-      'id': id,
-      'active': ref.read(currentProfileIdProvider),
-      'exists': ref.read(profilesProvider).getProfile(id) != null,
-    }) == true) {
-      ref.read(currentProfileIdProvider.notifier).value = id;
-    }
+  Future<void> activateProfile(int id, {bool Function()? authorized}) async {
+    if (system.isWeb) return panelCoreClient.activateProfile(id);
+    await _fileWrites.run(() => _transition(id, remove: false, authorized: authorized));
   }
 
   Future<void> deleteProfile(int id, {bool Function()? authorized}) async {
-    await _fileWrites.run(() async {
-      if (authorized != null) {
-        final profile = ref.read(profilesProvider).getProfile(id);
-        if (profile == null || (await providerUsers(profile)).isNotEmpty || !authorized()) {
-          throw StateError('Subscription unavailable');
-        }
-      }
-      _step('delete', id);
-      await ref.read(profilesProvider.notifier).del(id);
-      await safeDeletePath(await appPath.getProfilePath(id.toString()));
-    });
+    await _fileWrites.run(() => _transition(id, remove: true, authorized: authorized));
     await clearEffect(id);
-    final plan = _updatePlan('remove', {
-      'id': id,
-      'active': ref.read(currentProfileIdProvider),
-      'first': ref.read(profilesProvider).firstOrNull?.id,
-    }) as Map<String, dynamic>;
-    if (plan['change'] == true) {
-      ref.read(currentProfileIdProvider.notifier).value = plan['next'] as int?;
-    }
-    if (plan['stop'] == true) {
+  }
+
+  Future<void> _transition(
+    int id, {required bool remove, bool Function()? authorized}
+  ) async {
+    final result = await ref.read(profilesProvider.notifier).transition(
+      id, ref.read(currentProfileIdProvider), remove: remove, authorized: authorized,
+    );
+    if (!ref.mounted) return;
+    if (remove) _step('delete', id);
+    ref.read(currentProfileIdProvider.notifier).value = result.active;
+    if (result.stop) {
       unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
     }
   }
@@ -189,10 +175,14 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  void putProfile(Profile profile) {
+  Future<void> putProfile(Profile profile) async {
     ref.read(profilesProvider.notifier).put(profile);
     if (ref.read(currentProfileIdProvider) != null) return;
-    ref.read(currentProfileIdProvider.notifier).value = profile.id;
+    await _fileWrites.run(() async {
+      if (ref.mounted && ref.read(currentProfileIdProvider) == null) {
+        await _transition(profile.id, remove: false);
+      }
+    });
   }
 
   Future<List<Profile>> providerUsers(Profile profile) async {
@@ -268,7 +258,7 @@ class ProfilesAction extends _$ProfilesAction {
       );
       if (!ref.mounted) return;
       if (ref.read(currentProfileIdProvider) == null) {
-        ref.read(currentProfileIdProvider.notifier).value = next.id;
+        await _transition(next.id, remove: false, authorized: authorized);
       } else if (reload && ref.read(currentProfileIdProvider) == next.id) {
         ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
       }
@@ -377,7 +367,7 @@ class ProfilesAction extends _$ProfilesAction {
       title: currentAppLocalizations.addProfile,
     );
     if (profile != null) {
-      putProfile(profile);
+      await putProfile(profile);
     }
   }
 
@@ -547,7 +537,7 @@ class ProfilesAction extends _$ProfilesAction {
       title: currentAppLocalizations.addProfile,
     );
     if (profile != null) {
-      putProfile(profile);
+      await putProfile(profile);
     }
   }
 

@@ -109,7 +109,8 @@ class AddProfileView extends ConsumerWidget {
     final editor = CustomProfileView(profileId: profile.id, isNew: true);
     final navigator = Navigator.of(context);
     if (!origin.mounted || Navigator.of(origin) == navigator) {
-      profilesAction.putProfile(profile);
+      await profilesAction.putProfile(profile);
+      if (!context.mounted) return;
       unawaited(BaseNavigator.pushReplacement(context, editor));
       return;
     }
@@ -119,7 +120,8 @@ class AddProfileView extends ConsumerWidget {
     await whenRouteSettled(context);
     await Future<void>.delayed(_customOpenPause);
     if (origin.mounted) {
-      profilesAction.putProfile(profile);
+      await profilesAction.putProfile(profile);
+      if (!origin.mounted) return;
       unawaited(BaseNavigator.push(origin, editor));
     }
   }

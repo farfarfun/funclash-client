@@ -41,7 +41,7 @@ class _RecordingProfilesAction extends ProfilesAction {
   final put = <Profile>[];
 
   @override
-  void putProfile(Profile profile) => put.add(profile);
+  Future<void> putProfile(Profile profile) async => put.add(profile);
 }
 
 Profile _urlProfile() =>

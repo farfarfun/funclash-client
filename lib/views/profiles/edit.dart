@@ -111,9 +111,9 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       if (savedProfile == null) {
         return;
       }
-      profilesAction.putProfile(savedProfile);
+      await profilesAction.putProfile(savedProfile);
     } else if (!hasUpdate) {
-      profilesAction.putProfile(profile);
+      await profilesAction.putProfile(profile);
     } else {
       unawaited(
         globalState.safeRun(() async {
@@ -337,7 +337,7 @@ Future<void> renameProfile(
   if (label == null || label == profile.label) {
     return;
   }
-  profilesAction.putProfile(profile.copyWith(label: label));
+  await profilesAction.putProfile(profile.copyWith(label: label));
 }
 
 class _ProfileNameField extends StatelessWidget {

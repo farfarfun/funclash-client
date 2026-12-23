@@ -54,7 +54,7 @@ class _TestCustomProxies extends CustomProxies {
 class _RecordingProfilesAction extends ProfilesAction {
   @override
   Future<void> deleteProfile(int id, {bool Function()? authorized}) =>
-      ref.read(profilesProvider.notifier).del(id);
+      ref.read(profilesProvider.notifier).transition(id, null, remove: true).then((_) {});
 }
 
 class _RecordingSetupAction extends SetupAction {

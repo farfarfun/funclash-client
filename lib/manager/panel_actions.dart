@@ -105,7 +105,7 @@ Future<Object?> handlePanelHostAction(
         ) =>
       read(
         profilesActionProvider.notifier,
-      ).activateProfile(int.parse(id)).then((_) => null),
+      ).activateProfile(int.parse(id), authorized: authorized).then((_) => null),
     (
       'panel.selectProxy',
       {

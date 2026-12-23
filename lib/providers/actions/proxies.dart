@@ -207,6 +207,7 @@ class ProxiesAction extends _$ProxiesAction {
     final picks = _picks ??= ProxyPicks.create();
     bool current() => ref.mounted && identical(picks, _picks) &&
         ref.read(currentProfileIdProvider) == profile.id;
+    final closeConnections = ref.read(appSettingProvider).closeConnections;
     final token = picks.choose(
       group: groupName,
       current: profile.selectedMap[groupName] ?? '',
@@ -234,7 +235,7 @@ class ProxiesAction extends _$ProxiesAction {
                 profileId: profile.id,
                 groupName: groupName,
                 proxyName: member,
-                closeConnections: ref.read(appSettingProvider).closeConnections,
+                closeConnections: closeConnections,
               ));
               return response.message.isEmpty;
             default:

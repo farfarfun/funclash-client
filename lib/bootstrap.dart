@@ -154,6 +154,11 @@ class Bootstrap {
         ),
       );
     }
+    if (!system.isWeb) {
+      config = config.copyWith(
+        currentProfileId: await database.resumeSubscriptions(config.currentProfileId),
+      );
+    }
     _bootDecision = system.isWeb
         ? const BootDecision()
         : await bootGuard.evaluate(
@@ -161,6 +166,7 @@ class Bootstrap {
             crashlyticsEnabled: config.appSettingProps.crashlytics,
           );
     if (_bootDecision.recovery == BootRecovery.clearProfile) {
+      await database.resumeSubscriptions(null, reset: true);
       config = config.copyWith(currentProfileId: null);
       await preferences.saveConfig(config);
     }

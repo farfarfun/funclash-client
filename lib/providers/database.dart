@@ -270,11 +270,19 @@ class Profiles extends _$Profiles {
     ];
   }));
 
-  Future<void> del(int id) {
-    return _optimisticAsync(
-      state.where((e) => e.id != id).toList(),
-      () => _serial(() => database.deleteProfile(id)),
-    );
+  Future<({int? active, bool stop})> transition(
+    int id, int? active, {required bool remove, bool Function()? authorized}
+  ) async {
+    late ({int? active, bool stop}) result;
+    await _writes.track(() => _serial(() async {
+      result = await database.transitionSubscription(
+        id, active, remove: remove, authorized: authorized,
+      );
+      if (remove && ref.mounted) {
+        state = state.where((e) => e.id != id).toList();
+      }
+    }));
+    return result;
   }
 
   void updateProfile(int profileId, Profile Function(Profile profile) builder) {

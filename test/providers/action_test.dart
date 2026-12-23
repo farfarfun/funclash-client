@@ -57,7 +57,7 @@ void main() {
       expect(profile?.url, edited.url);
     });
 
-    test('inserts first profile and reorders profiles', () {
+    test('inserts first profile and reorders profiles', () async {
       final first = Profile.normal(label: 'First');
       final second = Profile.normal(label: 'Second');
       final container = ProviderContainer(
@@ -70,7 +70,7 @@ void main() {
       final action = container.read(profilesActionProvider.notifier);
 
       container.read(currentProfileIdProvider.notifier).value = null;
-      action.putProfile(second);
+      await action.putProfile(second);
       expect(container.read(currentProfileIdProvider), second.id);
       expect(container.read(profilesProvider), [first, second]);
 

@@ -33,8 +33,16 @@ class TestProfiles extends Profiles {
   }
 
   @override
-  Future<void> del(int id) async {
+  Future<({int? active, bool stop})> transition(
+    int id, int? active, {required bool remove, bool Function()? authorized}
+  ) async {
+    if (authorized?.call() == false) throw StateError('Session revoked');
+    if (!remove) return (active: id, stop: false);
     state = state.where((profile) => profile.id != id).toList();
+    return (
+      active: active == id ? state.firstOrNull?.id : active,
+      stop: active == id && state.isEmpty,
+    );
   }
 
   @override
