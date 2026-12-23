@@ -84,3 +84,8 @@ impl LogSummary {
         self.inner.csv()
     }
 }
+
+#[frb(sync)]
+pub fn route_decision(request: String) -> Result<String, String> {
+    funclash_profile::route::decide(&request).ok_or_else(|| "invalid route state".to_owned())
+}
