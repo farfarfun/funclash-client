@@ -24,10 +24,17 @@ class _Fixture extends Database {
     String table,
     Iterable<Object> values, {
     Map<String, dynamic>? rename,
+    bool followReferences = false,
     String? icon,
   }) async {
     if (gate case final pending?) await pending;
-    return super.save(table, values, rename: rename, icon: icon);
+    return super.save(
+      table,
+      values,
+      rename: rename,
+      followReferences: followReferences,
+      icon: icon,
+    );
   }
 }
 
