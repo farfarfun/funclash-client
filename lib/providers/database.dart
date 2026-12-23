@@ -261,6 +261,23 @@ class Profiles extends _$Profiles {
     ];
   }
 
+  Future<void> confirmSelection(
+    int id, String group, String proxy, bool Function() current,
+  ) => _writes.track(() => _serial(() async {
+    await database.confirmSelection(id, group, proxy, current);
+    if (!ref.mounted) return;
+    state = [
+      for (final profile in state)
+        if (profile.id == id)
+          profile.copyWith(selectedMap: {
+            ...profile.selectedMap,
+            group: proxy,
+          }..removeWhere((key, value) => key == group && value.isEmpty))
+        else
+          profile,
+    ];
+  }));
+
   Future<void> del(int id) {
     return _optimisticAsync(
       state.where((e) => e.id != id).toList(),

@@ -99,7 +99,7 @@ void main() {
       container.read(proxiesActionProvider.notifier);
 
   ProviderContainer runningContainer() {
-    final container = buildContainer();
+    final container = buildContainer(profile: _selectedProfile('HK-00'));
     container.read(initProvider.notifier).value = true;
     container.read(runTimeProvider.notifier).value = 1;
     return container;
@@ -228,6 +228,7 @@ void main() {
       verify(
         () => core.changeProxy(
           const ChangeProxyParams(
+            profileId: 1,
             groupName: 'Proxy',
             proxyName: 'HK-01',
             closeConnections: true,
@@ -239,7 +240,7 @@ void main() {
     });
 
     test('resets connections instead when the setting is off', () async {
-      final container = buildContainer();
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
       container.read(appSettingProvider.notifier).value = const AppSettingProps(
         closeConnections: false,
       );
@@ -283,20 +284,49 @@ void main() {
       },
     );
 
-    test('out-of-order failures restore the last accepted pick', () async {
+    test('a missing subscription never reaches the engine', () async {
+      final ok = await actionOf(buildContainer()).changeProxy(
+        groupName: 'Proxy', proxyName: 'HK-01',
+      );
+      expect(ok, isFalse);
+      verifyNever(() => core.changeProxy(any()));
+    });
+
+    test('a reply after a profile switch cannot persist a stale pick', () async {
+      final started = Completer<void>();
+      final result = Completer<ChangeProxyResult>();
+      when(() => core.changeProxy(any())).thenAnswer((_) {
+        started.complete();
+        return result.future;
+      });
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      final pending = actionOf(container).changeProxy(
+        groupName: 'Proxy', proxyName: 'HK-01',
+      );
+      await started.future;
+      container.read(currentProfileIdProvider.notifier).value = 2;
+      result.complete(const ChangeProxyResult(changed: true));
+      expect(await pending, isFalse);
+      expect(container.read(profilesProvider).single.selectedMap['Proxy'], 'HK-00');
+    });
+
+    test('out-of-order failures keep the last confirmed pick', () async {
       final first = Completer<ChangeProxyResult>();
       final second = Completer<ChangeProxyResult>();
+      final started = Completer<void>();
       final results = [first, second];
-      when(() => core.changeProxy(any())).thenAnswer(
-        (_) => results.removeAt(0).future,
-      );
+      when(() => core.changeProxy(any())).thenAnswer((_) {
+        if (!started.isCompleted) started.complete();
+        return results.removeAt(0).future;
+      });
       final container = buildContainer(profile: _selectedProfile('HK-00'));
       final action = actionOf(container);
       final a = action.changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+      await started.future;
       final b = action.changeProxy(groupName: 'Proxy', proxyName: 'HK-02');
       first.complete(const ChangeProxyResult(message: 'failed'));
       expect(await a, isFalse);
-      expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-02');
+      expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-00');
       second.complete(const ChangeProxyResult(message: 'failed'));
       expect(await b, isFalse);
       expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-00');
@@ -353,7 +383,7 @@ void main() {
         action.changeProxyDebounce('Proxy', 'HK-01');
         action.changeProxyDebounce('Proxy', 'HK-02');
         expect(container.read(currentProfileProvider)?.selectedMap, {
-          'Proxy': 'HK-02',
+          'Proxy': 'HK-00',
         });
 
         await action.changeProxy(groupName: 'Proxy', proxyName: 'HK-02');

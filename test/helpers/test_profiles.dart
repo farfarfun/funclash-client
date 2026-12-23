@@ -22,6 +22,17 @@ class TestProfiles extends Profiles {
   }
 
   @override
+  Future<void> confirmSelection(
+    int id, String group, String proxy, bool Function() current,
+  ) async {
+    if (!current()) throw StateError('Stale selection');
+    updateProfile(id, (profile) => profile.copyWith(
+      selectedMap: {...profile.selectedMap, group: proxy}
+        ..removeWhere((key, value) => key == group && value.isEmpty),
+    ));
+  }
+
+  @override
   Future<void> del(int id) async {
     state = state.where((profile) => profile.id != id).toList();
   }

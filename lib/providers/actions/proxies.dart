@@ -98,18 +98,7 @@ class ProxiesAction extends _$ProxiesAction {
 
   void changeProxyDebounce(String groupName, String proxyName) {
     final profileId = ref.read(currentProfileIdProvider);
-    if (!system.isWeb) {
-      (_picks ??= ProxyPicks.create()).choose(
-        group: groupName,
-        current: _currentSelectedName(groupName),
-        next: proxyName,
-        preview: true,
-      );
-      ref
-          .read(profilesActionProvider.notifier)
-          .updateCurrentSelectedMap(groupName, proxyName);
-    }
-    final session = _picks;
+    final session = system.isWeb ? null : (_picks ??= ProxyPicks.create());
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
@@ -121,10 +110,6 @@ class ProxiesAction extends _$ProxiesAction {
       await changeProxy(groupName: groupName, proxyName: proxyName);
       if (ref.mounted && identical(session, _picks)) updateGroupsDebounce();
     }, args: [groupName, proxyName]);
-  }
-
-  String _currentSelectedName(String groupName) {
-    return ref.read(currentProfileProvider)?.selectedMap[groupName] ?? '';
   }
 
   int _groupRevision = 0;
@@ -217,56 +202,63 @@ class ProxiesAction extends _$ProxiesAction {
       }
       return ok == true;
     }
-    final profilesAction = ref.read(profilesActionProvider.notifier);
+    final profile = ref.read(currentProfileProvider);
+    if (profile == null) return false;
     final picks = _picks ??= ProxyPicks.create();
+    bool current() => ref.mounted && identical(picks, _picks) &&
+        ref.read(currentProfileIdProvider) == profile.id;
     final token = picks.choose(
       group: groupName,
-      current: _currentSelectedName(groupName),
-      next: proxyName,
-      preview: false,
+      current: profile.selectedMap[groupName] ?? '',
     );
-    profilesAction.updateCurrentSelectedMap(groupName, proxyName);
-    final ChangeProxyResult result;
-    try {
-      result = await _core.changeProxy(
-        ChangeProxyParams(
-          groupName: groupName,
-          proxyName: proxyName,
-          closeConnections: ref.read(appSettingProvider).closeConnections,
-        ),
-      );
-      if (result.message.isNotEmpty) {
-        throw MessageException(result.message);
-      }
-    } catch (error) {
-      commonPrint.log(
-        'changeProxy failed: ${error.runtimeType}',
-        logLevel: coreFailureLogLevel(error),
-      );
-      if (!ref.mounted || !identical(picks, _picks)) return false;
-      final restore = picks.settle(
-        group: groupName,
-        token: token,
-        accepted: false,
-        displayed: _currentSelectedName(groupName),
-      );
-      if (restore == null) return false;
-      profilesAction.updateCurrentSelectedMap(groupName, restore);
-      dialogs.showNotifier(
-        currentAppLocalizations.changeProxyFailedTip,
-        level: MessageLevel.error,
-      );
-      return false;
-    }
-    if (!ref.mounted || !identical(picks, _picks)) return true;
-    picks.settle(
-      group: groupName,
+    final result = await picks.run(
       token: token,
-      accepted: true,
-      displayed: _currentSelectedName(groupName),
+      group: groupName,
+      next: proxyName,
+      profile: profile.id.toString(),
+      active: ref.read(currentProfileIdProvider)?.toString(),
+      port: (operation, member) async {
+        if (!current()) return false;
+        try {
+          switch (operation) {
+            case 'persist':
+              await ref.read(profilesProvider.notifier).confirmSelection(
+                profile.id, groupName, member, current,
+              );
+              return true;
+            case 'reload':
+              return await ref.read(setupActionProvider.notifier).applyProfile(force: true);
+            case 'select':
+            case 'restore':
+              final response = await _core.changeProxy(ChangeProxyParams(
+                profileId: profile.id,
+                groupName: groupName,
+                proxyName: member,
+                closeConnections: ref.read(appSettingProvider).closeConnections,
+              ));
+              return response.message.isEmpty;
+            default:
+              return false;
+          }
+        } catch (error) {
+          commonPrint.log(
+            'Selection $operation failed: ${error.runtimeType}',
+            logLevel: coreFailureLogLevel(error),
+          );
+          return false;
+        }
+      },
     );
-    if (result.changed) panelCoreBridge?.refreshProxies();
-    return true;
+    if (!current() || result == 'superseded') return false;
+    if (result == 'saved') {
+      panelCoreBridge?.refreshProxies();
+      return true;
+    }
+    dialogs.showNotifier(
+      currentAppLocalizations.changeProxyFailedTip,
+      level: MessageLevel.error,
+    );
+    return false;
   }
 
   Future<String> updateProvider(

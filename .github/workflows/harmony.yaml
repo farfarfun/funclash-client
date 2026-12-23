@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: b4e344f1a3b66d8b01a51b78ac04025e4c0c251d
+          ref: 4a7a334f6c51005fb099e3cdfffd3cb8eff2d702
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false

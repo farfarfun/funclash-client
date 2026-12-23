@@ -49,10 +49,11 @@ class SetupAction extends _$SetupAction {
           !ref.read(safeModeProvider) &&
           ref.read(appSettingProvider).showTrayTitle);
 
-  SetupParams _setupParams({required bool staged}) {
+  SetupParams _setupParams({required bool staged, required int? profileId}) {
     final selectedMap = ref.read(selectedMapProvider);
     final appSetting = ref.read(appSettingProvider);
     return SetupParams(
+      profileId: profileId,
       selectedMap: selectedMap,
       testUrl: appSetting.testUrl,
       skipCertVerify: !appSetting.checkCertificate,
@@ -735,7 +736,7 @@ class SetupAction extends _$SetupAction {
             }
             if (staged) pending = target;
             final message = await _core.setupConfig(
-              params: _setupParams(staged: staged),
+              params: _setupParams(staged: staged, profileId: profileId),
               preloadInvoke: preloadInvoke,
             );
             if (message.isNotEmpty) {

@@ -157,6 +157,13 @@ class Database {
     ];
   }
 
+  Future<void> confirmSelection(
+    int id, String group, String proxy, bool Function() current,
+  ) => _write({
+    'op': 'confirmSelection', 'id': id, 'active': current() ? id : null,
+    'group': group, 'proxy': proxy, 'table': 'profiles',
+  }, authorized: current);
+
   Future<void> deleteProfile(int id) => profilesDao.delAll([id]);
 
   Future<({int added, int replaced, int local})> restorePreview(

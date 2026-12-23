@@ -1,4 +1,4 @@
-use flutter_rust_bridge::frb;
+use flutter_rust_bridge::{frb, DartFnFuture};
 use funclash_profile::profile;
 
 #[frb(sync)]
@@ -134,19 +134,30 @@ impl ProxyPicks {
     }
 
     #[frb(sync)]
-    pub fn choose(&self, group: String, current: String, next: String, preview: bool) -> u32 {
-        self.inner.choose(group, current, next, preview)
+    pub fn choose(&self, group: String, current: String) -> u32 {
+        self.inner.choose(group, current)
     }
 
-    #[frb(sync)]
-    pub fn settle(
+    pub async fn run(
         &self,
-        group: String,
         token: u32,
-        accepted: bool,
-        displayed: String,
-    ) -> Option<String> {
-        self.inner.settle(&group, token, accepted, &displayed)
+        profile: String,
+        active: Option<String>,
+        group: String,
+        next: String,
+        port: impl Fn(String, String) -> DartFnFuture<bool> + Send + Sync + 'static,
+    ) -> String {
+        self.inner
+            .run(
+                token,
+                &profile,
+                active.as_deref(),
+                &group,
+                &next,
+                |op, member| port(op.to_owned(), member.to_owned()),
+            )
+            .await
+            .to_owned()
     }
 }
 

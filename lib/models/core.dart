@@ -9,6 +9,7 @@ part 'generated/core.g.dart';
 @freezed
 abstract class SetupParams with _$SetupParams {
   const factory SetupParams({
+    @JsonKey(name: 'profile-id', includeIfNull: false) int? profileId,
     @JsonKey(name: 'selected-map') required Map<String, String> selectedMap,
     @JsonKey(name: 'test-url') required String testUrl,
     @Default(false) @JsonKey(name: 'skip-cert-verify') bool skipCertVerify,
@@ -87,6 +88,7 @@ abstract class InitParams with _$InitParams {
 @freezed
 abstract class ChangeProxyParams with _$ChangeProxyParams {
   const factory ChangeProxyParams({
+    @JsonKey(name: 'profile-id', includeIfNull: false) int? profileId,
     @JsonKey(name: 'group-name') required String groupName,
     @JsonKey(name: 'close-connections', includeIfNull: false) bool? closeConnections,
     @JsonKey(name: 'proxy-name') required String proxyName,

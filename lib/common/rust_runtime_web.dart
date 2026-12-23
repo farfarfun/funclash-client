@@ -79,17 +79,14 @@ abstract interface class SubscriptionUpdates {
 abstract interface class ProxyPicks {
   static ProxyPicks create() =>
       throw UnsupportedError('proxy selection belongs to the host');
-  int choose({
-    required String group,
-    required String current,
-    required String next,
-    required bool preview,
-  });
-  String? settle({
-    required String group,
+  int choose({required String group, required String current});
+  Future<String> run({
     required int token,
-    required bool accepted,
-    required String displayed,
+    required String profile,
+    String? active,
+    required String group,
+    required String next,
+    required Future<bool> Function(String, String) port,
   });
   void dispose();
 }
