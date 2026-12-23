@@ -51,8 +51,8 @@ Future<String?> planProxyImport({
   request: request,
 );
 
-Future<String> planProxyGroups({required String request}) =>
-    RustLib.instance.api.crateApiProfilePlanProxyGroups(request: request);
+Future<String> processProfileRequest({required String request}) =>
+    RustLib.instance.api.crateApiProfileProcessProfileRequest(request: request);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LogSummary>>
 abstract class LogSummary implements RustOpaqueInterface {
