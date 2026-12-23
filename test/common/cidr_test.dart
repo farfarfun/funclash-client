@@ -65,6 +65,7 @@ void main() {
   });
 
   test('bypassing private ranges covers exactly the rest of both families', () async {
+    final privateRouteAddress = const Tun().getRealTun(bypassPrivateRoute: true).routeExcludeAddress;
     final routes = await subtractCidrsTask(
       const [],
       privateRouteAddress,

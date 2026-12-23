@@ -247,13 +247,16 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   final safeMode = ref.watch(safeModeProvider);
   final routeAddress = ref.watch(vpnRouteAddressProvider.future);
   final tun = clashConfig.tun;
+  final flags = lifecycleDecision('vpnFlags', {
+    'safe': safeMode,
+    'enable': vpnSetting.enable,
+    'systemProxy': vpnSetting.systemProxy,
+    'authenticated': networkSetting.authenticated,
+  }) as Map;
   return VpnOptions(
-    enable: vpnSetting.enable && !safeMode,
+    enable: flags['enable'] as bool,
     stack: tun.stack.name,
-    // VpnService.setHttpProxy cannot carry credentials, so an authenticated
-    // mixed port is left to TUN instead of declared as the system proxy.
-    systemProxy:
-        vpnSetting.systemProxy && !networkSetting.authenticated && !safeMode,
+    systemProxy: flags['systemProxy'] as bool,
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
     dnsHijacking: vpnSetting.dnsHijacking,

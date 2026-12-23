@@ -529,28 +529,22 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  /// Ids are taken up front so the list keeps the order of [links]; the share
-  /// links among them make up one profile, in the place of the first.
   Future<void> addProfilesFromLinks(List<String> links) async {
     _showProfiles();
-    final uniqueLinks = links.toSet();
-    final shareLinks = [
-      for (final link in uniqueLinks)
-        if (link.isShareLink) link,
-    ];
+    final batches = await decodeJSONTask<List>(await invokeApi(await encodeJSONTask({
+      'op': 'links',
+      'action': 'batches',
+      'links': links,
+      'schemes': shareLinkSchemes.toList(),
+    })));
+    if (!ref.mounted) return;
     await globalState.batchRun(
       [
-        for (final link in uniqueLinks)
-          if (!link.isShareLink)
-            (
-              profile: Profile.normal(id: await _nextId(), url: link),
-              shareLinks: const <String>[],
-            )
-          else if (link == shareLinks.first)
-            (
-              profile: Profile.normal(id: await _nextId()),
-              shareLinks: shareLinks,
-            ),
+        for (final batch in batches)
+          (
+            profile: Profile.normal(id: await _nextId(), url: batch['url'] as String),
+            shareLinks: (batch['shares'] as List).cast<String>(),
+          ),
       ],
       (item) async => putProfile(
         await (item.shareLinks.isEmpty

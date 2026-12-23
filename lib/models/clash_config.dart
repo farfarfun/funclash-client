@@ -49,21 +49,6 @@ const minTunMtu = 1280;
 const maxTunMtu = 65535;
 const defaultCongestionController = 'cubic';
 
-const privateRouteAddress = [
-  '0.0.0.0/8',
-  '10.0.0.0/8',
-  '100.64.0.0/10',
-  '127.0.0.0/8',
-  '169.254.0.0/16',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  '224.0.0.0/4',
-  '255.255.255.255/32',
-  'fc00::/7',
-  'fe80::/10',
-  'ff00::/8',
-];
-
 @freezed
 abstract class ProxyGroup with _$ProxyGroup {
   const factory ProxyGroup({
@@ -483,25 +468,26 @@ String _congestionControllerFromJson(String value) =>
     value.isEmpty ? defaultCongestionController : value;
 
 extension TunExt on Tun {
-  List<String> excludedRoutes({required bool bypassPrivateRoute}) => [
-    ...routeExcludeAddress,
-    if (bypassPrivateRoute) ...privateRouteAddress,
-  ];
-
   Future<List<String>> vpnRouteAddress({
     required bool bypassPrivateRoute,
   }) async {
-    final excluded = excludedRoutes(bypassPrivateRoute: bypassPrivateRoute);
-    if (routeAddress.isEmpty && excluded.isEmpty) {
+    if (routeAddress.isEmpty && routeExcludeAddress.isEmpty && !bypassPrivateRoute) {
       return const [];
     }
-    return subtractCidrsTask(routeAddress, excluded, wholeWhenEmpty: true);
+    final tun = getRealTun(bypassPrivateRoute: bypassPrivateRoute);
+    return subtractCidrsTask(tun.routeAddress, tun.routeExcludeAddress, wholeWhenEmpty: true);
   }
 
-  Tun getRealTun({required bool bypassPrivateRoute}) => copyWith(
-    autoRoute: true,
-    routeExcludeAddress: excludedRoutes(bypassPrivateRoute: bypassPrivateRoute),
-  );
+  Tun getRealTun({required bool bypassPrivateRoute}) {
+    final plan = lifecycleDecision('tun', {'bypass': bypassPrivateRoute}) as Map;
+    return copyWith(
+      autoRoute: plan['auto-route'] as bool,
+      routeExcludeAddress: [
+        ...routeExcludeAddress,
+        ...(plan['append'] as List).cast<String>(),
+      ],
+    );
+  }
 }
 
 @freezed

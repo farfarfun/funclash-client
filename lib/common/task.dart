@@ -209,6 +209,7 @@ Future<List<String>> _shakingProfileTask(
   ({ShakingStoreArgs args, RootIsolateToken token}) data,
 ) async {
   BackgroundIsolateBinaryMessenger.ensureInitialized(data.token);
+  if (!isRustRuntimeReady) await initRustRuntime();
   return shakeOrphanFiles(
     profileIds: data.args.profileIds,
     scriptIds: data.args.scriptIds,
@@ -230,37 +231,27 @@ List<String> shakeOrphanFiles({
   required String providerCacheDirPath,
   required String scriptsDirPath,
 }) {
-  final List<String> targets = [];
-  void scanDirectory(
-    String dirPath,
-    bool Function(String baseName) isLive, {
-    bool includeDirectories = false,
-  }) {
-    for (final entry in listPathEntriesSync(dirPath)) {
-      if (entry.isDirectory && !includeDirectories) {
-        continue;
-      }
-      if (!isLive(basenameWithoutExtension(entry.path))) {
-        targets.add(entry.path);
-      }
-    }
+  final targets = <String>[];
+  void scan(String path, String kind, Iterable<Object> live) {
+    final entries = listPathEntriesSync(path);
+    if (entries.isEmpty) return;
+    final indexes = jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'resource',
+      'action': 'orphans',
+      'kind': kind,
+      'live': live.toList(),
+      'entries': [
+        for (final entry in entries)
+          [basenameWithoutExtension(entry.path), entry.isDirectory],
+      ],
+    }))) as List;
+    targets.addAll(indexes.cast<int>().map((index) => entries[index].path));
   }
 
-  final profiles = profileIds.toSet();
-  final scripts = scriptIds.toSet();
-  bool isProfile(String name) => profiles.contains(int.tryParse(name));
-
-  scanDirectory(profilesDirPath, isProfile);
-  scanDirectory(
-    providersDirPath,
-    isProfile,
-    includeDirectories: true,
-  );
-  scanDirectory(
-    join(providerCacheDirPath, rulesProviderDirectoryName),
-    providerFileNames.toSet().contains,
-  );
-  scanDirectory(scriptsDirPath, (name) => scripts.contains(int.tryParse(name)));
+  scan(profilesDirPath, 'profile', profileIds);
+  scan(providersDirPath, 'provider', profileIds);
+  scan(join(providerCacheDirPath, rulesProviderDirectoryName), 'cache', providerFileNames);
+  scan(scriptsDirPath, 'script', scriptIds);
   return targets;
 }
 
