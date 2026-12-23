@@ -22,6 +22,7 @@ const panelCoreMethods = {
   CoreMethod.compileRuleSet,
   CoreMethod.getProxies,
   CoreMethod.getTraffic,
+  CoreMethod.getTrafficSnapshot,
   CoreMethod.getTotalTraffic,
   CoreMethod.asyncTestDelay,
   CoreMethod.probe,

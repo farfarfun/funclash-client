@@ -79,6 +79,18 @@ void main() {
       expect(reply.error, isNull);
     });
 
+    test('forwards the proxy-only flag for traffic snapshots', () async {
+      final core = FakeCore();
+      final socket = await _attached(PanelCoreBridge(core: core));
+
+      _call(socket, 'getTrafficSnapshot', arguments: true);
+      await pumpEventQueue();
+
+      expect(core.calls, [CoreMethod.getTrafficSnapshot]);
+      expect(core.lastArguments, true);
+      expect(socket.replies.single.error, isNull);
+    });
+
     test('hands the arguments and the timeout straight through', () async {
       final core = FakeCore();
       const timeout = Duration(seconds: 7);
