@@ -71,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1856277617;
+  int get rustContentHash => 1000265463;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -149,20 +149,20 @@ abstract class RustLibApi extends BaseApi {
     required ProxyPicks that,
     required String group,
     required String current,
-    required String next,
-    required bool preview,
   });
 
   ProxyPicks crateApiProfileProxyPicksCreate();
 
   Future<ProxyPicks> crateApiProfileProxyPicksDefault();
 
-  String? crateApiProfileProxyPicksSettle({
+  Future<String> crateApiProfileProxyPicksRun({
     required ProxyPicks that,
-    required String group,
     required int token,
-    required bool accepted,
-    required String displayed,
+    required String profile,
+    String? active,
+    required String group,
+    required String next,
+    required FutureOr<bool> Function(String, String) port,
   });
 
   List<String> crateApiEditorRopeBridgeCachedLinesRange({
@@ -924,8 +924,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required ProxyPicks that,
     required String group,
     required String current,
-    required String next,
-    required bool preview,
   }) {
     return handler.executeSync(
       SyncTask(
@@ -937,8 +935,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
           sse_encode_String(group, serializer);
           sse_encode_String(current, serializer);
-          sse_encode_String(next, serializer);
-          sse_encode_bool(preview, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
         },
         codec: SseCodec(
@@ -946,7 +942,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: null,
         ),
         constMeta: kCrateApiProfileProxyPicksChooseConstMeta,
-        argValues: [that, group, current, next, preview],
+        argValues: [that, group, current],
         apiImpl: this,
       ),
     );
@@ -955,7 +951,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiProfileProxyPicksChooseConstMeta =>
       const TaskConstMeta(
         debugName: "ProxyPicks_choose",
-        argNames: ["that", "group", "current", "next", "preview"],
+        argNames: ["that", "group", "current"],
       );
 
   @override
@@ -1010,42 +1006,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "ProxyPicks_default", argNames: []);
 
   @override
-  String? crateApiProfileProxyPicksSettle({
+  Future<String> crateApiProfileProxyPicksRun({
     required ProxyPicks that,
-    required String group,
     required int token,
-    required bool accepted,
-    required String displayed,
+    required String profile,
+    String? active,
+    required String group,
+    required String next,
+    required FutureOr<bool> Function(String, String) port,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerProxyPicks(
             that,
             serializer,
           );
-          sse_encode_String(group, serializer);
           sse_encode_u_32(token, serializer);
-          sse_encode_bool(accepted, serializer);
-          sse_encode_String(displayed, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          sse_encode_String(profile, serializer);
+          sse_encode_opt_String(active, serializer);
+          sse_encode_String(group, serializer);
+          sse_encode_String(next, serializer);
+          sse_encode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+            port,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 20,
+            port: port_,
+          );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_String,
+          decodeSuccessData: sse_decode_String,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiProfileProxyPicksSettleConstMeta,
-        argValues: [that, group, token, accepted, displayed],
+        constMeta: kCrateApiProfileProxyPicksRunConstMeta,
+        argValues: [that, token, profile, active, group, next, port],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiProfileProxyPicksSettleConstMeta =>
+  TaskConstMeta get kCrateApiProfileProxyPicksRunConstMeta =>
       const TaskConstMeta(
-        debugName: "ProxyPicks_settle",
-        argNames: ["that", "group", "token", "accepted", "displayed"],
+        debugName: "ProxyPicks_run",
+        argNames: [
+          "that",
+          "token",
+          "profile",
+          "active",
+          "group",
+          "next",
+          "port",
+        ],
       );
 
   @override
@@ -2252,6 +2268,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiEditorWordsExtractConstMeta =>
       const TaskConstMeta(debugName: "words_extract", argNames: ["rope"]);
 
+  Future<void> Function(int, dynamic, dynamic)
+  encode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, String) raw,
+  ) {
+    return (callId, rawArg0, rawArg1) async {
+      final arg0 = dco_decode_String(rawArg0);
+      final arg1 = dco_decode_String(rawArg1);
+
+      Box<bool>? rawOutput;
+      Box<AnyhowException>? rawError;
+      try {
+        rawOutput = Box(await raw(arg0, arg1));
+      } catch (e, s) {
+        rawError = Box(AnyhowException("$e\n\n$s"));
+      }
+
+      final serializer = SseSerializer(generalizedFrbRustBinding);
+      assert((rawOutput != null) ^ (rawError != null));
+      if (rawOutput != null) {
+        serializer.buffer.putUint8(0);
+        sse_encode_bool(rawOutput.value, serializer);
+      } else {
+        serializer.buffer.putUint8(1);
+        sse_encode_AnyhowException(rawError!.value, serializer);
+      }
+      final output = serializer.intoRaw();
+
+      generalizedFrbRustBinding.dartFnDeliverOutput(
+        callId: callId,
+        ptr: output.ptr,
+        rustVecLen: output.rustVecLen,
+        dataLen: output.dataLen,
+      );
+    };
+  }
+
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_DavRequest => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDavRequest;
@@ -2502,6 +2554,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FutureOr<bool> Function(String, String)
+  dco_decode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError('');
+  }
+
+  @protected
+  Object dco_decode_DartOpaque(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return decodeDartOpaque(raw, generalizedFrbRustBinding);
+  }
+
+  @protected
   DavRequest
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDavRequest(
     dynamic raw,
@@ -2720,6 +2787,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   IpcEventKind dco_decode_ipc_event_kind(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return IpcEventKind.values[raw as int];
+  }
+
+  @protected
+  PlatformInt64 dco_decode_isize(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
   }
 
   @protected
@@ -3166,6 +3239,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Object sse_decode_DartOpaque(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_isize(deserializer);
+    return decodeDartOpaque(inner, generalizedFrbRustBinding);
+  }
+
+  @protected
   DavRequest
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDavRequest(
     SseDeserializer deserializer,
@@ -3412,6 +3492,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return IpcEventKind.values[inner];
+  }
+
+  @protected
+  PlatformInt64 sse_decode_isize(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
   }
 
   @protected
@@ -3958,6 +4044,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+    FutureOr<bool> Function(String, String) self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_DartOpaque(
+      encode_DartFn_Inputs_String_String_Output_bool_AnyhowException(self),
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_DartOpaque(Object self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_isize(
+      PlatformPointerUtil.ptrToPlatformInt64(
+        encodeDartOpaque(
+          self,
+          portManager.dartHandlerPort,
+          generalizedFrbRustBinding,
+        ),
+      ),
+      serializer,
+    );
+  }
+
+  @protected
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerDavRequest(
     DavRequest self,
@@ -4224,6 +4337,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_ipc_event_kind(IpcEventKind self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_isize(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
   }
 
   @protected
@@ -4674,30 +4793,28 @@ class ProxyPicksImpl extends RustOpaque implements ProxyPicks {
         RustLib.instance.api.rust_arc_decrement_strong_count_ProxyPicksPtr,
   );
 
-  int choose({
-    required String group,
-    required String current,
-    required String next,
-    required bool preview,
-  }) => RustLib.instance.api.crateApiProfileProxyPicksChoose(
-    that: this,
-    group: group,
-    current: current,
-    next: next,
-    preview: preview,
-  );
+  int choose({required String group, required String current}) =>
+      RustLib.instance.api.crateApiProfileProxyPicksChoose(
+        that: this,
+        group: group,
+        current: current,
+      );
 
-  String? settle({
-    required String group,
+  Future<String> run({
     required int token,
-    required bool accepted,
-    required String displayed,
-  }) => RustLib.instance.api.crateApiProfileProxyPicksSettle(
+    required String profile,
+    String? active,
+    required String group,
+    required String next,
+    required FutureOr<bool> Function(String, String) port,
+  }) => RustLib.instance.api.crateApiProfileProxyPicksRun(
     that: this,
-    group: group,
     token: token,
-    accepted: accepted,
-    displayed: displayed,
+    profile: profile,
+    active: active,
+    group: group,
+    next: next,
+    port: port,
   );
 }
 

@@ -43,7 +43,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1856277617;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1000265463;
 
 // Section: executor
 
@@ -798,8 +798,6 @@ fn wire__crate__api__profile__ProxyPicks_choose_impl(
             >>::sse_decode(&mut deserializer);
             let api_group = <String>::sse_decode(&mut deserializer);
             let api_current = <String>::sse_decode(&mut deserializer);
-            let api_next = <String>::sse_decode(&mut deserializer);
-            let api_preview = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             transform_result_sse::<_, ()>((move || {
                 let mut api_that_guard = None;
@@ -820,8 +818,6 @@ fn wire__crate__api__profile__ProxyPicks_choose_impl(
                     &*api_that_guard,
                     api_group,
                     api_current,
-                    api_next,
-                    api_preview,
                 ))?;
                 std::result::Result::Ok(output_ok)
             })())
@@ -889,16 +885,17 @@ fn wire__crate__api__profile__ProxyPicks_default_impl(
         },
     )
 }
-fn wire__crate__api__profile__ProxyPicks_settle_impl(
+fn wire__crate__api__profile__ProxyPicks_run_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
     data_len_: i32,
-) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
         flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "ProxyPicks_settle",
-            port: None,
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+            debug_name: "ProxyPicks_run",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
         },
         move || {
             let message = unsafe {
@@ -913,35 +910,52 @@ fn wire__crate__api__profile__ProxyPicks_settle_impl(
             let api_that = <RustOpaqueMoi<
                 flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyPicks>,
             >>::sse_decode(&mut deserializer);
-            let api_group = <String>::sse_decode(&mut deserializer);
             let api_token = <u32>::sse_decode(&mut deserializer);
-            let api_accepted = <bool>::sse_decode(&mut deserializer);
-            let api_displayed = <String>::sse_decode(&mut deserializer);
+            let api_profile = <String>::sse_decode(&mut deserializer);
+            let api_active = <Option<String>>::sse_decode(&mut deserializer);
+            let api_group = <String>::sse_decode(&mut deserializer);
+            let api_next = <String>::sse_decode(&mut deserializer);
+            let api_port = decode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
             deserializer.end();
-            transform_result_sse::<_, ()>((move || {
-                let mut api_that_guard = None;
-                let decode_indices_ =
-                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
-                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
-                            &api_that, 0, false,
-                        ),
-                    ]);
-                for i in decode_indices_ {
-                    match i {
-                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
-                        _ => unreachable!(),
-                    }
-                }
-                let api_that_guard = api_that_guard.unwrap();
-                let output_ok = Ok::<_, ()>(crate::api::profile::ProxyPicks::settle(
-                    &*api_that_guard,
-                    api_group,
-                    api_token,
-                    api_accepted,
-                    api_displayed,
-                ))?;
-                std::result::Result::Ok(output_ok)
-            })())
+            move |context| async move {
+                transform_result_sse::<_, ()>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = Ok::<_, ()>(
+                            crate::api::profile::ProxyPicks::run(
+                                &*api_that_guard,
+                                api_token,
+                                api_profile,
+                                api_active,
+                                api_group,
+                                api_next,
+                                api_port,
+                            )
+                            .await,
+                        )?;
+                        std::result::Result::Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
         },
     )
 }
@@ -2523,6 +2537,46 @@ fn wire__crate__api__editor__words_extract_impl(
 
 // Section: related_funcs
 
+fn decode_DartFn_Inputs_String_String_Output_bool_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String, String) -> flutter_rust_bridge::DartFnFuture<bool> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(
+        dart_opaque: flutter_rust_bridge::DartOpaque,
+        arg0: String,
+        arg1: String,
+    ) -> bool {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<bool>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String, arg1: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+        ))
+    }
+}
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DavRequest>
 );
@@ -2648,6 +2702,14 @@ impl SseDecode for SubscriptionUpdates {
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SubscriptionUpdates>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for flutter_rust_bridge::DartOpaque {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return unsafe { flutter_rust_bridge::for_generated::sse_decode_dart_opaque(inner) };
     }
 }
 
@@ -2866,6 +2928,13 @@ impl SseDecode for crate::api::ipc::IpcEventKind {
             3 => crate::api::ipc::IpcEventKind::Failed,
             _ => unreachable!("Invalid variant for IpcEventKind: {}", inner),
         };
+    }
+}
+
+impl SseDecode for isize {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i64::<NativeEndian>().unwrap() as _
     }
 }
 
@@ -3171,6 +3240,7 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         19 => wire__crate__api__profile__ProxyPicks_default_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__profile__ProxyPicks_run_impl(port, ptr, rust_vec_len, data_len),
         33 => wire__crate__api__profile__RunIntents_default_impl(port, ptr, rust_vec_len, data_len),
         35 => wire__crate__api__profile__SubscriptionUpdates_capture_impl(
             port,
@@ -3235,7 +3305,6 @@ fn pde_ffi_dispatcher_sync_impl(
         13 => wire__crate__api__profile__LogSummary_csv_impl(ptr, rust_vec_len, data_len),
         17 => wire__crate__api__profile__ProxyPicks_choose_impl(ptr, rust_vec_len, data_len),
         18 => wire__crate__api__profile__ProxyPicks_create_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__profile__ProxyPicks_settle_impl(ptr, rust_vec_len, data_len),
         21 => wire__crate__api__editor__RopeBridge_cached_lines_range_impl(
             ptr,
             rust_vec_len,
@@ -3630,6 +3699,13 @@ impl SseEncode for SubscriptionUpdates {
     }
 }
 
+impl SseEncode for flutter_rust_bridge::DartOpaque {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <usize>::sse_encode(self.encode(), serializer);
+    }
+}
+
 impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DavRequest>>
 {
@@ -3838,6 +3914,16 @@ impl SseEncode for crate::api::ipc::IpcEventKind {
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for isize {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer
+            .cursor
+            .write_i64::<NativeEndian>(self as _)
+            .unwrap();
     }
 }
 

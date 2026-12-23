@@ -82,12 +82,7 @@ abstract class PreparedProfile implements RustOpaqueInterface {
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyPicks>>
 abstract class ProxyPicks implements RustOpaqueInterface {
-  int choose({
-    required String group,
-    required String current,
-    required String next,
-    required bool preview,
-  });
+  int choose({required String group, required String current});
 
   static ProxyPicks create() =>
       RustLib.instance.api.crateApiProfileProxyPicksCreate();
@@ -95,11 +90,13 @@ abstract class ProxyPicks implements RustOpaqueInterface {
   static Future<ProxyPicks> default_() =>
       RustLib.instance.api.crateApiProfileProxyPicksDefault();
 
-  String? settle({
-    required String group,
+  Future<String> run({
     required int token,
-    required bool accepted,
-    required String displayed,
+    required String profile,
+    String? active,
+    required String group,
+    required String next,
+    required FutureOr<bool> Function(String, String) port,
   });
 }
 
