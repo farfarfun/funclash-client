@@ -51,7 +51,9 @@ Future<Map<String, dynamic>> _request(_SelectionRequest input) async {
           'type': group.type.name,
           'now': group.now,
           'testUrl': group.testUrl,
-          'all': [for (final node in group.all) node.name],
+          'all': input.delays == null && !input.selected.containsKey(group.name)
+              ? const <String>[]
+              : [for (final node in group.all) node.name],
         },
     },
     if (input.delays != null) ...{
