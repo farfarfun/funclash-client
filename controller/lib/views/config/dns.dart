@@ -108,7 +108,7 @@ class _DnsViewState extends ConsumerState<DnsView> {
       await widget.client.setDnsOverrides(
         widget.profileId,
         _revision,
-        draft.model.overrideJson(draft.keys, keepEmpty: true),
+        await dnsOverrides(draft.model, draft.keys),
       );
       return true;
     });

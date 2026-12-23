@@ -3,7 +3,6 @@ import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/core.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:yaml/yaml.dart';
 
 part 'generated/clash_config.freezed.dart';
 
@@ -102,112 +101,6 @@ abstract class ProxyGroup with _$ProxyGroup {
   factory ProxyGroup.fromJson(Map<String, Object?> json) =>
       _$ProxyGroupFromJson(json);
 }
-
-extension ProxyGroupExt on ProxyGroup {
-  /// Only what `GroupCommonOption` and the per-type option structs read, so the
-  /// generated config carries no FunClash bookkeeping and no null placeholders.
-  Map<String, dynamic> get definition {
-    return {
-      'name': name,
-      'type': type.value,
-      if (proxies?.isNotEmpty == true) 'proxies': proxies,
-      if (use?.isNotEmpty == true) 'use': use,
-      'use-position': ?effectiveUsePosition,
-      if (url?.isNotEmpty == true) 'url': url,
-      if (interval != null) 'interval': interval,
-      if (timeout != null) 'timeout': timeout,
-      if (maxFailedTimes != null) 'max-failed-times': maxFailedTimes,
-      if (emptyFallback?.isNotEmpty == true) 'empty-fallback': emptyFallback,
-      if (lazy != null) 'lazy': lazy,
-      if (disableUDP != null) 'disable-udp': disableUDP,
-      if (filter?.isNotEmpty == true) 'filter': filter,
-      if (excludeFilter?.isNotEmpty == true) 'exclude-filter': excludeFilter,
-      if (excludeType?.isNotEmpty == true) 'exclude-type': excludeType,
-      if (expectedStatus?.isNotEmpty == true) 'expected-status': expectedStatus,
-      if (includeAll != null) 'include-all': includeAll,
-      if (includeAllProxies != null) 'include-all-proxies': includeAllProxies,
-      if (includeAllProviders != null)
-        'include-all-providers': includeAllProviders,
-      if (hidden != null) 'hidden': hidden,
-      if (icon?.isNotEmpty == true) 'icon': icon,
-      if (type == GroupType.URLTest && tolerance != null)
-        'tolerance': tolerance,
-      if (type == GroupType.Selector && defaultSelected?.isNotEmpty == true)
-        'default-selected': defaultSelected,
-      if (type == GroupType.LoadBalance && strategy != null)
-        'strategy': strategy!.value,
-      // The core refuses a round-robin group that sets one.
-      if (type == GroupType.LoadBalance &&
-          strategy != LoadBalanceStrategy.roundRobin &&
-          hashKey?.isNotEmpty == true)
-        'hash-key': hashKey,
-    };
-  }
-
-  /// [usePosition] without the providers the core would list last anyway.
-  Map<String, int>? get effectiveUsePosition {
-    final count = proxies?.length ?? 0;
-    final positions = {
-      for (final name in use ?? const <String>[])
-        if (usePosition?[name] case final position? when position < count)
-          name: position < 0 ? 0 : position,
-    };
-    return positions.isEmpty ? null : positions;
-  }
-
-  String get definitionYaml => yaml.encode(definition);
-
-  /// What [definitionYaml] leaves out, such as an option added without a
-  /// value, was never there to remove, so it stays.
-  ProxyGroup withDefinitionYaml(String content) {
-    final document = _plainYaml(loadYaml(content));
-    if (document is! Map<String, Object?> ||
-        (document['name'] is! String && document['name'] is! num) ||
-        document['type'] is! String) {
-      throw const FormatException('Not a proxy group mapping');
-    }
-    final shown = definition;
-    final group = ProxyGroup.fromJson({
-      for (final MapEntry(:key, :value) in toJson().entries)
-        if (!shown.containsKey(key) && key != 'use-position') key: value,
-      ...document,
-      for (final key in proxyGroupTextKeys)
-        if (document[key] case final value? when value is! String)
-          key: value.toString(),
-      for (final key in const ['proxies', 'use'])
-        if (document[key] case final List<Object?> names)
-          key: [for (final name in names) name.toString()],
-      if (document.containsKey('use-position'))
-        'use-position': usePositionOf(document['use-position']),
-      'id': id,
-    }).copyWith(profileId: profileId, order: order);
-    return group.copyWith(usePosition: group.effectiveUsePosition);
-  }
-}
-
-Map<String, int>? usePositionOf(
-  Object? value, [
-  Map<String, String> names = const {},
-]) => switch (value) {
-  Map() => {
-    for (final MapEntry(:key, :value) in value.entries)
-      names['$key'] ?? '$key': ?int.tryParse('$value'),
-  },
-  _ => null,
-};
-
-const proxyGroupTextKeys = [
-  'name',
-  'url',
-  'filter',
-  'exclude-filter',
-  'exclude-type',
-  'expected-status',
-  'hash-key',
-  'default-selected',
-  'empty-fallback',
-  'icon',
-];
 
 @freezed
 abstract class Proxy with _$Proxy implements SelectionNode {
@@ -909,47 +802,6 @@ Set<SnifferOverrideKey> _snifferOverrideKeysFromJson(List<Object?> json) => {
     ?SnifferOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
 
-extension SnifferOverrideExt on Sniffer {
-  SnifferConfig sniffOf(SnifferOverrideKey key) =>
-      sniff[key.field] ?? const SnifferConfig();
-
-  Sniffer withSniff(SnifferOverrideKey key, SnifferConfig config) =>
-      copyWith(sniff: {...sniff, key.field: config});
-
-  // toJson leaves nested models as objects; the fragment is read as plain maps.
-  Map<String, Object?> get _json {
-    final json = toJson();
-    json[SnifferOverrideKey.sniffSection] = {
-      for (final key in SnifferOverrideKey.values)
-        if (key.parent != null) key.field: sniffOf(key).toJson(),
-    };
-    return json;
-  }
-
-  Map<String, Object?> overrideJson(Set<SnifferOverrideKey> keys) =>
-      _overrideJson(_json, SnifferOverrideKey.values, keys);
-
-  String overrideYaml(Set<SnifferOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
-
-  ({Sniffer sniffer, Set<SnifferOverrideKey> keys}) applyOverrideYaml(
-    String content,
-  ) {
-    final json = _json;
-    final keys = _applyOverrideYaml(
-      content,
-      json: json,
-      values: SnifferOverrideKey.values,
-      section: 'sniffer',
-      normalizeField: (protocol) => protocol.toUpperCase(),
-    );
-    if (keys == null) {
-      return (sniffer: this, keys: const {});
-    }
-    return (sniffer: Sniffer.fromJson(json), keys: keys);
-  }
-}
-
 @freezed
 abstract class Tun with _$Tun {
   const factory Tun({
@@ -1138,177 +990,6 @@ Map<String, Object?> _withLegacyDnsOverrideKeys(Map<String, Object?> json) {
   };
 }
 
-extension DnsOverrideExt on Dns {
-  // toJson leaves nested models as objects; the fragment is read as plain maps.
-  Map<String, Object?> get _json {
-    final json = toJson();
-    json[DnsOverrideKey.fallbackFilterSection] = fallbackFilter.toJson();
-    json[DnsOverrideKey.nameserverPolicy.path] = _splitPolicyServers(
-      nameserverPolicy,
-    );
-    json[DnsOverrideKey.proxyServerNameserverPolicy.path] = _splitPolicyServers(
-      proxyServerNameserverPolicy,
-    );
-    return json;
-  }
-
-  /// [keepEmpty] writes emptied keys, but the core refuses an empty nameserver.
-  Map<String, Object?> overrideJson(
-    Set<DnsOverrideKey> keys, {
-    bool keepEmpty = false,
-  }) => _overrideJson(
-    _json,
-    DnsOverrideKey.values,
-    keys,
-    keepEmpty: keepEmpty
-        ? keys.difference({DnsOverrideKey.nameserver})
-        : const <DnsOverrideKey>{},
-  );
-
-  String overrideYaml(Set<DnsOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
-
-  ({Dns dns, Set<DnsOverrideKey> keys}) applyOverrideYaml(String content) {
-    final json = _json;
-    final keys = _applyOverrideYaml(
-      content,
-      json: json,
-      values: DnsOverrideKey.values,
-      section: 'DNS',
-    );
-    if (keys == null) {
-      return (dns: this, keys: const {});
-    }
-    for (final policy in _policyKeys) {
-      json[policy.path] = _joinPolicyServers(json[policy.path]);
-    }
-    return (dns: Dns.fromJson(json), keys: keys);
-  }
-}
-
-Object? _plainYaml(Object? node) => switch (node) {
-  YamlMap() => {
-    for (final entry in node.entries)
-      entry.key.toString(): _plainYaml(entry.value),
-  },
-  YamlList() => [for (final item in node) _plainYaml(item)],
-  _ => node,
-};
-
-Map<String, Object?> _overrideJson<K extends OverrideKey>(
-  Map<String, Object?> json,
-  List<K> values,
-  Set<K> keys, {
-  Set<K> keepEmpty = const {},
-}) {
-  final result = <String, Object?>{};
-  for (final key in values) {
-    if (!keys.contains(key)) {
-      continue;
-    }
-    final parent = key.parent;
-    final value = parent == null
-        ? json[key.path]
-        : (json[parent] as Map)[key.field];
-    if (_isUnset(value) && !keepEmpty.contains(key)) {
-      continue;
-    }
-    if (parent == null) {
-      result[key.path] = value;
-      continue;
-    }
-    final nested =
-        result.putIfAbsent(parent, () => <String, Object?>{})
-            as Map<String, Object?>;
-    nested[key.field] = value;
-  }
-  return result;
-}
-
-bool _isUnset(Object? value) => switch (value) {
-  String() => value.isEmpty,
-  Iterable() => value.isEmpty,
-  Map() => value.isEmpty,
-  _ => false,
-};
-
-/// Reads an edited override document into [json] and returns the keys it
-/// names, which become the override set, or null for an empty document.
-/// Throws on a key [values] does not hold; the caller's decode throws on a
-/// value the model cannot hold. [normalizeField] spells a nested field the way
-/// its key path does.
-Set<K>? _applyOverrideYaml<K extends OverrideKey>(
-  String content, {
-  required Map<String, Object?> json,
-  required List<K> values,
-  required String section,
-  String Function(String field)? normalizeField,
-}) {
-  final document = _plainYaml(loadYaml(content));
-  if (document == null) {
-    return null;
-  }
-  if (document is! Map) {
-    throw FormatException('The override must be a map of $section keys');
-  }
-  final nested = {
-    for (final parent in {for (final key in values) ?key.parent})
-      parent: Map<String, Object?>.from(json[parent] as Map),
-  };
-  final keys = <K>{};
-  void take(String path, Object? value) {
-    final key = values.firstWhereOrNull((key) => key.path == path);
-    if (key == null) {
-      throw FormatException('Unknown $section key: $path');
-    }
-    keys.add(key);
-    final parent = key.parent;
-    if (parent == null) {
-      json[path] = value;
-    } else {
-      nested[parent]![key.field] = value;
-    }
-  }
-
-  for (final entry in document.entries) {
-    final name = entry.key.toString();
-    if (!nested.containsKey(name)) {
-      take(name, entry.value);
-      continue;
-    }
-    if (entry.value is! Map) {
-      throw FormatException('$name must be a map');
-    }
-    for (final sub in (entry.value as Map).entries) {
-      final field = sub.key.toString();
-      take('$name.${normalizeField?.call(field) ?? field}', sub.value);
-    }
-  }
-  json.addAll(nested);
-  return keys;
-}
-
-const _policyKeys = [
-  DnsOverrideKey.nameserverPolicy,
-  DnsOverrideKey.proxyServerNameserverPolicy,
-];
-
-Map<String, Object> _splitPolicyServers(Map<String, String> policy) => {
-  for (final entry in policy.entries)
-    entry.key: entry.value.splitByMultipleSeparators,
-};
-
-Object? _joinPolicyServers(Object? value) => switch (value) {
-  Map() => {
-    for (final entry in value.entries)
-      entry.key.toString(): switch (entry.value) {
-        List() => (entry.value as List).join(', '),
-        final server => server.toString(),
-      },
-  },
-  _ => value,
-};
-
 @freezed
 abstract class Ntp with _$Ntp {
   const factory Ntp({
@@ -1333,28 +1014,6 @@ Set<NtpOverrideKey> _ntpOverrideKeysFromJson(List<Object?> json) => {
   for (final path in json)
     ?NtpOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
-
-extension NtpOverrideExt on Ntp {
-  Map<String, Object?> overrideJson(Set<NtpOverrideKey> keys) =>
-      _overrideJson(toJson(), NtpOverrideKey.values, keys);
-
-  String overrideYaml(Set<NtpOverrideKey> keys) =>
-      yaml.encode(overrideJson(keys));
-
-  ({Ntp ntp, Set<NtpOverrideKey> keys}) applyOverrideYaml(String content) {
-    final json = toJson();
-    final keys = _applyOverrideYaml(
-      content,
-      json: json,
-      values: NtpOverrideKey.values,
-      section: 'NTP',
-    );
-    if (keys == null) {
-      return (ntp: this, keys: const {});
-    }
-    return (ntp: Ntp.fromJson(json), keys: keys);
-  }
-}
 
 @freezed
 abstract class ProfileTun with _$ProfileTun {
@@ -1381,11 +1040,6 @@ Set<TunOverrideKey> _tunOverrideKeysFromJson(List<Object?> json) => {
   for (final path in json)
     ?TunOverrideKey.values.firstWhereOrNull((key) => key.path == path),
 };
-
-extension TunOverrideExt on ProfileTun {
-  Map<String, Object?> overrideJson(Set<TunOverrideKey> keys) =>
-      _overrideJson(toJson(), TunOverrideKey.values, keys);
-}
 
 @freezed
 abstract class ProfileOverrides with _$ProfileOverrides {

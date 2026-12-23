@@ -28,9 +28,9 @@ void main() {
     expect(await encodeMD5Task('abc'), '900150983cd24fb0d6963f7d28e17f72');
   });
 
-  test('a proxy name holding control characters stays readable YAML', () {
+  test('a proxy name holding control characters stays readable YAML', () async {
     const name = 'HK \x1b[31m\x00\x7f\r ';
-    final encoded = yaml.encode({
+    final encoded = await encodeYamlTask({
       'proxies': [
         {'name': name},
       ],

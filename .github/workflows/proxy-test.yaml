@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 2e07cef23b8a889138741168cdeb1f3cc7b1c892
+          ref: fd9e16879906918fe960dae54ff845781bb97a3f
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 2e07cef23b8a889138741168cdeb1f3cc7b1c892
+          ref: fd9e16879906918fe960dae54ff845781bb97a3f
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -134,16 +134,16 @@ jobs:
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
             test/providers/{action,state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/views/connections_test.dart \
-            test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,references,dns_override}_test.dart \
+            test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,references,dns_override,ntp_override,sniffer_override,tun_override}_test.dart \
             test/providers/{clash_providers_action,custom_state,setup_state,database,resources_action}_test.dart \
-            test/features/{custom_quick_edit,custom_rule_form,rule_preset}_test.dart test/views/added_rules_test.dart test/models/config_test.dart \
+            test/features/{relaxed_yaml,custom_quick_edit,custom_rule_form,rule_preset}_test.dart test/views/added_rules_test.dart test/models/config_test.dart \
             test/database/{dao_coverage,migration_v1_to_v2,rules}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/remote test/l10n test/lint/{dynamic_message_key,superellipse_corners,platform_layering}_test.dart \
             test/common/{delay_order_native,profile_native,path,task_sniffer_override,task_ntp_override,task_tun_override,network,dav_client,webdav,search,task_pool,task,request,backup_task,task_dns_override,delay}_test.dart \
-            test/views/{network_review,dns_view,logs_view,proxies_list,add_profile_view,theme,backup_and_restore}_test.dart \
+            test/views/{network_review,dns_view,sniffer_view,ntp_view,custom_profile_edit,logs_view,proxies_list,add_profile_view,theme,backup_and_restore}_test.dart \
             test/widgets/{scaffold_back,navigation_dock,proxy_card_focus}_test.dart \
             test/manager/{connectivity,core,proxy,vpn,android}_manager_test.dart
       - name: Render native light and dark fixtures

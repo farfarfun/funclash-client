@@ -29,7 +29,15 @@ Future<String> _encodeJSON<T>(T content) async {
   return json.encode(content);
 }
 
-Future<String> encodeYamlTask<T>(T data) => compute(yaml.encode, data);
+Future<String> encodeYamlTask<T>(T data) async {
+  final request = await encodeJSONTask({
+    'op': 'editor',
+    'action': 'yaml',
+    'value': data,
+  });
+  final result = await decodeJSONTask<Map<String, dynamic>>(await invokeApi(request));
+  return result['data'] as String;
+}
 
 Future<String> encodeMD5Task(String data) async {
   return compute<String, String>(_encodeMD5, data);
@@ -149,7 +157,7 @@ String _profileRequest(MakeRealProfileState data) => jsonEncode({
   'overrides': data.overrides,
   'keepEmptyDns': data.keepEmptyDnsOverrides,
   'appendSystemDns': data.appendSystemDns,
-  'proxyGroups': [for (final group in data.proxyGroups) group.definition],
+  'proxyGroups': data.proxyGroups,
   'rules': data.rules,
   'addedRules': data.addedRules,
   'defaultUa': data.defaultUA,

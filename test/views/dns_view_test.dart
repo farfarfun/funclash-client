@@ -14,11 +14,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_app.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_profiles.dart';
 
 const _profileId = 1;
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;

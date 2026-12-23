@@ -3,9 +3,11 @@ import 'package:funclash/features/editor/clash_schema.dart';
 import 'package:funclash/features/editor/relaxed_yaml.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:yaml/yaml.dart';
 
 void main() {
+  setUpAll(initEditorNative);
   Object? relaxed(String content, [EditorSchema schema = EditorSchema.dns]) =>
       loadYaml(relaxYaml(content, schema)!);
 
@@ -185,7 +187,9 @@ proxy-groups:
           EditorSchema.dns,
           dns.applyOverrideYaml,
         ),
-        throwsA(isA<YamlException>()),
+        throwsA(
+          isA<FormatException>().having((e) => e.message, 'message', 'invalid YAML'),
+        ),
       );
     });
   });

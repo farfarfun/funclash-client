@@ -11,6 +11,18 @@ import 'package:flutter/foundation.dart';
 import 'api_worker_native.dart'
     if (dart.library.js_interop) 'api_worker_web.dart';
 
+Future<Map<String, dynamic>> dnsOverrides(Dns dns, Set<DnsOverrideKey> keys) async {
+  final response = await invokeApi(jsonEncode({
+    'op': 'editor',
+    'action': 'overrides',
+    'value': dns,
+    'keys': [for (final key in keys) key.path],
+    'order': [for (final key in DnsOverrideKey.values) key.path],
+    'keepEmpty': true,
+  }));
+  return (jsonDecode(response) as Map)['data'] as Map<String, dynamic>;
+}
+
 Future<List<Rule>> parseRules(List<String> lines, {bool stored = false}) async {
   final response = await invokeApi(jsonEncode({
     'op': 'rules',
@@ -50,7 +62,15 @@ Future<String> _encodeJSON<T>(T content) async {
   return json.encode(content);
 }
 
-Future<String> encodeYamlTask<T>(T data) => compute(yaml.encode, data);
+Future<String> encodeYamlTask<T>(T data) async {
+  final request = await encodeJSONTask({
+    'op': 'editor',
+    'action': 'yaml',
+    'value': data,
+  });
+  final result = await decodeJSONTask<Map<String, dynamic>>(await invokeApi(request));
+  return result['data'] as String;
+}
 
 Future<String> encodeMD5Task(String data) async {
   return compute<String, String>(_encodeMD5, data);

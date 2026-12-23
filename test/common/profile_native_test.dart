@@ -8,6 +8,7 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:yaml/yaml.dart';
 
+import '../helpers/yaml_writer.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
@@ -72,7 +73,7 @@ void main() {
       for (final name in names) freeProxyName(name, taken),
     ]);
     final result = await makeRealProfileTask(profile);
-    expect(result.yaml, yaml.encode(loadPlainYaml(result.yaml)));
+    expect(result.yaml, writeYaml(loadYaml(result.yaml)));
     expect(result.md5, result.yaml.toMd5());
     final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
     expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');

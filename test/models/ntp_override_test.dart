@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:test/test.dart';
 
 ProfileOverrides _decode(Map<String, Object?> json) {
@@ -11,6 +12,7 @@ ProfileOverrides _decode(Map<String, Object?> json) {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('Ntp.overrideJson', () {
     test('emits only the selected keys in model order', () {
       const ntp = Ntp(server: 'time.cloudflare.com', port: 1230);

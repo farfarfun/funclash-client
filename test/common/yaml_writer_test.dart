@@ -1,4 +1,6 @@
-import 'package:funclash/common/yaml_writer.dart';
+import 'package:funclash/common/task.dart' show encodeYamlTask;
+import '../helpers/yaml_writer.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
@@ -15,6 +17,7 @@ const _awkwardStrings = [
 ];
 
 void main() {
+  setUpAll(initEditorNative);
   test('keeps the layout the Core config has always had', () {
     final text = writeYaml({
       'mixed-port': 7890,
@@ -73,7 +76,7 @@ matrix:
 ''');
   });
 
-  test('reads back every string as the same string, as value or key', () {
+  test('reads back every string as the same string, as value or key', () async {
     final data = {
       'values': _awkwardStrings,
       'keys': {
@@ -83,6 +86,7 @@ matrix:
     };
 
     expect(loadYaml(writeYaml(data)), data);
+    expect(loadYaml(await encodeYamlTask(data)), data);
   });
 
   test('reads back numbers, booleans, nulls and non-string keys', () {
