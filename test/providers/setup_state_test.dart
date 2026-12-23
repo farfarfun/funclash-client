@@ -54,7 +54,9 @@ void main() {
       ),
     );
 
-    final state = await container.read(setupStateProvider(profile.id).future);
+    final state = (await tester.runAsync(
+      () => container.read(setupStateProvider(profile.id).future),
+    ))!;
 
     expect(state.profileType, ProfileType.custom);
     expect(state.profileProviders, {'Sub': subscription.id});
@@ -71,21 +73,23 @@ void main() {
       scriptId: 5,
       matchTarget: 'Proxy',
     );
-    await testDatabase.profilesDao.putAll([profile]);
-    await testDatabase.scriptsDao.put(
-      Script(
-        id: 5,
-        label: 'Script',
-        lastUpdateTime: DateTime(2026),
-      ),
-    );
-    await testDatabase.rulesDao.putRule(
-      Rule.parse('DOMAIN,global.com,DIRECT', id: 10),
-    );
-    await testDatabase.rulesDao.putRule(
-      Rule.parse('DOMAIN,own.com,DIRECT', id: 11),
-      profileId: profile.id,
-    );
+    await tester.runAsync(() async {
+      await testDatabase.profilesDao.putAll([profile]);
+      await testDatabase.scriptsDao.put(
+        Script(
+          id: 5,
+          label: 'Script',
+          lastUpdateTime: DateTime(2026),
+        ),
+      );
+      await testDatabase.rulesDao.putRule(
+        Rule.parse('DOMAIN,global.com,DIRECT', id: 10),
+      );
+      await testDatabase.rulesDao.putRule(
+        Rule.parse('DOMAIN,own.com,DIRECT', id: 11),
+        profileId: profile.id,
+      );
+    });
     final container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -99,7 +103,9 @@ void main() {
       ),
     );
 
-    final state = await container.read(setupStateProvider(profile.id).future);
+    final state = (await tester.runAsync(
+      () => container.read(setupStateProvider(profile.id).future),
+    ))!;
 
     expect(state.script, isNull);
     expect(state.matchTarget, isNull);
@@ -121,15 +127,17 @@ void main() {
       type: ProfileType.custom,
       autoUpdateDuration: Duration.zero,
     );
-    await testDatabase.profilesDao.putAll([
-      profile,
-      other,
-    ]);
-    await testDatabase.customProxiesDao.put(
-      const CustomProxy(id: 30, definition: {'name': 'Home'}),
-    );
-    await testDatabase.proxyDialersDao.set(profile.id, 30, 'Relay');
-    await testDatabase.proxyDialersDao.set(other.id, 30, 'Other');
+    await tester.runAsync(() async {
+      await testDatabase.profilesDao.putAll([
+        profile,
+        other,
+      ]);
+      await testDatabase.customProxiesDao.put(
+        const CustomProxy(id: 30, definition: {'name': 'Home'}),
+      );
+      await testDatabase.proxyDialersDao.set(profile.id, 30, 'Relay');
+      await testDatabase.proxyDialersDao.set(other.id, 30, 'Other');
+    });
     final container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(() => TestProfiles([profile, other])),
@@ -143,7 +151,9 @@ void main() {
       ),
     );
 
-    final state = await container.read(setupStateProvider(profile.id).future);
+    final state = (await tester.runAsync(
+      () => container.read(setupStateProvider(profile.id).future),
+    ))!;
 
     expect(state.proxyDialers, {30: 'Relay'});
   });
