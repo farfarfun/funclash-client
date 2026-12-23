@@ -70,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 276785398;
+  int get rustContentHash => 2118723650;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -204,9 +204,10 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiInitInitApp();
 
-  Future<String?> crateApiProfileParseProfile({required List<int> bytes});
-
-  Future<String?> crateApiProfilePlanProxyImport({required String request});
+  Future<String?> crateApiProfilePlanProxyImport({
+    required List<int> bytes,
+    required String request,
+  });
 
   Future<(PreparedProfile, String)> crateApiProfilePrepareProfile({
     required String request,
@@ -1267,12 +1268,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
-  Future<String?> crateApiProfileParseProfile({required List<int> bytes}) {
+  Future<String?> crateApiProfilePlanProxyImport({
+    required List<int> bytes,
+    required String request,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(bytes, serializer);
+          sse_encode_String(request, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1284,36 +1289,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_opt_String,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiProfileParseProfileConstMeta,
-        argValues: [bytes],
-        apiImpl: this,
-      ),
-    );
-  }
-
-  TaskConstMeta get kCrateApiProfileParseProfileConstMeta =>
-      const TaskConstMeta(debugName: "parse_profile", argNames: ["bytes"]);
-
-  @override
-  Future<String?> crateApiProfilePlanProxyImport({required String request}) {
-    return handler.executeNormal(
-      NormalTask(
-        callFfi: (port_) {
-          final serializer = SseSerializer(generalizedFrbRustBinding);
-          sse_encode_String(request, serializer);
-          pdeCallFfi(
-            generalizedFrbRustBinding,
-            serializer,
-            funcId: 33,
-            port: port_,
-          );
-        },
-        codec: SseCodec(
-          decodeSuccessData: sse_decode_opt_String,
-          decodeErrorData: null,
-        ),
         constMeta: kCrateApiProfilePlanProxyImportConstMeta,
-        argValues: [request],
+        argValues: [bytes, request],
         apiImpl: this,
       ),
     );
@@ -1322,7 +1299,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiProfilePlanProxyImportConstMeta =>
       const TaskConstMeta(
         debugName: "plan_proxy_import",
-        argNames: ["request"],
+        argNames: ["bytes", "request"],
       );
 
   @override
@@ -1337,7 +1314,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 34,
+            funcId: 33,
             port: port_,
           );
         },
@@ -1368,7 +1345,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 35,
+            funcId: 34,
             port: port_,
           );
         },
@@ -1399,7 +1376,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 36,
+            funcId: 35,
             port: port_,
           );
         },

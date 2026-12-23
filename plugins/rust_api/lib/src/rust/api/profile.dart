@@ -17,9 +17,6 @@ Future<(String, Uint8List)?> convertShareLinks({
   reserved: reserved,
 );
 
-Future<String?> parseProfile({required List<int> bytes}) =>
-    RustLib.instance.api.crateApiProfileParseProfile(bytes: bytes);
-
 Future<(PreparedProfile, String)> prepareProfile({required String request}) =>
     RustLib.instance.api.crateApiProfilePrepareProfile(request: request);
 
@@ -31,8 +28,13 @@ Future<List<String>> allocateProxyNames({
   reserved: reserved,
 );
 
-Future<String?> planProxyImport({required String request}) =>
-    RustLib.instance.api.crateApiProfilePlanProxyImport(request: request);
+Future<String?> planProxyImport({
+  required List<int> bytes,
+  required String request,
+}) => RustLib.instance.api.crateApiProfilePlanProxyImport(
+  bytes: bytes,
+  request: request,
+);
 
 Future<Uint32List?> delayOrder({
   required List<int> delays,
