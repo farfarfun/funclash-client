@@ -467,11 +467,11 @@ class SetupAction extends _$SetupAction {
     final isCustom = setupState.profileType == ProfileType.custom;
     Map<String, dynamic> rawConfig = isCustom
         ? {
-            'proxies': appProxiesPayload(
+            'proxies': await compute(_appProxies, (
               setupState.appProxies,
-              dialers: setupState.proxyDialers,
-              groups: setupState.proxyGroups,
-            ),
+              setupState.proxyDialers,
+              setupState.proxyGroups,
+            )),
           }
         : await _core.getConfig(profileId);
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
@@ -787,4 +787,11 @@ class SetupAction extends _$SetupAction {
       realProfile?.dispose?.call();
     }
   }
+}
+
+Future<List<Map<String, dynamic>>> _appProxies(
+  (List<CustomProxy>, Map<int, String>, List<ProxyGroup>) input,
+) async {
+  if (!isRustRuntimeReady) await initRustRuntime();
+  return appProxiesPayload(input.$1, dialers: input.$2, groups: input.$3);
 }

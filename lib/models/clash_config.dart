@@ -835,20 +835,27 @@ abstract class CustomProfileData with _$CustomProfileData {
   }) = _CustomProfileData;
 }
 
-final _namedProxies = Expando<Set<String>>();
+final _directories = Expando<({Set<String> named, Set<String> targets})>();
 
 extension CustomProfileDataExt on CustomProfileData {
-  Set<String> get namedProxies => _namedProxies[this] ??= Set.unmodifiable({
-    for (final group in proxyGroups)
-      for (final name in group.proxies ?? const <String>[])
-        if (proxies.contains(name)) name,
-  });
+  ({Set<String> named, Set<String> targets}) get _directory {
+    final cached = _directories[this];
+    if (cached != null) return cached;
+    final result = jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'graph',
+      'directory': true,
+      'groups': proxyGroups,
+      'targets': ruleTargets.toList(),
+      'proxies': proxies.toList(),
+    }))) as Map;
+    return _directories[this] = (
+      named: Set<String>.unmodifiable(result['named']),
+      targets: Set<String>.unmodifiable(result['targets']),
+    );
+  }
 
-  /// A local proxy reaches the config only when a group names it.
-  bool isRuleTarget(String? name) =>
-      ruleTargets.contains(name) ||
-      name == GroupName.GLOBAL.name ||
-      namedProxies.contains(name);
+  Set<String> get namedProxies => _directory.named;
+  Set<String> get validTargets => _directory.targets;
 }
 
 @freezed

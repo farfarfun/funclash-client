@@ -136,7 +136,7 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
   @override
   Widget build(context) {
     final appLocalizations = context.appLocalizations;
-    final profileData = ref.watch(customProfileDataProvider(_profileId));
+    final ruleIssues = ref.watch(profileRuleIssuesProvider(_profileId));
     return ListEditorPage<Rule, int>(
       title: appLocalizations.rule,
       selectionEnabled: true,
@@ -148,9 +148,7 @@ class _CustomRulesViewState extends ConsumerState<CustomRulesView> {
           (context, ref, rule, index, isEditing, isSelected, onToggleSelected) {
             return RuleItem(
               invalidMessageOf: (target) {
-                final issues = profileData == null
-                    ? const <CustomIssue>[]
-                    : customRuleIssues(target, profileData);
+                final issues = ruleIssues[target.id] ?? const <CustomIssue>[];
                 return issues.isEmpty ? null : issues.getMessage(context);
               },
               isEditing: isEditing,

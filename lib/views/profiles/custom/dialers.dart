@@ -25,22 +25,21 @@ class CustomProxyDialersView extends ConsumerWidget {
           final profileData = ref.watch(customProfileDataProvider(profileId));
           final named = profileData?.namedProxies ?? const <String>{};
           final groups = profileData?.proxyGroups ?? const <ProxyGroup>[];
-          final loopOf = dialerLoopsOf(
+          final blocked = blockedDialers(
             groups,
             proxy: proxy.name,
             dialers: profileData?.dialers ?? const {},
           );
-          bool loops(String target) => loopOf(target).isNotEmpty;
           final nodeTypes = {
             for (final item
                 in ref.watch(customProxiesProvider).value ??
                     const <CustomProxy>[])
-              if (named.contains(item.name) && !loops(item.name))
+              if (named.contains(item.name) && !blocked.contains(item.name))
                 item.name: item.type,
           };
           final groupTypes = {
             for (final group in groups)
-              if (!loops(group.name)) group.name: group.type.name,
+              if (!blocked.contains(group.name)) group.name: group.type.name,
           };
           return SelectionSheet<String>(
             title: appLocalizations.dialerProxy,
