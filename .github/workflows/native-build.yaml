@@ -45,6 +45,7 @@ jobs:
           retention-days: 1
           if-no-files-found: error
   package:
+    environment: ${{ startsWith(matrix.target, 'macos-') && 'engine-macos' || '' }}
     if: >-
       github.repository == 'farfarfun/funclash-client' && inputs.platform != 'pub-locks' &&
       (github.ref == 'refs/heads/master' ||
@@ -103,7 +104,7 @@ jobs:
       - name: Fetch the pinned engine for packaging
         if: matrix.target != 'checks'
         env:
-          ARCHIVE: ${{ secrets.FUNROUTE_SOURCE_URL }}
+          ARCHIVE: ${{ startsWith(matrix.target, 'macos-') && secrets.FUNROUTE_MAC_URL || secrets.FUNROUTE_SOURCE_URL }}
         run: |
           engine=$(git rev-parse HEAD:apps/funroute)
           [[ $ARCHIVE == "https://codeload.github.com/farfarfun/funroute/legacy.tar.gz/$engine?"* ]]
