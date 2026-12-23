@@ -1,65 +1,133 @@
 part of '../action.dart';
 
+Object? _updatePlan(String action, Map<String, Object?> fields) =>
+    jsonDecode(profileDecision(
+      request: jsonEncode({'op': 'update', 'action': action, ...fields}),
+    ));
+
+bool _refreshDue({
+  required bool enabled,
+  required bool remote,
+  required DateTime? updated,
+  required Duration interval,
+}) => _updatePlan('due', {
+  'enabled': enabled,
+  'remote': remote,
+  'updated': updated?.microsecondsSinceEpoch,
+  'interval': interval.inMicroseconds,
+  'now': DateTime.now().microsecondsSinceEpoch,
+}) as bool;
+
+Map<String, Object?> _revision(Profile p) => {
+  'id': p.id,
+  'kind': p.type.name,
+  'url': p.url,
+  'key': p.ageSecretKey,
+  'label': p.label,
+  'updated': p.lastUpdateDate?.microsecondsSinceEpoch,
+  'quota': p.subscriptionInfo,
+};
+
+Future<Map<String, int?>?> _profileStat(String path) async {
+  final stat = await readPathStat(path);
+  return stat == null ? null : {
+    'size': stat.size,
+    'modified': stat.lastModified?.microsecondsSinceEpoch,
+  };
+}
+
+class _SupersededRefresh implements Exception {
+  const _SupersededRefresh();
+}
+
 @Riverpod(keepAlive: true)
 class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
-  final _updates = <int, Object>{};
   final _fileWrites = SerialTaskScheduler();
-  final _history = <int, ({
-    Profile old,
-    DateTime? updated,
-    Uint8List bytes,
-    ({int size, DateTime? lastModified}) stat,
-  })>{};
+  SubscriptionUpdates? _updates;
 
-  void clearRollbackHistory() => _history.clear();
-
-  bool canRollback(Profile profile) {
-    final entry = _history[profile.id];
-    return entry != null && profile.type == ProfileType.url &&
-        entry.updated == profile.lastUpdateDate &&
-        entry.old.url == profile.url &&
-        entry.old.ageSecretKey == profile.ageSecretKey;
+  @override
+  void build() {
+    ref.onDispose(clearRollbackHistory);
   }
+
+  void clearRollbackHistory() {
+    _updates?.dispose();
+    _updates = null;
+  }
+
+  Object? _step(String action, int id, {
+    Profile? profile,
+    int? ticket,
+    Map<String, Object?> extra = const {},
+  }) {
+    final updates = _updates;
+    if (updates == null) return null;
+    return jsonDecode(updates.step(request: jsonEncode({
+      'action': action,
+      'id': id,
+      if (ticket != null) 'ticket': ticket,
+      if (profile != null) 'profile': _revision(profile),
+      ...extra,
+    })));
+  }
+
+  bool canRollback(Profile profile) =>
+      _step('undo', profile.id, profile: profile) != null;
 
   Future<void> rollback(Profile profile) => _fileWrites.run(() async {
     final id = profile.id;
-    final entry = _history[id];
-    bool valid() {
-      if (!ref.mounted || _updates.containsKey(id)) return false;
-      final latest = ref.read(profilesProvider).getProfile(id);
-      return latest != null && _history[id] == entry &&
-          canRollback(latest) && canRollback(profile);
+    final updates = _updates;
+    if (updates == null || !canRollback(profile)) {
+      throw StateError('History unavailable');
     }
-    if (entry == null || !valid()) throw StateError('History unavailable');
     final path = await profile.path;
     await writePathAtomically(path, (temp) async {
-      await safeWritePathAsBytes(temp, entry.bytes, flush: true);
+      if (!identical(updates, _updates)) throw StateError('History unavailable');
+      await updates.stagePrevious(request: jsonEncode(_revision(profile)), path: temp);
       final error = await _core.validateConfig(temp);
       if (error.isNotEmpty) throw Exception(error);
-      if (await readPathStat(path) != entry.stat || !valid()) {
+      final stat = await _profileStat(path);
+      if (!ref.mounted || !identical(updates, _updates) ||
+          _step('undo', id, profile: ref.read(profilesProvider).getProfile(id),
+              extra: {'stat': stat}) == null) {
         throw StateError('Subscription changed');
       }
     });
-    _history.remove(id);
-    if (!ref.mounted) return;
+    if (!ref.mounted || !identical(updates, _updates)) return;
     final latest = ref.read(profilesProvider).getProfile(id);
-    if (latest == null || latest.url != profile.url) return;
-    ref.read(profilesProvider.notifier).put(latest.copyWith(
-      lastUpdateDate: entry.old.lastUpdateDate,
-      subscriptionInfo: entry.old.subscriptionInfo,
-    ));
-    if (ref.read(currentProfileIdProvider) == id) {
-      ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
-    } else {
-      final label = ref.read(profilesProvider.notifier).labeled(latest).realLabel;
-      await ref.read(clashProvidersActionProvider.notifier)
-          .applyIfReferenced(ProviderKind.proxy, {label}, force: true);
+    final data = _step('restored', id, profile: latest);
+    if (latest != null && data is Map<String, dynamic>) {
+      await _saveRefresh(latest, data, apply: true);
     }
   });
 
-  @override
-  void build() {}
+  Future<void> _saveRefresh(
+    Profile profile,
+    Map<String, dynamic> data, {
+    required bool apply,
+  }) async {
+    final updated = data['updated'] as int?;
+    final quota = data['quota'] as Map<String, dynamic>?;
+    final saved = profile.copyWith(
+      label: data['label'] as String? ?? profile.label,
+      lastUpdateDate: updated == null ? null : DateTime.fromMicrosecondsSinceEpoch(updated),
+      subscriptionInfo: quota == null ? null : SubscriptionInfo.fromJson(quota),
+    );
+    final profiles = ref.read(profilesProvider.notifier);
+    profiles.put(saved);
+    switch (_updatePlan('apply', {
+      'id': saved.id,
+      'active': ref.read(currentProfileIdProvider),
+      'apply': apply,
+    })) {
+      case 'reload':
+        ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+      case 'references':
+        await ref.read(clashProvidersActionProvider.notifier)
+            .applyIfReferenced(ProviderKind.proxy, {profiles.labeled(saved).realLabel}, force: true);
+    }
+  }
 
   Future<int> _nextId() async =>
       system.isWeb ? await panelCoreClient.nextProfileId() : snowflake.id;
@@ -67,7 +135,11 @@ class ProfilesAction extends _$ProfilesAction {
   Future<void> activateProfile(int id) async {
     if (system.isWeb) {
       await panelCoreClient.activateProfile(id);
-    } else {
+    } else if (_updatePlan('activate', {
+      'id': id,
+      'active': ref.read(currentProfileIdProvider),
+      'exists': ref.read(profilesProvider).getProfile(id) != null,
+    }) == true) {
       ref.read(currentProfileIdProvider.notifier).value = id;
     }
   }
@@ -85,23 +157,22 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<void> deleteProfile(int id) async {
-    _updates.remove(id);
-    _history.remove(id);
+    _step('delete', id);
     await _fileWrites.run(() async {
       await ref.read(profilesProvider.notifier).del(id);
       await safeDeletePath(await appPath.getProfilePath(id.toString()));
     });
     await clearEffect(id);
-    final currentProfileId = ref.read(currentProfileIdProvider);
-    if (currentProfileId == id) {
-      final profiles = ref.read(profilesProvider);
-      if (profiles.isNotEmpty) {
-        final updateId = profiles.first.id;
-        ref.read(currentProfileIdProvider.notifier).value = updateId;
-      } else {
-        ref.read(currentProfileIdProvider.notifier).value = null;
-        unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
-      }
+    final plan = _updatePlan('remove', {
+      'id': id,
+      'active': ref.read(currentProfileIdProvider),
+      'first': ref.read(profilesProvider).firstOrNull?.id,
+    }) as Map<String, dynamic>;
+    if (plan['change'] == true) {
+      ref.read(currentProfileIdProvider.notifier).value = plan['next'] as int?;
+    }
+    if (plan['stop'] == true) {
+      unawaited(ref.read(setupActionProvider.notifier).setRunning(false));
     }
   }
 
@@ -113,13 +184,12 @@ class ProfilesAction extends _$ProfilesAction {
     for (final id in ref.read(profilesProvider).map((profile) => profile.id)) {
       final profile = ref.read(profilesProvider).getProfile(id);
       if (profile == null) continue;
-      if (!profile.autoUpdate) continue;
-      final isNotNeedUpdate = profile.lastUpdateDate
-          ?.add(profile.autoUpdateDuration)
-          .isBeforeNow;
-      if (isNotNeedUpdate == false || profile.type != ProfileType.url) {
-        continue;
-      }
+      if (!_refreshDue(
+        enabled: profile.autoUpdate,
+        remote: profile.type == ProfileType.url,
+        updated: profile.lastUpdateDate,
+        interval: profile.autoUpdateDuration,
+      )) continue;
       try {
         await updateProfile(profile);
       } catch (e) {
@@ -207,26 +277,27 @@ class ProfilesAction extends _$ProfilesAction {
     bool showLoading = false,
     bool apply = true,
   }) async {
-    if (ref.read(profilesProvider).getProfile(profile.id) == null) return;
-    final update = Object();
-    _updates[profile.id] = update;
+    final id = profile.id;
+    if (ref.read(profilesProvider).getProfile(id) == null) return;
+    final updates = system.isWeb ? null : (_updates ??= SubscriptionUpdates.create());
+    final ticket = _step('begin', id, profile: profile) as int?;
+    final operation = showLoading
+        ? ref.read(updatingKeysProvider.notifier).start(profile.updatingKey)
+        : null;
     Profile? current() {
-      if (!ref.mounted || !identical(_updates[profile.id], update)) return null;
-      final latest = ref.read(profilesProvider).getProfile(profile.id);
-      return latest?.url == profile.url &&
-              latest?.ageSecretKey == profile.ageSecretKey &&
-              latest?.type == profile.type &&
-              latest?.lastUpdateDate == profile.lastUpdateDate
+      if (!ref.mounted || !identical(updates, _updates)) return null;
+      final latest = ref.read(profilesProvider).getProfile(id);
+      return _step('check', id, ticket: ticket, profile: latest) == true
           ? latest
           : null;
     }
 
-    final operation = showLoading
-        ? ref.read(updatingKeysProvider.notifier).start(profile.updatingKey)
-        : null;
     try {
+      if (updates == null || ticket == null) {
+        await panelCoreClient.updateSubscription(id);
+        return;
+      }
       ref.read(profilesProvider.notifier).put(profile);
-      Profile? saved;
       await profile.update(
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
@@ -234,62 +305,30 @@ class ProfilesAction extends _$ProfilesAction {
         commit: (updated, stagedPath) => _fileWrites.run(() async {
           final path = await profile.path;
           if (current() == null) return;
-          Uint8List? bytes;
-          if (system.isWeb) {
-            await safeCopyPath(stagedPath, path);
-          } else {
-            final stat = await readPathStat(path);
-            if (stat != null && stat.size > 0 && stat.size <= 2 * 1024 * 1024) {
-              bytes = await readPathAsBytesOrNull(path);
-            }
-            if (current() == null) return;
-            await writePathAtomically(path, (temp) => safeCopyPath(stagedPath, temp));
-          }
-          final written = bytes == null ? null : await readPathStat(path);
+          await updates.capture(ticket: ticket, path: path);
+          if (current() == null) return;
+          await writePathAtomically(path, (temp) async {
+            await safeCopyPath(stagedPath, temp);
+            if (current() == null) throw const _SupersededRefresh();
+          });
+          final stat = await _profileStat(path);
           final latest = current();
           if (latest == null) return;
-          saved = latest.copyWith(
-            label: latest.label == profile.label ? updated.label : latest.label,
-            subscriptionInfo: updated.subscriptionInfo,
-            lastUpdateDate: updated.lastUpdateDate,
-          );
-          _history.remove(profile.id);
-          if (bytes != null && written != null && written.lastModified != null) {
-            if (_history.length == 8) _history.remove(_history.keys.first);
-            _history[profile.id] = (
-              old: latest, updated: updated.lastUpdateDate, bytes: bytes, stat: written,
-            );
+          final data = _step('commit', id, ticket: ticket, profile: latest, extra: {
+            'stat': stat,
+            'label': updated.label,
+            'updated': updated.lastUpdateDate!.microsecondsSinceEpoch,
+            'quota': updated.subscriptionInfo,
+          });
+          if (data is Map<String, dynamic>) {
+            await _saveRefresh(latest, data, apply: apply);
           }
-          ref.read(profilesProvider.notifier).put(saved!);
         }),
       );
-      if (saved == null ||
-          !apply ||
-          !ref.mounted ||
-          !identical(_updates[profile.id], update)) {
-        return;
-      }
-      if (profile.id == ref.read(currentProfileIdProvider)) {
-        ref
-            .read(setupActionProvider.notifier)
-            .applyProfileDebounce(silence: true);
-      } else {
-        final label = ref
-            .read(profilesProvider.notifier)
-            .labeled(saved!)
-            .realLabel;
-        unawaited(
-          ref.read(clashProvidersActionProvider.notifier).applyIfReferenced(
-            ProviderKind.proxy,
-            {label},
-            force: true,
-          ),
-        );
-      }
+    } on _SupersededRefresh {
+      return;
     } finally {
-      if (identical(_updates[profile.id], update)) {
-        _updates.remove(profile.id);
-      }
+      if (identical(updates, _updates)) _step('end', id, ticket: ticket);
       if (operation != null && ref.mounted) {
         ref
             .read(updatingKeysProvider.notifier)

@@ -132,7 +132,7 @@ jobs:
             test/common/{boot_record,color,desktop_startup,fixed,font,iterable,log_payload,shape,yaml_writer}_test.dart \
             test/widgets/{animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
-            test/providers/{state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
+            test/providers/{action,state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/views/connections_test.dart \
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \

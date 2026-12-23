@@ -57,6 +57,9 @@ Future<String> processProfileRequest({required String request}) =>
 String routeDecision({required String request}) =>
     RustLib.instance.api.crateApiProfileRouteDecision(request: request);
 
+String profileDecision({required String request}) =>
+    RustLib.instance.api.crateApiProfileProfileDecision(request: request);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LogSummary>>
 abstract class LogSummary implements RustOpaqueInterface {
   void append({required List<(String, String)> entries});
@@ -75,4 +78,19 @@ abstract class PreparedProfile implements RustOpaqueInterface {
   Future<String> preview();
 
   Future<void> writeTo({required String path});
+}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SubscriptionUpdates>>
+abstract class SubscriptionUpdates implements RustOpaqueInterface {
+  Future<void> capture({required int ticket, required String path});
+
+  static SubscriptionUpdates create() =>
+      RustLib.instance.api.crateApiProfileSubscriptionUpdatesCreate();
+
+  static Future<SubscriptionUpdates> default_() =>
+      RustLib.instance.api.crateApiProfileSubscriptionUpdatesDefault();
+
+  Future<void> stagePrevious({required String request, required String path});
+
+  String step({required String request});
 }

@@ -20,6 +20,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.root);
@@ -55,6 +56,7 @@ class _Setup extends SetupAction {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory directory;
   late HttpOverrides? previousOverrides;
@@ -158,6 +160,31 @@ void main() {
     expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
     expect(container.read(profilesProvider).single.label, 'Renamed');
     await expectLater(action().rollback(saved), throwsStateError);
+  });
+
+  test('restore cancels the pending download even when the profile id survives', () async {
+    final pending = action().updateProfile(profile);
+    final request = await nextRequest();
+    action().clearRollbackHistory();
+    await safeWritePathAsString(await profile.path, 'restored');
+    await answer(request, 'stale');
+    await pending;
+    expect(await readPathAsStringOrEmpty(await profile.path), 'restored');
+    expect(container.read(profilesProvider).single, profile);
+    expect(action().canRollback(profile), isFalse);
+  });
+
+  test('rollback refuses to overwrite a file edited outside the app', () async {
+    final path = await profile.path;
+    await safeWritePathAsString(path, 'original');
+    final pending = action().updateProfile(profile);
+    await answer(await nextRequest(), 'current');
+    await pending;
+    final saved = container.read(profilesProvider).single;
+    await safeWritePathAsString(path, 'different content');
+    await expectLater(action().rollback(saved), throwsStateError);
+    expect(await readPathAsStringOrEmpty(path), 'different content');
+    expect(container.read(profilesProvider).single, saved);
   });
 
   for (final failure in ['empty', 'invalid', 'timeout']) {

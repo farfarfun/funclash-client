@@ -63,3 +63,15 @@ Future<String> summarizeLogRows(Iterable<(String, String)> rows) =>
       'op': 'logSummary',
       'rows': [for (final (minute, level) in rows) [minute, level]],
     }));
+
+String profileDecision({required String request}) =>
+    throw UnsupportedError('profile decisions belong to the host');
+
+abstract interface class SubscriptionUpdates {
+  static SubscriptionUpdates create() =>
+      throw UnsupportedError('subscriptions belong to the host');
+  String step({required String request});
+  Future<void> capture({required int ticket, required String path});
+  Future<void> stagePrevious({required String request, required String path});
+  void dispose();
+}
