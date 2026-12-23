@@ -1,5 +1,4 @@
 import 'package:funclash/common/common.dart';
-import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/providers/ip_quality.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

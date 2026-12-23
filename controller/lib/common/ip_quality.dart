@@ -12,7 +12,9 @@ typedef IpQualityFailure = ({
 });
 
 class IpQualityLookupException implements Exception {
-  const IpQualityLookupException(this.failures);
+  const IpQualityLookupException(this.failures, {this.retryAfter = Duration.zero});
+
+  final Duration retryAfter;
 
   final List<IpQualityFailure> failures;
 }
@@ -34,5 +36,5 @@ Future<IpQuality> lookupIpQuality(
         source: IpQualitySource.values.byName(item['source'] as String),
         status: IpQualitySourceStatus.values.byName(item['status'] as String),
       ),
-  ]);
+  ], retryAfter: Duration(seconds: result['retryAfterSeconds'] as int));
 }

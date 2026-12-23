@@ -12,7 +12,7 @@ part 'generated/ip_quality.g.dart';
 Duration? _noRetry(int retryCount, Object error) => null;
 
 @Riverpod(keepAlive: true)
-Duration ipQualityFailureCooldown(Ref ref) => const Duration(minutes: 5);
+Duration? ipQualityFailureCooldown(Ref ref) => null;
 
 @Riverpod(retry: _noRetry)
 Future<IpQuality> ipQuality(Ref ref, String ip) async {
@@ -31,12 +31,15 @@ Future<IpQuality> ipQuality(Ref ref, String ip) async {
       rethrow;
     }
     commonPrint.log(
-      'ip quality lookup failed for $ip: '
+      'ip quality lookup failed: '
       '${error.failures.map((f) => '${f.source.label} ${f.status.name}').join(', ')}',
       logLevel: LogLevel.warning,
     );
     final link = ref.keepAlive();
-    final timer = Timer(ref.read(ipQualityFailureCooldownProvider), link.close);
+    final timer = Timer(
+      ref.read(ipQualityFailureCooldownProvider) ?? error.retryAfter,
+      link.close,
+    );
     ref.onDispose(timer.cancel);
     rethrow;
   }

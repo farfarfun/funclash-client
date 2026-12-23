@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 252cf00a1e42c77506b9ee0574103f250668b4bd
+          ref: 32e2661f9f20eecc4e603d9469b15d04f6a29229
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 252cf00a1e42c77506b9ee0574103f250668b4bd
+          ref: 32e2661f9f20eecc4e603d9469b15d04f6a29229
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
