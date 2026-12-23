@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 27bdd5f14559f1d6513de030c78f84c7d826601d
+          ref: 4218347f5c28806b6b59630f4a0e9edeb1e7143c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 27bdd5f14559f1d6513de030c78f84c7d826601d
+          ref: 4218347f5c28806b6b59630f4a0e9edeb1e7143c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -91,7 +91,7 @@ jobs:
       - name: Check for changed Rust bridge declarations
         id: bridge
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- plugins/rust_api/rust/src/api plugins/rust_api/flutter_rust_bridge.yaml; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || ! -f plugins/rust_api/lib/src/rust/api/storage.dart ]] || ! git diff --quiet HEAD^ HEAD -- plugins/rust_api/rust/src/api plugins/rust_api/flutter_rust_bridge.yaml; then
             echo "generate=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Generate Flutter Rust Bridge bindings

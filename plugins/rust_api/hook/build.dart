@@ -14,13 +14,15 @@ void main(List<String> args) async {
       stdout.writeln('Skipping the Rust build: the target takes no code asset');
       return;
     }
-    final profile = input.packageRoot.resolve('../../../funclash-api/profile/');
-    output.dependencies.addAll([
-      profile.resolve('Cargo.toml'),
-      for (final file in Directory.fromUri(profile.resolve('src/'))
-          .listSync(recursive: true, followLinks: false))
-        if (file.path.endsWith('.rs')) file.uri,
-    ]);
+    for (final package in ['profile', 'storage']) {
+      final crate = input.packageRoot.resolve('../../../funclash-api/$package/');
+      output.dependencies.addAll([
+        crate.resolve('Cargo.toml'),
+        for (final file in Directory.fromUri(crate.resolve('src/'))
+            .listSync(recursive: true, followLinks: false))
+          if (file is File) file.uri,
+      ]);
+    }
     await FlutterRustBridgeNativeAssetsBuilder(
       cratePath: 'rust',
       extraCargoEnvironmentVariables: _bindgenEnvironment(input),
