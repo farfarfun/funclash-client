@@ -51,15 +51,8 @@ Future<String?> planProxyImport({
   request: request,
 );
 
-Future<Uint32List?> delayOrder({
-  required List<int> delays,
-  required List<int> groups,
-  required List<int> sizes,
-}) => RustLib.instance.api.crateApiProfileDelayOrder(
-  delays: delays,
-  groups: groups,
-  sizes: sizes,
-);
+Future<String> planProxyGroups({required String request}) =>
+    RustLib.instance.api.crateApiProfilePlanProxyGroups(request: request);
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LogSummary>>
 abstract class LogSummary implements RustOpaqueInterface {
