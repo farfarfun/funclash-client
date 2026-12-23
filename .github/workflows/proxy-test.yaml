@@ -127,6 +127,7 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos
           if grep -R -E "^(import|export) 'package:funclash/" controller/lib --include='*.dart'; then exit 1; fi
+          export FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$PWD/build/native_assets/linux"
           flutter test --no-pub --reporter expanded \
             test/common/{boot_record,color,desktop_startup,fixed,font,iterable,log_payload,shape,yaml_writer}_test.dart \
             test/widgets/{animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \

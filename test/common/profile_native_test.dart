@@ -125,10 +125,10 @@ void main() {
     addTearDown(output.dispose!);
     await output.write(file.path);
     expect(output.md5, file.readAsStringSync().toMd5());
-    expect(
-      (loadYaml(file.readAsStringSync()) as YamlMap)['rules'],
-      multiline.rawConfig['rules'],
-    );
+    final stored = (loadYaml(file.readAsStringSync()) as YamlMap)['rules']
+        as YamlList;
+    expect(stored.first, 'IP-CIDR,10.0.0.0/8,Proxy,src,no-resolve');
+    expect(stored.skip(multiline.addedRules.length), multiline.rawConfig['rules']);
     expect(
       file.readAsStringSync(),
       (await makeRealProfileTask(multiline)).yaml,
