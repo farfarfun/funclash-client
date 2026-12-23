@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute, visibleForTesting;
 import 'package:funclash/common/common.dart';
@@ -74,7 +75,7 @@ class Database {
 
   Future<String> _read(_Row request) => _serial(() async {
     final store = await _store;
-    final encoded = request['op'] == 'preview'
+    final encoded = request['op'] == 'preview' || request['op'] == 'previewCustom'
         ? await compute(_encodeRequest, request)
         : jsonEncode(request);
     return store.request(request: encoded);
@@ -168,6 +169,24 @@ class Database {
     if (authorized?.call() == false) throw StateError('Session revoked');
     await store.request(request: encoded);
   });
+
+  Future<Map<String, dynamic>?> previewCustom(
+    int id, Uint8List bytes, Map<String, Object> capabilities,
+  ) async => jsonDecode(await _read({
+    'op': 'previewCustom', 'id': id,
+    'data': await compute(base64Encode, bytes),
+    'capabilities': capabilities,
+  }));
+
+  Future<List<({int id, String kind, String label})>> importCustom(
+    int id, int token,
+  ) async {
+    final result = await _write({'op': 'importCustom', 'id': id, 'token': token});
+    return [
+      for (final job in result as List)
+        (id: job['id'] as int, kind: job['kind'] as String, label: job['label'] as String),
+    ];
+  }
 
   Future<int> beginRefresh(Profile profile) async => jsonDecode(await _read({
     'op': 'beginRefresh',

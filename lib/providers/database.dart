@@ -270,6 +270,11 @@ class Profiles extends _$Profiles {
     ];
   }));
 
+  Future<void> reload() => _serial(() async {
+    final rows = await database.profilesDao.query().get();
+    if (ref.mounted && _writes.admit()) state = rows;
+  });
+
   Future<RefreshResult?> refresh(
     Future<RefreshResult?> Function() commit,
   ) async {

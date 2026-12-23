@@ -38,9 +38,6 @@ final class CustomImportException implements Exception {
 /// name, server and credentials as that proxy, and any other name the app
 /// already uses takes a free one, with every reference to it following.
 /// A name the config repeats keeps its references on its first holder.
-///
-/// Groups and rules carry id 0, since snowflake ids made on another isolate
-/// can repeat the UI isolate's.
 class CustomProfileImport {
   final List<ImportedProvider> proxyProviders;
   final List<ImportedProvider> ruleProviders;
@@ -61,6 +58,17 @@ class CustomProfileImport {
   });
 }
 
+Map<String, Object> customImportCapabilities() => {
+  'reserved': reservedCustomProxyNames.toList(),
+  'actions': [for (final action in RuleAction.values) action.value],
+  'overrides': {
+    'dns': [for (final key in DnsOverrideKey.values) key.path],
+    'ntp': [for (final key in NtpOverrideKey.values) key.path],
+    'sniffer': [for (final key in SnifferOverrideKey.values) key.path],
+    'tun': [for (final key in TunOverrideKey.values) key.path],
+  },
+};
+
 Future<CustomProfileImport> readCustomProfileImport(
   ({Uint8List bytes, CustomImportApp app}) input,
 ) async {
@@ -76,14 +84,7 @@ Future<CustomProfileImport> readCustomProfileImport(
       ),
       'proxies': app.proxies,
       'groupNames': app.groupNames.toList(),
-      'reserved': reservedCustomProxyNames.toList(),
-      'actions': [for (final action in RuleAction.values) action.value],
-      'overrides': {
-        'dns': [for (final key in DnsOverrideKey.values) key.path],
-        'ntp': [for (final key in NtpOverrideKey.values) key.path],
-        'sniffer': [for (final key in SnifferOverrideKey.values) key.path],
-        'tun': [for (final key in TunOverrideKey.values) key.path],
-      },
+      ...customImportCapabilities(),
     }),
   );
   if (response == null) {

@@ -9,6 +9,8 @@ import 'package:funclash/remote/panel_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/store_fixture.dart';
+
 const _sharedState = SharedState(
   stopTip: 'stop',
   startTip: 'start',
@@ -18,8 +20,6 @@ const _sharedState = SharedState(
   onlyStatisticsProxy: true,
   crashlytics: false,
 );
-
-import '../helpers/store_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

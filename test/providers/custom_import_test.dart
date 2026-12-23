@@ -21,7 +21,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 import 'package:yaml/yaml.dart';
 
-import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
 Future<CustomProfileImport> _nativeImport(
@@ -744,7 +743,7 @@ tun:
       AppPath.temporaryDirectory = () async => home.path;
       AppPath.cacheDirectory = () async => home.path;
       AppPath.downloadDirectory = () async => home.path;
-      testDatabase = db.Database(':memory:');
+      testDatabase = db.Database('${home.path}/database.sqlite');
       db.database = testDatabase;
       await testDatabase.profilesDao.put(custom);
       await testDatabase.customProxiesDao.put(hongKong.copyWith(order: 'a0'));
@@ -782,17 +781,18 @@ tun:
       );
       container = ProviderContainer(
         overrides: [
-          profilesProvider.overrideWith(() => TestProfiles([custom])),
           coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
         ],
       );
       globalState.container = container;
       container
+        ..listen(profilesProvider, (_, _) {})
         ..listen(customProxiesProvider, (_, _) {})
         ..listen(clashProvidersProvider, (_, _) {})
         ..listen(proxyGroupsProvider(profileId), (_, _) {})
         ..listen(profileRulesProvider(profileId), (_, _) {})
         ..listen(proxyDialersProvider(profileId), (_, _) {});
+      await container.read(profilesStreamProvider.future);
       await pumpEventQueue();
     });
 
@@ -907,6 +907,17 @@ proxy-groups:
           target: 'Relay',
         ),
       ]);
+    });
+
+    test('rejects loops before replacing the existing profile', () async {
+      final action = container.read(profilesActionProvider.notifier);
+      await expectLater(
+        action.readCustomImport(profileId, utf8.encode(
+          'proxy-groups: [{name: A, type: select, proxies: [A]}]',
+        )),
+        throwsA(isA<MessageException>()),
+      );
+      expect((await testDatabase.proxyGroupsDao.query(profileId).get()).single.name, 'Old');
     });
 
     test('reports what it cannot read in the app language', () async {

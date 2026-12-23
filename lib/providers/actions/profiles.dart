@@ -324,126 +324,46 @@ class ProfilesAction extends _$ProfilesAction {
         .put(profile.copyWith(lastUpdateDate: DateTime.now()));
   }
 
-  Future<CustomProfileImport> readCustomImport(
-    int profileId,
-    Uint8List bytes,
-  ) async {
-    final profiles = ref.read(profilesProvider);
-    final (ruleProviders, proxies, groupNames) = await (
-      database.clashProvidersDao.query().get(),
-      database.customProxiesDao.query().get(),
-      database.proxyGroupsDao.names(except: profileId).get(),
-    ).wait;
-    final CustomImportApp app = (
-      profileLabels: {
-        for (final profile in profiles) ...[profile.label, profile.realLabel],
-      },
-      profileSources: {
-        for (final profile in profiles)
-          if (profile.type == ProfileType.url)
-            (url: profile.url, ageSecretKey: profile.ageSecretKey):
-                profile.realLabel,
-      },
-      ruleProviderLabels: {
-        for (final provider in ruleProviders) provider.label,
-      },
-      ruleProviderSources: {
-        for (final provider in ruleProviders)
-          if (provider.isRemote)
-            (url: provider.url, ageSecretKey: ''): provider.label,
-      },
-      proxies: [for (final proxy in proxies) proxy.definition],
-      groupNames: groupNames.toSet(),
+  Future<int> readCustomImport(int profileId, Uint8List bytes) async {
+    await ref.read(profilesProvider.notifier).pendingWrites;
+    final result = await database.previewCustom(
+      profileId, bytes, customImportCapabilities(),
     );
-    try {
-      return await compute(readCustomProfileImport, (bytes: bytes, app: app));
-    } on CustomImportException catch (error) {
-      final appLocalizations = currentAppLocalizations;
-      throw MessageException(switch (error.issue) {
-        CustomImportIssue.unreadable => appLocalizations.importConfigInvalid,
-        CustomImportIssue.ruleType => appLocalizations.failedItem(
-          error.item,
-          appLocalizations.ruleTextInvalid,
-        ),
-        CustomImportIssue.entry => appLocalizations.failedItem(
-          error.item,
-          error.detail,
-        ),
-      });
+    if (result?['token'] case final int token) return token;
+    final messages = currentAppLocalizations;
+    if (result?['invalidRule'] case final String line) {
+      throw MessageException(messages.failedItem(line, messages.ruleTextInvalid));
     }
+    if (result?['invalidGroup'] case final String group) {
+      throw MessageException(messages.failedItem(group, messages.importConfigInvalid));
+    }
+    throw MessageException(messages.importConfigInvalid);
   }
 
-  /// [config] replaces what [profileId] holds. The providers it adds are saved
-  /// before the groups and rules naming them, and loaded afterwards; the
-  /// future completes once they have loaded.
-  Future<void> importCustomProfile(
-    int profileId,
-    CustomProfileImport config,
-  ) async {
-    final profiles = ref.read(profilesProvider.notifier);
-    final clashProviders = ref.read(clashProvidersProvider.notifier);
-    final loads = <({String label, Future<void> Function() load})>[];
-    for (final (:label, :url, :ageSecretKey, :content)
-        in config.proxyProviders) {
-      final profile = Profile.normal(
-        id: snowflake.id,
-        label: label,
-        url: url,
-      ).copyWith(ageSecretKey: ageSecretKey);
-      profiles.put(profile);
-      loads.add((
-        label: label,
-        load: url.isNotEmpty
-            ? () => updateProfile(profile, showLoading: true)
-            : () async => profiles.put(
-                await profile.saveFile(
-                  utf8.encode(content),
-                  validate: (path, key) => _core.validateProfile(path, key),
-                ),
-              ),
-      ));
-    }
-    for (final (:label, :url, ageSecretKey: _, :content)
-        in config.ruleProviders) {
-      final provider = ClashProvider.create(label: label, url: url);
-      await clashProviders.put(provider);
-      loads.add((
-        label: label,
-        load: url.isNotEmpty
-            ? () => ref
-                  .read(resourcesActionProvider.notifier)
-                  .updateRuleProvider(provider)
-            : () => ref
-                  .read(clashProvidersActionProvider.notifier)
-                  .putProvider(provider, content: utf8.encode(content)),
-      ));
-    }
-    final customProxies = ref.read(customProxiesProvider.notifier);
-    customProxies.putAll([
-      for (final definition in config.proxies)
-        CustomProxy.fromDefinition(definition),
-    ]);
-    final proxyIds = {
-      for (final proxy in customProxies.value) proxy.name: proxy.id,
-    };
-    ref.read(proxyGroupsProvider(profileId).notifier).setAll([
-      for (final group in config.proxyGroups) group.copyWith(id: snowflake.id),
-    ]);
-    ref.read(profileRulesProvider(profileId).notifier).setAll([
-      for (final rule in config.rules) rule.copyWith(id: snowflake.id),
-    ]);
-    ref.read(proxyDialersProvider(profileId).notifier).setAll({
-      for (final MapEntry(:key, :value) in config.dialers.entries)
-        ?proxyIds[key]: value,
-    });
-    profiles.updateProfile(
-      profileId,
-      (profile) => profile.copyWith(overrides: config.overrides),
-    );
-    return globalState.batchRun(
-      loads,
-      (item) => item.load(),
-      label: (item) => item.label,
+  Future<void> importCustomProfile(int profileId, int token) async {
+    final jobs = await database.importCustom(profileId, token);
+    if (!ref.mounted) return;
+    await ref.read(profilesProvider.notifier).reload();
+    await globalState.batchRun(
+      jobs,
+      (job) async {
+        if (!ref.mounted) return;
+        if (job.kind == 'subscription') {
+          final profile = ref.read(profilesProvider).getProfile(job.id);
+          if (profile != null) await updateProfile(profile, showLoading: true);
+          return;
+        }
+        final provider = await database.clashProvidersDao.get(job.id);
+        if (provider == null || !ref.mounted) return;
+        if (job.kind == 'downloadRule') {
+          await ref.read(resourcesActionProvider.notifier).updateRuleProvider(provider);
+        } else if (job.kind == 'compileRule') {
+          await ref.read(clashProvidersActionProvider.notifier).putProvider(
+            provider, previous: provider, content: await readPathAsBytes(await provider.path),
+          );
+        }
+      },
+      label: (job) => job.label,
       concurrency: maxConcurrentImports,
       tag: null,
     );
