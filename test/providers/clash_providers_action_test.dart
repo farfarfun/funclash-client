@@ -19,6 +19,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
@@ -35,6 +36,7 @@ class _RecordingSetupAction extends SetupAction {
 
 /// Only a change the current custom profile can see is worth a reapply.
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const profileId = 1;

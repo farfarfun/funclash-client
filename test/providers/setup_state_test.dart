@@ -9,8 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
+  setUpAll(initEditorNative);
   late db.Database testDatabase;
 
   setUp(() {

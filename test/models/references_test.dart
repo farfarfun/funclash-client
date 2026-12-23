@@ -1,6 +1,7 @@
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 ProfileOverrides _dns(Dns dns, DnsOverrideKey key) =>
     ProfileOverrides(dns: dns, dnsOverrideKeys: {key});
@@ -69,6 +70,7 @@ final _serverSites = {
 };
 
 void main() {
+  setUpAll(initEditorNative);
   group('profile reference sites', () {
     test('each rule set reference follows a rename', () {
       for (final MapEntry(key: site, value: overrides)

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 859961f5607d45d834d0971e4e6ee9f31cf75e12
+          ref: 1845253f5e95dd71fc329c7a36b83b8163e1548f
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 859961f5607d45d834d0971e4e6ee9f31cf75e12
+          ref: 1845253f5e95dd71fc329c7a36b83b8163e1548f
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -134,7 +134,9 @@ jobs:
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
             test/providers/{action,state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/views/connections_test.dart \
-            test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
+            test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,references,dns_override}_test.dart \
+            test/providers/{clash_providers_action,custom_state,setup_state,database,resources_action}_test.dart \
+            test/database/{dao_coverage,rules}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \

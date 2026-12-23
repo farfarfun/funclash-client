@@ -15,6 +15,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 const _profileId = 1;
 
@@ -69,6 +70,7 @@ class _TestCustomProxies extends CustomProxies {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;

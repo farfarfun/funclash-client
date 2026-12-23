@@ -10,6 +10,7 @@ import 'package:funclash/providers/database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 /// Every notifier in `lib/providers/database.dart` writes optimistically: the
 /// in-memory state is mutated first and the row is persisted afterwards through
@@ -17,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// fails. These tests drive the real drift schema on an in-memory executor so
 /// both halves — the optimistic value and the rollback — are observable.
 void main() {
+  setUpAll(initEditorNative);
   const profileId = 1;
 
   late db.Database testDatabase;

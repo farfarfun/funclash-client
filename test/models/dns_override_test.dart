@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 PatchClashConfig _decode(Map<String, Object?> json) {
   return PatchClashConfig.fromJson(
@@ -11,6 +12,7 @@ PatchClashConfig _decode(Map<String, Object?> json) {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test('empty optional DNS fields leave the profile unchanged', () {
     expect(defaultDns.enhancedMode, DnsMode.redirHost);
     expect(defaultDns.fakeIpFilterMode, FakeIpFilterMode.blacklist);

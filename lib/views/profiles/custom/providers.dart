@@ -11,26 +11,16 @@ import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-typedef ReferencedProviders = ({List<String> proxy, List<String> rule});
+final _referencesProvider = Provider.autoDispose.family<ReferencedProviders, int>(
+  (ref, profileId) => providerNames(
+    ref.watch(proxyGroupsProvider(profileId)).value ?? const [],
+    ref.watch(profileRulesProvider(profileId)).value ?? const [],
+    ref.watch(profileProvider(profileId).select((p) => p?.overrides)),
+  ),
+);
 
-/// A custom profile declares only the providers its groups and rules name, so
-/// naming one is what lists it here.
-ReferencedProviders referencedProviders(WidgetRef ref, int profileId) {
-  final groups = ref.watch(proxyGroupsProvider(profileId)).value ?? const [];
-  final rules = ref.watch(profileRulesProvider(profileId)).value ?? const [];
-  final overrideRuleSets = ref.watch(
-    profileProvider(
-      profileId,
-    ).select((profile) => SelectValue(profile?.overrides.ruleSets ?? const {})),
-  );
-  return (
-    proxy: {for (final group in groups) ...?group.use}.toList(),
-    rule: {
-      for (final rule in rules) ...rule.ruleSets,
-      ...overrideRuleSets.value,
-    }.toList(),
-  );
-}
+ReferencedProviders referencedProviders(WidgetRef ref, int profileId) =>
+    ref.watch(_referencesProvider(profileId));
 
 class CustomProvidersView extends ConsumerWidget {
   final int profileId;

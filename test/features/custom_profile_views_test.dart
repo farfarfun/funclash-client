@@ -31,6 +31,7 @@ import 'package:mocktail/mocktail.dart';
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _TestProfileRules extends ProfileRules {
   final List<Rule> initial;
@@ -286,6 +287,7 @@ Future<_TestProfileRules> _pumpRules(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('rules list menu', () {
     final menu = find.byType(CommonPopupMenu);
     Finder menuItem(String label) =>

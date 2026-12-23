@@ -524,14 +524,13 @@ class SetupAction extends _$SetupAction {
     required List<ProxyGroup> proxyGroups,
     required List<Rule> rules,
   }) async {
-    final usedProxyProviders = <String>{
-      for (final proxyGroup in proxyGroups) ...?proxyGroup.use,
-    };
-    final usedRuleProviders = <String>{
-      for (final rule in rules) ...rule.ruleSets,
-      if (setupState.profileType == ProfileType.custom)
-        ...setupState.overrides.ruleSets,
-    };
+    final used = providerNames(
+      proxyGroups,
+      rules,
+      setupState.profileType == ProfileType.custom ? setupState.overrides : null,
+    );
+    final usedProxyProviders = used.proxy.toSet();
+    final usedRuleProviders = used.rule.toSet();
     if (usedProxyProviders.isEmpty && usedRuleProviders.isEmpty) {
       return (
         proxies: const <String, dynamic>{},

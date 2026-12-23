@@ -4,8 +4,10 @@ import 'package:funclash/database/database.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
+  setUpAll(initEditorNative);
   late Database database;
 
   setUp(() {

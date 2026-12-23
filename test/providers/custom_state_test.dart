@@ -9,6 +9,7 @@ import 'package:riverpod/riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _TestClashProviders extends ClashProviders {
   final List<ClashProvider> initial;
@@ -77,6 +78,7 @@ Future<void> _loadSources(ProviderContainer container) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const proxyGroup = ProxyGroup(
