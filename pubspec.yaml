@@ -70,10 +70,7 @@ dependencies:
   path_parsing: ^1.1.0
   flutter_cache_manager: ^3.4.5
   crypto: ^3.0.7
-  yaml: ^3.1.4
   super_sliver_list: ^0.4.1
-  drift: ^2.36.0
-  drift_flutter: ^0.3.1
   rust_api:
     path: plugins/rust_api
   setup:
@@ -87,6 +84,8 @@ dev_dependencies:
   freezed: ^4.0.3
   riverpod_generator: ^4.0.10
 
+  yaml: ^3.1.4
+  drift: ^2.36.0
   drift_dev: ^2.36.0
   intl_utils: ^2.8.17
   test: ^1.31.1
