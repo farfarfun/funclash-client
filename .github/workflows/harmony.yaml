@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 2fb9d8ef7b7fa8d54fcca419d5206b5c1de3ba71
+          ref: 48a9abbb61a1b4ac0a0cf2631ade255dcbc466ca
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -46,9 +46,9 @@ jobs:
           dart run intl_utils:generate
           dart run build_runner build
           flutter analyze --no-fatal-infos
-          flutter test
           flutter build web --release --no-web-resources-cdn
           bash ../funclash-api/profile/web/build.sh build/web
+          flutter test
           find build/web -type f \( -name '*.map' -o -name '*.symbols' \) -delete
           cat NOTICE LICENSE > build/web/LICENSE
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

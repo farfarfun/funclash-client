@@ -2,8 +2,6 @@ import 'dart:convert';
 
 import 'package:funclash_controller/core/method.dart';
 
-import 'panel_version.dart';
-
 export 'panel_version.dart' show panelProtocolVersion;
 
 const panelHandshakeTimeout = Duration(seconds: 10);
@@ -222,31 +220,4 @@ final class PanelReject {
     }
     return PanelReject(PanelRejectReason.fromWire(reject['reason']));
   }
-}
-
-PanelRejectReason? rejectHello(PanelHello? hello, String expectedToken) {
-  if (hello == null) {
-    return PanelRejectReason.malformed;
-  }
-  if (hello.protocol != panelProtocolVersion) {
-    return PanelRejectReason.protocolMismatch;
-  }
-  if (expectedToken.isEmpty ||
-      !_constantTimeEquals(hello.token, expectedToken)) {
-    return PanelRejectReason.badToken;
-  }
-  return null;
-}
-
-/// The bridge hands out full control of the application, and a loopback
-/// attacker can time a reply closely enough for an early return to leak the
-/// token a byte at a time.
-bool _constantTimeEquals(String a, String b) {
-  final left = utf8.encode(a);
-  final right = utf8.encode(b);
-  var difference = left.length ^ right.length;
-  for (var i = 0; i < left.length; i++) {
-    difference |= left[i] ^ right[i % right.length];
-  }
-  return difference == 0;
 }

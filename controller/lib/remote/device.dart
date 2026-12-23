@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:funclash_controller/core/local.dart';
 
+import '../common/api_worker_native.dart'
+    if (dart.library.js_interop) '../common/api_worker_web.dart';
 import 'endpoint.dart';
 import 'panel_core_client.dart';
 import 'panel_dialer.dart';
@@ -10,18 +13,25 @@ import 'panel_linker.dart';
 import 'panel_protocol.dart';
 import 'panel_session.dart';
 
+Future<dynamic> _panel(String action, Map<String, Object?> data) async =>
+    jsonDecode(await invokeApi(jsonEncode({
+      'op': 'panel',
+      'action': action,
+      ...data,
+    })));
+
 late final DeviceDirectory devices;
 final _offline = PanelCoreClient();
 PanelCoreClient get panelCoreClient => devices.active?.client ?? _offline;
 
 final class Device extends ChangeNotifier {
-  Device(this.endpoint, {this.local = false}) {
+  Device(this.endpoint, {this.local = false, this.restored = false}) {
     _updates = client.services.listen((service) {
       if (_disposed) return;
       if (service != null) lastSeen = DateTime.now();
       if (service == null) {
         owner = false;
-        _scheduleRetry();
+        if (!connecting) unawaited(_settle(false));
       }
       notifyListeners();
     });
@@ -29,6 +39,10 @@ final class Device extends ChangeNotifier {
 
   final Endpoint endpoint;
   final bool local;
+  final bool restored;
+  int _generation = 0;
+  bool _saveEndpoint = false;
+  bool _restoreFocus = false;
   final client = PanelCoreClient();
   late final StreamSubscription<Object?> _updates;
   Timer? _retry;
@@ -49,25 +63,45 @@ final class Device extends ChangeNotifier {
     if (_retry?.isActive == true) unawaited(open());
   }
 
-  void _scheduleRetry() {
-    if (_disposed ||
-        local ||
-        rejected ||
-        incompatible ||
-        fingerprintChanged ||
-        online ||
-        _retry?.isActive == true) {
+  Future<void> _settle(bool granted) async {
+    final generation = ++_generation;
+    final connected = online;
+    final Map state;
+    try {
+      state = await _panel('session', {
+        'online': connected,
+        'local': local,
+        'restored': restored,
+        'owner': granted,
+        'mismatch': fingerprintChanged,
+        'refusal': refusal?.name,
+        'attempt': _attempt,
+      }) as Map;
+    } catch (_) {
+      if (_disposed || generation != _generation) return;
+      owner = _saveEndpoint = _restoreFocus = false;
+      refusal = PanelRejectReason.malformed;
+      if (online) await client.disconnect();
       return;
     }
-    final seconds = 1 << _attempt.clamp(0, 5);
-    ++_attempt;
-    _retry = Timer(Duration(seconds: seconds), open);
+    if (_disposed || generation != _generation) return;
+    if (connected != online) return _settle(false);
+    owner = state['owner'] as bool;
+    _saveEndpoint = state['save'] as bool;
+    _restoreFocus = state['restoreFocus'] as bool;
+    _attempt = state['attempt'] as int;
+    _retry?.cancel();
+    if (state['retry'] case final int seconds) {
+      _retry = Timer(Duration(seconds: seconds), open);
+    }
   }
 
   Future<void> open() async {
     if (_disposed || connecting || online) return;
+    _generation++;
     _retry?.cancel();
     connecting = true;
+    var granted = false;
     refusal = null;
     owner = fingerprintChanged = false;
     notifyListeners();
@@ -85,8 +119,7 @@ final class Device extends ChangeNotifier {
       switch (result) {
         case PanelLinked(:final config):
           lastSeen = DateTime.now();
-          owner = config['owner'] == true;
-          _attempt = 0;
+          granted = config['owner'] == true;
         case PanelRefused(:final reason):
           refusal = reason;
       }
@@ -95,10 +128,11 @@ final class Device extends ChangeNotifier {
     } catch (_) {
       owner = false;
     } finally {
-      connecting = false;
-      if (!_disposed) {
-        _scheduleRetry();
-        notifyListeners();
+      try {
+        if (!_disposed) await _settle(granted);
+      } finally {
+        connecting = false;
+        if (!_disposed) notifyListeners();
       }
     }
   }
@@ -229,15 +263,24 @@ final class DeviceDirectory extends ChangeNotifier {
     final name = endpoint.name;
     final existing = _items[name];
     final previous = active;
-    final replacing = existing != null && !existing.local && !local && !restored;
-    if (existing != null &&
-        (existing.local && !local ||
-            (existing.online || existing.connecting) &&
-                (!replacing || existing.endpoint.link == endpoint.link))) {
-      if (focus && !restored && existing.online) select(existing);
-      return existing;
+    var replacing = false;
+    if (existing != null) {
+      final busy = existing.online || existing.connecting;
+      final plan = await _panel('add', {
+        'local': local,
+        'restored': restored,
+        'existingLocal': existing.local,
+        'busy': busy,
+        'same': existing.endpoint.link == endpoint.link,
+      });
+      if (_disposed || _items[name] != existing) return existing;
+      if (plan == 'keep') {
+        if (focus && !restored && existing.online) select(existing);
+        return existing;
+      }
+      replacing = plan == 'verify';
     }
-    final device = Device(endpoint, local: local);
+    final device = Device(endpoint, local: local, restored: restored);
     if (replacing) {
       _replacements[name]?.dispose();
       _replacements[name] = device;
@@ -259,13 +302,13 @@ final class DeviceDirectory extends ChangeNotifier {
     _items[endpoint.name] = device;
     var awaitingRestore = restored;
     void changed() {
-      if (!local && !restored && !device.connecting && device.online &&
+      if (device._saveEndpoint && !device.connecting && device.online &&
           _verified[name] != endpoint) {
         _verified[name] = endpoint;
         _forgotten.remove(name);
         _save();
       }
-      if (awaitingRestore && !device.connecting && device.online) {
+      if (awaitingRestore && device._restoreFocus && !device.connecting && device.online) {
         awaitingRestore = false;
         _active ??= device;
       }

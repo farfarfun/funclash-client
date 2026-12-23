@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/core/method.dart';
 
 import 'panel_version.dart';
@@ -224,18 +225,21 @@ final class PanelReject {
   }
 }
 
+Object? panelDecision(String action, Map<String, Object?> data) =>
+    jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'panel',
+      'action': action,
+      ...data,
+    })));
+
 PanelRejectReason? rejectHello(PanelHello? hello, String expectedToken) {
-  if (hello == null) {
-    return PanelRejectReason.malformed;
-  }
-  if (hello.protocol != panelProtocolVersion) {
-    return PanelRejectReason.protocolMismatch;
-  }
-  if (expectedToken.isEmpty ||
-      !_constantTimeEquals(hello.token, expectedToken)) {
-    return PanelRejectReason.badToken;
-  }
-  return null;
+  final reason = panelDecision('hello', {
+    'protocol': hello?.protocol,
+    'authenticated': hello != null &&
+        expectedToken.isNotEmpty &&
+        _constantTimeEquals(hello.token, expectedToken),
+  });
+  return reason == null ? null : PanelRejectReason.fromWire(reason);
 }
 
 /// The bridge hands out full control of the application, and a loopback

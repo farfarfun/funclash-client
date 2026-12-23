@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -57,6 +58,7 @@ Future<void> _greet(PanelHost host) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelHost', () {
     test('stores private defaults on first use', () async {
       final store = _Store()..settings = null;

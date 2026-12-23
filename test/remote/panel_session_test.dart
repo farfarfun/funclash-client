@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 
@@ -56,6 +57,7 @@ Future<PanelSession> _connected(_FakeSocket socket) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('acceptPanel', () {
     test('welcomes a good hello with the config it was given', () async {
       final socket = _FakeSocket();

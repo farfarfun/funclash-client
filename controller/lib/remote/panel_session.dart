@@ -58,71 +58,6 @@ final class PanelSession {
   }
 }
 
-/// Null when the socket failed the handshake, in which case it is already
-/// closed and the reason has been sent.
-Future<PanelSession?> acceptPanel(
-  PanelSocket socket, {
-  required String token,
-  required Map<String, Object?> config,
-  Duration timeout = panelHandshakeTimeout,
-}) {
-  final handshake = Completer<PanelSession?>();
-  late final StreamSubscription<String> subscription;
-  Timer? timer;
-  var hungUp = false;
-
-  // The null lands only once the reason is sent and the socket is shut, which
-  // is what the caller takes it to mean.
-  Future<void> hangUp(PanelRejectReason reason) async {
-    if (hungUp || handshake.isCompleted) {
-      return;
-    }
-    hungUp = true;
-    timer?.cancel();
-    socket.send(json.encode(PanelReject(reason).toJson()));
-    await subscription.cancel();
-    await socket.close();
-    if (!handshake.isCompleted) {
-      handshake.complete(null);
-    }
-  }
-
-  // The session inherits this subscription rather than listening again: a
-  // second listen on a single-subscription stream either throws or loses the
-  // frames that arrive before it is in place.
-  subscription = socket.messages.listen(
-    (message) {
-      if (handshake.isCompleted) {
-        return;
-      }
-      final reason = rejectHello(PanelHello.fromJson(_decode(message)), token);
-      if (reason != null) {
-        unawaited(hangUp(reason));
-        return;
-      }
-      timer?.cancel();
-      socket.send(
-        json.encode(
-          PanelWelcome(protocol: panelProtocolVersion, config: config).toJson(),
-        ),
-      );
-      handshake.complete(PanelSession._(socket, subscription));
-    },
-    onDone: () {
-      timer?.cancel();
-      if (!handshake.isCompleted) {
-        handshake.complete(null);
-      }
-    },
-    onError: (Object _, StackTrace _) =>
-        unawaited(hangUp(PanelRejectReason.malformed)),
-  );
-
-  timer = Timer(timeout, () => unawaited(hangUp(PanelRejectReason.timeout)));
-
-  return handshake.future;
-}
-
 sealed class PanelLinkResult {
   const PanelLinkResult();
 }
@@ -145,7 +80,7 @@ final class PanelRefused extends PanelLinkResult {
   String toString() => 'PanelRefused(${reason.name})';
 }
 
-/// The panel's half of [acceptPanel]: say hello, then take the welcome. The
+/// The panel sends hello, then takes the welcome. The
 /// socket is closed for every answer but a welcome.
 Future<PanelLinkResult> linkPanel(
   PanelSocket socket, {

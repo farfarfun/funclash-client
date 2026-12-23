@@ -4,13 +4,12 @@ import 'dart:io';
 import 'package:funclash/common/constant.dart';
 import 'package:funclash/common/print.dart';
 import 'package:funclash/enum/enum.dart';
+import 'package:funclash/remote/panel_protocol.dart' show panelDecision;
 import 'package:funclash/remote/panel_session.dart';
 import 'package:funclash/remote/panel_settings.dart';
 import 'package:path/path.dart' as p;
 
 typedef PanelConfigSource = Map<String, Object?> Function();
-
-const maxPendingPanelHandshakes = 8;
 
 final class PanelServer {
   PanelServer({required PanelConfigSource config, String? pageRoot})
@@ -21,6 +20,7 @@ final class PanelServer {
   final String? _pageRoot;
   final _sessions = StreamController<PanelSession>.broadcast();
   final _live = <PanelSession>{};
+  final _handshakes = <PanelSocket>{};
 
   HttpServer? _server;
   PanelSettings _settings = const PanelSettings();
@@ -52,7 +52,7 @@ final class PanelServer {
     );
     _server = server;
     server.listen(
-      _handle,
+      (request) => _handle(server, request),
       onError: (Object error) => commonPrint.log(
         'panel server error $error',
         logLevel: LogLevel.warning,
@@ -67,7 +67,12 @@ final class PanelServer {
     _pending = 0;
     final live = _live.toList();
     _live.clear();
-    await Future.wait(live.map((session) => session.close()));
+    final waiting = _handshakes.toList();
+    _handshakes.clear();
+    await Future.wait([
+      for (final session in live) session.close(),
+      for (final socket in waiting) socket.close(),
+    ]);
     await server?.close(force: true);
   }
 
@@ -76,7 +81,11 @@ final class PanelServer {
     await _sessions.close();
   }
 
-  Future<void> _handle(HttpRequest request) async {
+  Future<void> _handle(HttpServer server, HttpRequest request) async {
+    if (_server != server) {
+      await _refuse(request, HttpStatus.serviceUnavailable);
+      return;
+    }
     // The page too: a name resolving here could rebind its own DNS past this.
     final host = request.headers.value(HttpHeaders.hostHeader);
     if (host == null || !_isLiteralHost(host)) {
@@ -93,13 +102,24 @@ final class PanelServer {
       return;
     }
     _pending++;
+    PanelSocket? socket;
     try {
+      socket = _WebSocketPanelSocket(await WebSocketTransformer.upgrade(request));
+      if (_server != server) {
+        await socket.close();
+        return;
+      }
+      _handshakes.add(socket);
       final session = await acceptPanel(
-        _WebSocketPanelSocket(await WebSocketTransformer.upgrade(request)),
+        socket,
         token: _settings.token,
         config: _config(),
       );
       if (session == null) {
+        return;
+      }
+      if (_server != server) {
+        await session.close();
         return;
       }
       _live.add(session);
@@ -113,26 +133,21 @@ final class PanelServer {
         logLevel: LogLevel.warning,
       );
     } finally {
-      if (_pending > 0) {
+      _handshakes.remove(socket);
+      if (_server == server && _pending > 0) {
         _pending--;
       }
     }
   }
 
   int? _refuseBridge(HttpRequest request, String host) {
-    if (!WebSocketTransformer.isUpgradeRequest(request)) {
-      return HttpStatus.badRequest;
-    }
-    if (_pending >= maxPendingPanelHandshakes) {
-      return HttpStatus.serviceUnavailable;
-    }
-    // WebSocket upgrades are not subject to CORS, so a page anywhere could
-    // open this socket and ride the browser to a host it cannot name.
     final origin = request.headers.value('origin');
-    if (origin != null && Uri.tryParse(origin)?.authority != host) {
-      return HttpStatus.forbidden;
-    }
-    return null;
+    return panelDecision('bridge', {
+      'upgrade': WebSocketTransformer.isUpgradeRequest(request),
+      'pending': _pending,
+      'host': host,
+      'origin': origin == null ? null : Uri.tryParse(origin)?.authority ?? '',
+    }) as int?;
   }
 
   Future<void> _servePage(HttpRequest request) async {

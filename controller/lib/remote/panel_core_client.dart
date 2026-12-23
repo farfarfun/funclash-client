@@ -325,6 +325,7 @@ final class PanelCoreClient extends CoreHandlerInterface {
       await _call<bool>('panel.restartCore') ?? false;
 
   bool _closed = false;
+  int _revision = 0;
   PanelSession? _session;
   StreamSubscription<PanelFrame>? _frames;
   int _nextId = 0;
@@ -339,15 +340,22 @@ final class PanelCoreClient extends CoreHandlerInterface {
   int get pendingCount => _pending.length;
 
   Future<void> bind(PanelSession session, {PanelService? service}) async {
-    await unbind();
-    if (_closed || session.isClosed) throw _disconnected;
+    final revision = ++_revision;
+    await _detach();
+    if (_closed || revision != _revision || session.isClosed) {
+      throw _disconnected;
+    }
     _session = session;
     _syncTraffic();
     _service = service;
     _services.add(service);
     _frames = session.frames
         .where((frame) => frame.channel == PanelChannel.core)
-        .listen(_receive, onDone: () => unawaited(unbind()));
+        .listen((frame) {
+          if (_session == session) _receive(frame);
+        }, onDone: () {
+          if (_session == session) unawaited(unbind());
+        });
   }
 
   Future<void> disconnect() async {
@@ -356,7 +364,12 @@ final class PanelCoreClient extends CoreHandlerInterface {
     await session?.close();
   }
 
-  Future<void> unbind() async {
+  Future<void> unbind() {
+    _revision++;
+    return _detach();
+  }
+
+  Future<void> _detach() async {
     _livePages.clear();
     clearProxySnapshot();
     if (_session != null && _service != null) _services.add(null);
@@ -364,9 +377,10 @@ final class PanelCoreClient extends CoreHandlerInterface {
     _watching = false;
     _service = null;
     live = requests = dns = 0;
-    await _frames?.cancel();
+    final previous = _frames;
     _frames = null;
     _failPending();
+    await previous?.cancel();
   }
 
   @override

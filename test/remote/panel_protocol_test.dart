@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ PanelHello _hello({int? protocol, String? token}) => PanelHello(
 Object? _roundTrip(Object value) => json.decode(json.encode(value));
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelFrame', () {
     test('survives a round trip on every channel', () {
       for (final channel in PanelChannel.values) {

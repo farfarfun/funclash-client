@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash_controller/common/api_worker_native.dart';
 import 'package:funclash_controller/core/local.dart';
 import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/remote/endpoint.dart';
@@ -40,6 +41,41 @@ const _welcome =
     '{"welcome":{"protocol":2,"config":{"service":{"mode":"rule","profiles":[]}}}}';
 
 void main() {
+  late Process worker;
+  setUpAll(() async {
+    worker = await Process.start('node', ['test/helpers/worker.mjs']);
+    unawaited(worker.stderr.drain<void>());
+    final waiting = <int, Completer<String>>{};
+    var sequence = 0;
+    worker.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
+      (line) {
+        final reply = jsonDecode(line) as List;
+        final call = waiting.remove(reply.first)!;
+        if (reply.last case final String response) {
+          call.complete(response);
+        } else {
+          call.completeError(const FormatException('Invalid worker response'));
+        }
+      },
+      onDone: () {
+        for (final call in waiting.values) {
+          call.completeError(StateError('Worker stopped'));
+        }
+      },
+    );
+    invokeApi = (request) {
+      final id = sequence++;
+      final call = waiting[id] = Completer<String>();
+      worker.stdin.writeln(jsonEncode([id, request]));
+      return call.future.timeout(const Duration(seconds: 5));
+    };
+  });
+  tearDownAll(() async {
+    await worker.stdin.close();
+    expect(await worker.exitCode, 0);
+  });
+
+
   test('an embedded directory never starts a second local service', () async {
     final directory = DeviceDirectory(host: _Local(), embedded: true);
     addTearDown(directory.dispose);

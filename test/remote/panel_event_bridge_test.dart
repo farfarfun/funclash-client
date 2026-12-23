@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 
@@ -48,6 +49,7 @@ Future<PanelSession> _session(_FakeSocket socket) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelEventBridge', () {
     late StreamController<CoreEvent> events;
 

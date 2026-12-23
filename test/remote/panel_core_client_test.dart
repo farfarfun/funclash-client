@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 
@@ -61,6 +62,7 @@ Future<(PanelCoreClient, _FakeSocket)> _linked() async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelCoreClient', () {
     test('refuses a call before it is linked to a host', () async {
       final client = PanelCoreClient();

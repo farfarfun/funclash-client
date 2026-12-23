@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -93,6 +94,7 @@ Future<PanelReply> _ask(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test(
     'the first file call after the session closes fails immediately',
     () async {

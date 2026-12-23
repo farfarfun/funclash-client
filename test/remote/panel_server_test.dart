@@ -1,3 +1,4 @@
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -129,6 +130,7 @@ Future<int> _status(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelServer', () {
     test('welcomes a panel that knows the token and publishes it', () async {
       final server = await _started();
@@ -256,10 +258,18 @@ void main() {
       expect(await _status(server, origin: 'http://$localhost:$port'), 101);
     });
 
+    test('stopping a host also closes unauthenticated sockets', () async {
+      final server = await _started();
+      final waiting = await _PanelClient.connect(server);
+      addTearDown(waiting.close);
+      await server.stop();
+      expect(await waiting.next().timeout(const Duration(seconds: 3)), isNull);
+    });
+
     test('turns a panel away while the handshake queue is full', () async {
       final server = await _started();
       final waiting = <_PanelClient>[];
-      for (var i = 0; i < maxPendingPanelHandshakes; i++) {
+      for (var i = 0; i < 8; i++) {
         waiting.add(await _PanelClient.connect(server));
       }
       addTearDown(() => Future.wait(waiting.map((client) => client.close())));
