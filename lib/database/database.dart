@@ -84,7 +84,7 @@ class Database {
     final encoded = large
         ? await compute(_encodeRequest, request)
         : _encodeRequest(request);
-    final result = await store.request(request: encoded);
+    final result = jsonDecode(await store.request(request: encoded));
     final table = command['table'];
     _events.add({
       if (command['op'] == 'restore' || (result is Map && result['profiles'] != null))
@@ -97,7 +97,7 @@ class Database {
       if (table == 'rules') 'disabled_rules',
       if (table == 'custom_proxies') 'proxy_dialers',
     });
-    return jsonDecode(result);
+    return result;
   });
 
   Future<ProfileChanges> save(
