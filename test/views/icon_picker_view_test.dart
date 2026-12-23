@@ -1,4 +1,4 @@
-import 'package:funclash/database/database.dart' hide IconSets;
+import 'package:funclash/database/database.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';

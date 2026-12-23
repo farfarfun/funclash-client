@@ -31,7 +31,6 @@ class BackupAction extends _$BackupAction {
     return _withWorkDir((workDir) async {
       final strategy = ref.read(appSettingProvider).restoreStrategy;
       final revision = await database.revision();
-      final current = await database.profilesDao.query().get();
       Future<void> checkUnchanged() async {
         final latest = await database.revision();
         if (!ref.mounted ||
@@ -49,10 +48,8 @@ class BackupAction extends _$BackupAction {
       final data = await _readArchive(archivePath, stagingDirPath);
       if (confirm != null) {
         await checkUnchanged();
-        final before = current.map((p) => p.id).toSet();
-        final incoming = data.profiles.map((p) => p.id).toSet();
-        final matches = before.intersection(incoming).length;
-        if (!await confirm(incoming.length - matches, matches, before.length - matches, strategy)) {
+        final plan = await database.restorePreview(data.profiles);
+        if (!await confirm(plan.added, plan.replaced, plan.local, strategy)) {
           return false;
         }
       }
@@ -88,64 +85,24 @@ class BackupAction extends _$BackupAction {
       final staging = join(workDir, 'staging');
       final data = await _readArchive(path, staging);
       final revision = await database.revision();
-      final original = await database.profilesDao.query().get();
-      final ids = original.map((p) => p.id).toSet();
-      final urls = original.map((p) => p.url).toSet();
-      final labels = original.map((p) => p.label.trim()).toSet();
-      final additions = <Profile>[];
-      final preview = (added: <int>[], conflicts: <int>[], skipped: <int>[]);
-      for (final (i, p) in data.profiles.indexed) {
-        final file = BackupEntries.resolve(staging, BackupEntries.profile(p.id));
-        final uri = Uri.tryParse(p.url);
-        if (p.type != ProfileType.url || p.extendType != ExtendType.standard ||
-            p.ageSecretKey.isNotEmpty || uri == null || uri.host.isEmpty ||
-            !const {'http', 'https'}.contains(uri.scheme) ||
-            uri.userInfo.isNotEmpty || !await pathExists(file)) {
-          preview.skipped.add(i + 1);
-          continue;
-        }
-        final label = p.label.trim();
-        if (ids.contains(p.id) || urls.contains(p.url) ||
-            label.isNotEmpty && labels.contains(label) || await pathExists(await p.path)) {
-          preview.conflicts.add(i + 1);
-          continue;
-        }
-        ids.add(p.id);
-        urls.add(p.url);
-        labels.add(label);
-        preview.added.add(i + 1);
-        additions.add(Profile.normal(id: p.id, label: label, url: p.url).copyWith(
-          autoUpdate: false,
-          selectedMap: p.selectedMap,
-          lastUpdateDate: p.lastUpdateDate,
-        ));
-      }
-      if (!await confirm(preview) || additions.isEmpty) return false;
-      for (final p in additions) {
+      final plan = await database.importPreview(data.profiles, staging);
+      final accepted = await confirm((
+        added: plan.added,
+        conflicts: plan.conflicts,
+        skipped: plan.skipped,
+      ));
+      if (!accepted || plan.rows.isEmpty) return false;
+      for (final p in plan.rows) {
         final file = BackupEntries.resolve(staging, BackupEntries.profile(p.id));
         if ((await validate(file)).isNotEmpty) {
           throw MessageException(currentAppLocalizations.invalidBackupFile);
         }
       }
       await _createArchive(workDir);
-      Future<void> Function()? rollback;
-      try {
-        if (await database.revision() != revision) {
-          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
-        }
-        rollback = await _copyStagedFiles(
-          MigrationData(profiles: additions),
-          staging,
-          overwrite: false,
-        );
-        await database.importProfiles([
-          for (final (i, profile) in additions.indexed)
-            profile.copyWith(order: original.length + i),
-        ], revision);
-      } catch (_) {
-        await rollback?.call();
-        rethrow;
+      if (await database.revision() != revision) {
+        throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
       }
+      await database.importProfiles(plan.rows, revision, staging);
       return true;
     });
   }
@@ -200,32 +157,21 @@ class BackupAction extends _$BackupAction {
         ref.read(appSettingProvider).restoreStrategy ==
         RestoreStrategy.override;
     final previousProviders = await database.clashProvidersDao.query().get();
-    Future<void> Function()? putBack;
-    try {
-      await database.restore(
-        data.profiles,
-        data.scripts,
-        data.rules,
-        data.disabledRules,
-        data.proxyGroups,
-        clashProviders: data.clashProviders,
-        customProxies: data.customProxies,
-        proxyDialers: data.proxyDialers,
-        iconSets: option == RestoreOption.all ? data.iconSets : null,
-        isOverride: isOverride,
-        expectedRevision: expectedRevision,
-        beforeWrite: () async {
-          await checkUnchanged?.call();
-          if (stagingDirPath != null) {
-            putBack = await _copyStagedFiles(data, stagingDirPath);
-          }
-          await checkUnchanged?.call();
-        },
-      );
-    } catch (_) {
-      await putBack?.call();
-      rethrow;
-    }
+    await database.restore(
+      data.profiles,
+      data.scripts,
+      data.rules,
+      data.disabledRules,
+      data.proxyGroups,
+      clashProviders: data.clashProviders,
+      customProxies: data.customProxies,
+      proxyDialers: data.proxyDialers,
+      iconSets: option == RestoreOption.all ? data.iconSets : null,
+      isOverride: isOverride,
+      expectedRevision: expectedRevision,
+      staging: stagingDirPath,
+      beforeWrite: checkUnchanged,
+    );
     ref.read(profilesActionProvider.notifier).clearRollbackHistory();
     await _clearReplacedProviderCaches(previousProviders);
     await _clearOutdatedCompiledRuleSets(data.clashProviders);
@@ -245,57 +191,6 @@ class BackupAction extends _$BackupAction {
         ),
       ),
     );
-  }
-
-  /// The files go in before the rows that name them, so the returned callback
-  /// is how a restore whose rows fail takes them back out.
-  Future<Future<void> Function()> _copyStagedFiles(
-    MigrationData data,
-    String stagingDirPath, {
-    bool overwrite = true,
-  }) async {
-    final homeDirPath = await appPath.homeDirPath;
-    final replacedDirPath = join(stagingDirPath, 'replaced');
-    final copied = <String, bool>{};
-    Future<void> putBack() async {
-      for (final MapEntry(key: entry, value: replaced) in copied.entries) {
-        final target = BackupEntries.resolve(homeDirPath, entry);
-        if (replaced) {
-          await safeCopyPath(
-            BackupEntries.resolve(replacedDirPath, entry),
-            target,
-          );
-        } else {
-          await safeDeletePath(target);
-        }
-      }
-    }
-
-    try {
-      for (final entry in BackupEntries.ofData(data)) {
-        final staged = BackupEntries.resolve(stagingDirPath, entry);
-        if (!await pathExists(staged)) {
-          continue;
-        }
-        final target = BackupEntries.resolve(homeDirPath, entry);
-        final replaced = await pathExists(target);
-        if (replaced && !overwrite) {
-          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
-        }
-        if (replaced) {
-          await safeCopyPath(
-            target,
-            BackupEntries.resolve(replacedDirPath, entry),
-          );
-        }
-        copied[entry] = replaced;
-        await safeCopyPath(staged, target);
-      }
-    } catch (_) {
-      await putBack();
-      rethrow;
-    }
-    return putBack;
   }
 
   Future<void> _clearReplacedProviderCaches(

@@ -484,6 +484,9 @@ Future<Script?> script(Ref ref, int? scriptId) async {
 mixin RuleListMixin on OptimisticMixin<List<Rule>> {
   int? get owner;
 
+  Future<void> persistRule(Rule rule) =>
+      database.rulesDao.putRule(rule, profileId: owner);
+
   @override
   List<Rule> get value => state.value ?? [];
 
@@ -499,7 +502,7 @@ mixin RuleListMixin on OptimisticMixin<List<Rule>> {
     final newRule = rule.autoOrder(rule, null, value.firstOrNull?.order);
     optimistic(
       value.copyAndPut(newRule, (rule) => rule.id == newRule.id),
-      () => database.rulesDao.putRule(newRule, profileId: owner),
+      () => persistRule(newRule),
     );
   }
 

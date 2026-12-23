@@ -54,7 +54,10 @@ class Database {
 
   Future<String> _read(_Row request) => _serial(() async {
     final store = await _store;
-    return store.request(request: jsonEncode(request));
+    final encoded = request['op'] == 'preview'
+        ? await compute(_encodeRequest, request)
+        : jsonEncode(request);
+    return store.request(request: encoded);
   });
 
   Future<String> revision() async => jsonDecode(await _read({'op': 'revision'}));
@@ -84,7 +87,7 @@ class Database {
   Future<ProfileChanges> save(
     String table,
     Iterable<Object> values, {
-    _Row? rename,
+    Map<String, dynamic>? rename,
     String? icon,
   }) async {
     final rows = values.toList();
@@ -103,13 +106,48 @@ class Database {
 
   Future<void> deleteProfile(int id) => profilesDao.delAll([id]);
 
-  Future<void> importProfiles(List<Profile> profiles, String revision) =>
-      _write({
-        'op': 'import',
-        'table': 'profiles',
-        'rows': profiles,
-        'revision': revision,
-      }, large: profiles.length > 100);
+  Future<({int added, int replaced, int local})> restorePreview(
+    List<Profile> profiles,
+  ) async {
+    final data = jsonDecode(await _read({'op': 'preview', 'profiles': profiles}));
+    return (
+      added: data['added'] as int,
+      replaced: data['replaced'] as int,
+      local: data['local'] as int,
+    );
+  }
+
+  Future<({List<int> added, List<int> conflicts, List<int> skipped, List<Profile> rows})>
+      importPreview(List<Profile> profiles, String staging) async {
+    final data = jsonDecode(await _read({
+      'op': 'preview',
+      'profiles': profiles,
+      'subscriptions': true,
+      'staging': staging,
+      'home': await appPath.homeDirPath,
+    }));
+    return (
+      added: List<int>.from(data['added']),
+      conflicts: List<int>.from(data['conflicts']),
+      skipped: List<int>.from(data['skipped']),
+      rows: [for (final row in data['rows']) _profile(row)],
+    );
+  }
+
+  Future<void> importProfiles(
+    List<Profile> profiles,
+    String revision,
+    String staging,
+  ) async {
+    await _write({
+      'op': 'import',
+      'table': 'profiles',
+      'rows': profiles,
+      'revision': revision,
+      'staging': staging,
+      'home': await appPath.homeDirPath,
+    }, large: profiles.length > 100);
+  }
 
   Future<void> restore(
     List<Profile> profiles,
@@ -123,6 +161,7 @@ class Database {
     List<IconSet>? iconSets,
     bool isOverride = false,
     String? expectedRevision,
+    String? staging,
     Future<void> Function()? beforeWrite,
   }) async {
     if (profiles.isEmpty && scripts.isEmpty && rules.isEmpty &&
@@ -134,6 +173,8 @@ class Database {
     await beforeWrite?.call();
     await _write({
       'op': 'restore',
+      'staging': staging,
+      if (staging != null) 'home': await appPath.homeDirPath,
       'revision': expected,
       'overwrite': isOverride,
       'profiles': profiles,

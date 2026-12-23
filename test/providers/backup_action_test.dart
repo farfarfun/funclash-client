@@ -268,6 +268,24 @@ void main() {
       expect(workDirs(), isEmpty);
     });
 
+    test('a rule edit during restore confirmation is retained', () async {
+      final action = actionOf(buildContainer());
+      final path = await backupToKept(action);
+      const rule = Rule(id: 55, content: 'fresh.example', ruleTarget: 'DIRECT');
+      await expectLater(
+        action.restore(
+          RestoreOption.all,
+          (_) async => path,
+          confirm: (_, _, _, _) async {
+            await testDatabase.rulesDao.putRule(rule);
+            return true;
+          },
+        ),
+        throwsA(isA<MessageException>()),
+      );
+      expect(await testDatabase.rulesDao.queryGlobalRules().get(), [rule]);
+    });
+
     test('failed WebDAV transfer removes partial data and keeps local rows', () async {
       final action = actionOf(buildContainer());
       await testDatabase.profilesDao.putAll([_profile(1, 'Local').copyWith(order: 0)]);
@@ -395,7 +413,7 @@ void main() {
       );
       const kept = ClashProvider(id: 6, label: 'Kept');
       await testDatabase.clashProvidersDao.putAll(
-        [dropped, kept].map((item) => item),
+        [dropped, kept],
       );
       for (final path in [
         await dropped.path,
