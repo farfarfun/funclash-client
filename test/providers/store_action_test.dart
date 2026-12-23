@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
@@ -62,7 +61,7 @@ void main() {
     await preferences.setVersion(7);
     core = _MockCoreHandlerInterface();
     when(() => core.clearEffect(any())).thenAnswer((_) async => '');
-    testDatabase = db.Database(NativeDatabase.memory());
+    testDatabase = db.Database(':memory:');
     db.database = testDatabase;
     _RecordingSystemAction.exits.clear();
     debouncer.cancel(FunctionTag.savePreferences);

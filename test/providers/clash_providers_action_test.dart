@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/native.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
@@ -71,7 +70,7 @@ void main() {
   });
 
   setUp(() async {
-    testDatabase = db.Database(NativeDatabase.memory());
+    testDatabase = db.Database(':memory:');
     db.database = testDatabase;
     setup = _RecordingSetupAction();
     const profile = Profile(
@@ -92,7 +91,7 @@ void main() {
       autoUpdateDuration: Duration.zero,
     );
     for (final item in [profile, standardProfile, otherCustom]) {
-      await testDatabase.profiles.put(item.toCompanion());
+      await testDatabase.profilesDao.put(item);
     }
     compiled = (
       behavior: RuleProviderBehavior.domain,
@@ -150,14 +149,14 @@ void main() {
       container.read(clashProvidersActionProvider.notifier);
 
   Future<void> useIn(int owner, String name, {required int id}) async {
-    await testDatabase.proxyGroups.put(
+    await testDatabase.proxyGroupsDao.put(
       ProxyGroup(
         id: id,
         name: 'Auto',
         type: GroupType.URLTest,
         use: [name],
         order: 'a',
-      ).toCompanion(owner),
+      ).copyWith(profileId: owner),
     );
   }
 
@@ -211,7 +210,7 @@ void main() {
 
   test('a rule set a rule still references is deleted', () async {
     await ruleSetIn(profileId, 'Ad block', id: 30);
-    await testDatabase.clashProvidersDao.putAll([rules.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([rules]);
     await pumpEventQueue();
 
     action().delProvider(rules);
@@ -269,7 +268,7 @@ void main() {
             ),
           ),
         );
-    await testDatabase.clashProvidersDao.putAll([rules.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([rules]);
     await pumpEventQueue();
 
     await action().putProvider(
@@ -307,13 +306,13 @@ void main() {
       await targetIn(profileId, 'HK', id: 30);
       await targetIn(standardProfileId, 'HK', id: 31);
       await targetIn(otherCustomId, 'HK', id: 32);
-      await testDatabase.proxyGroups.put(
+      await testDatabase.proxyGroupsDao.put(
         const ProxyGroup(
           id: 40,
           name: 'HK',
           type: GroupType.Selector,
           proxies: ['DIRECT'],
-        ).toCompanion(otherCustomId),
+        ).copyWith(profileId: otherCustomId),
       );
 
       expect(
@@ -325,13 +324,13 @@ void main() {
 
     test('a group is in use while the rest of its profile names it', () async {
       Future<void> group(int id, String name, List<String> proxies) =>
-          testDatabase.proxyGroups.put(
+          testDatabase.proxyGroupsDao.put(
             ProxyGroup(
               id: id,
               name: name,
               type: GroupType.Selector,
               proxies: proxies,
-            ).toCompanion(profileId),
+            ).copyWith(profileId: profileId),
           );
       await group(40, 'Auto', ['DIRECT']);
       await group(41, 'Parent', ['Auto']);
@@ -364,7 +363,7 @@ void main() {
 
   test('a rename follows the custom profiles and leaves a standard extension '
       'naming its own set', () async {
-    await testDatabase.clashProvidersDao.putAll([rules.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([rules]);
     await ruleSetIn(profileId, 'Ad block', id: 30);
     await ruleSetIn(standardProfileId, 'Ad block', id: 31);
     await pumpEventQueue();
@@ -543,7 +542,7 @@ void main() {
   });
 
   test('prepare builds a missing mrs and keeps what the Core found', () async {
-    await testDatabase.clashProvidersDao.putAll([rules.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([rules]);
     File(await rules.path)
       ..createSync(recursive: true)
       ..writeAsStringSync('10.0.0.0/8');
@@ -593,7 +592,7 @@ void main() {
       behavior: RuleProviderBehavior.domain,
       format: RuleProviderFormat.text,
     );
-    await testDatabase.clashProvidersDao.putAll([remote.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([remote]);
     await ruleSetIn(profileId, 'Remote', id: 30);
 
     expect(await action().syncRemote(remote), isTrue);
@@ -617,7 +616,7 @@ void main() {
       label: 'Remote',
       url: 'https://example.com/removed.list',
     );
-    await testDatabase.clashProvidersDao.putAll([remote.toCompanion()]);
+    await testDatabase.clashProvidersDao.putAll([remote]);
     await pumpEventQueue();
     compileGate = Completer();
     final pending = action().syncRemote(remote);
@@ -642,8 +641,8 @@ void main() {
       format: RuleProviderFormat.text,
     );
     await testDatabase.clashProvidersDao.putAll([
-      remote.toCompanion(),
-      rules.toCompanion(),
+      remote,
+      rules,
     ]);
 
     Future<ExternalProvider> loaded(

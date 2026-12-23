@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:funclash/database/database.dart' as db;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -16,7 +15,7 @@ void main() {
   late db.Database testDatabase;
 
   setUp(() {
-    testDatabase = db.Database(NativeDatabase.memory());
+    testDatabase = db.Database(':memory:');
     db.database = testDatabase;
   });
 
@@ -72,13 +71,13 @@ void main() {
       scriptId: 5,
       matchTarget: 'Proxy',
     );
-    await testDatabase.profilesDao.putAll([profile.toCompanion()]);
-    await testDatabase.scripts.put(
+    await testDatabase.profilesDao.putAll([profile]);
+    await testDatabase.scriptsDao.put(
       Script(
         id: 5,
         label: 'Script',
         lastUpdateTime: DateTime(2026),
-      ).toCompanion(),
+      ),
     );
     await testDatabase.rulesDao.putRule(
       Rule.parse('DOMAIN,global.com,DIRECT', id: 10),
@@ -123,11 +122,11 @@ void main() {
       autoUpdateDuration: Duration.zero,
     );
     await testDatabase.profilesDao.putAll([
-      profile.toCompanion(),
-      other.toCompanion(),
+      profile,
+      other,
     ]);
-    await testDatabase.customProxies.put(
-      const CustomProxy(id: 30, definition: {'name': 'Home'}).toCompanion(),
+    await testDatabase.customProxiesDao.put(
+      const CustomProxy(id: 30, definition: {'name': 'Home'}),
     );
     await testDatabase.proxyDialersDao.set(profile.id, 30, 'Relay');
     await testDatabase.proxyDialersDao.set(other.id, 30, 'Other');

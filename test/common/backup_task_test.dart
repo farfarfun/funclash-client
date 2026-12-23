@@ -5,7 +5,7 @@ import 'package:archive/archive_io.dart';
 import 'package:drift/native.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/migration.dart';
-import 'package:funclash/database/database.dart' as db;
+import '../helpers/legacy/database.dart' as db;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';

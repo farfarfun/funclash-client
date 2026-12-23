@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart';
 import 'package:funclash/common/app_data.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/database/database.dart' as db;
@@ -32,9 +31,7 @@ void main() {
       ..writeAsStringSync('not a database');
     final profilesDir = Directory(join(await appPath.profilesPath, '1'))
       ..createSync(recursive: true);
-    final broken = db.Database(
-      LazyDatabase(() async => throw const FileSystemException('corrupt')),
-    );
+    final broken = db.Database(databaseFile.path);
     db.database = broken;
     await expectLater(broken.profilesDao.query().get(), throwsA(anything));
 

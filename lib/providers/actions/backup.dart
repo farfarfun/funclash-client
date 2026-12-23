@@ -30,11 +30,12 @@ class BackupAction extends _$BackupAction {
   }) {
     return _withWorkDir((workDir) async {
       final strategy = ref.read(appSettingProvider).restoreStrategy;
+      final revision = await database.revision();
       final current = await database.profilesDao.query().get();
       Future<void> checkUnchanged() async {
-        final latest = await database.profilesDao.query().get();
+        final latest = await database.revision();
         if (!ref.mounted ||
-            !listEquals(current, latest) ||
+            revision != latest ||
             strategy != ref.read(appSettingProvider).restoreStrategy) {
           throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
         }
@@ -60,6 +61,7 @@ class BackupAction extends _$BackupAction {
         option,
         stagingDirPath: stagingDirPath,
         checkUnchanged: checkUnchanged,
+        expectedRevision: revision,
       );
       return true;
     });
@@ -85,6 +87,7 @@ class BackupAction extends _$BackupAction {
     return _withWorkDir((workDir) async {
       final staging = join(workDir, 'staging');
       final data = await _readArchive(path, staging);
+      final revision = await database.revision();
       final original = await database.profilesDao.query().get();
       final ids = original.map((p) => p.id).toSet();
       final urls = original.map((p) => p.url).toSet();
@@ -127,23 +130,18 @@ class BackupAction extends _$BackupAction {
       await _createArchive(workDir);
       Future<void> Function()? rollback;
       try {
-        await database.transaction(() async {
-          final current = await database.profilesDao.query().get();
-          if (!listEquals(current, original)) {
-            throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
-          }
-          rollback = await _copyStagedFiles(
-            MigrationData(profiles: additions),
-            staging,
-            overwrite: false,
-          );
-          await database.batch((batch) {
-            batch.insertAll(database.profiles, [
-              for (final (i, profile) in additions.indexed)
-                profile.toCompanion(original.length + i),
-            ]);
-          });
-        });
+        if (await database.revision() != revision) {
+          throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+        }
+        rollback = await _copyStagedFiles(
+          MigrationData(profiles: additions),
+          staging,
+          overwrite: false,
+        );
+        await database.importProfiles([
+          for (final (i, profile) in additions.indexed)
+            profile.copyWith(order: original.length + i),
+        ], revision);
       } catch (_) {
         await rollback?.call();
         rethrow;
@@ -173,7 +171,7 @@ class BackupAction extends _$BackupAction {
 
   Future<String> _createArchive(String workDir) async {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
-    await database.customStatement('VACUUM INTO ?', [databaseSnapshotPath]);
+    await database.snapshot(databaseSnapshotPath);
     final configMap = ref.read(configProvider).copyWith(davProps: null).toJson();
     configMap['version'] = await preferences.getVersion();
     final archivePath = join(workDir, 'backup.zip');
@@ -192,6 +190,7 @@ class BackupAction extends _$BackupAction {
     RestoreOption option, {
     String? stagingDirPath,
     Future<void> Function()? checkUnchanged,
+    String? expectedRevision,
   }) async {
     final configMap = data.configMap;
     final config = option == RestoreOption.onlyProfiles || configMap == null
@@ -214,6 +213,7 @@ class BackupAction extends _$BackupAction {
         proxyDialers: data.proxyDialers,
         iconSets: option == RestoreOption.all ? data.iconSets : null,
         isOverride: isOverride,
+        expectedRevision: expectedRevision,
         beforeWrite: () async {
           await checkUnchanged?.call();
           if (stagingDirPath != null) {

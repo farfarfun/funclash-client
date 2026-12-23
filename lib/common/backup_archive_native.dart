@@ -2,13 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/migration.dart';
 import 'package:funclash/database/database.dart';
-import 'package:funclash/database/executor_native.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
@@ -69,18 +66,12 @@ Future<void> writeBackupArchive({
   required String databaseSnapshotPath,
   required String homeDirPath,
 }) async {
-  await prepareDatabase(databaseSnapshotPath);
-  final snapshot = Database(NativeDatabase(File(databaseSnapshotPath)));
+  final snapshot = Database(databaseSnapshotPath);
   final Map<String, bool> requiredFiles;
   try {
-    final profiles = snapshot.profiles;
-    final profileRows = await (snapshot.selectOnly(
-      profiles,
-    )..addColumns([profiles.id, profiles.type])).get();
     requiredFiles = {
-      for (final row in profileRows)
-        BackupEntries.profile(row.read(profiles.id)!):
-            row.read(profiles.type) == ProfileType.file.name,
+      for (final row in await snapshot.profilesDao.query().get())
+        BackupEntries.profile(row.id): row.type == ProfileType.file,
       for (final id in await snapshot.scriptsDao.ids().get())
         BackupEntries.script(id): true,
       for (final provider in await snapshot.clashProvidersDao.query().get())
@@ -138,32 +129,20 @@ Future<MigrationData> readBackupArchive({
     return MigrationData(configMap: configMap);
   }
   final schemaVersion = await _readSchemaVersion(databaseFile);
-  final database = Database(NativeDatabase(databaseFile));
+  final database = Database(databaseFile.path);
   try {
-    if (schemaVersion > database.schemaVersion) {
+    if (schemaVersion > 21) {
       throw const BackupException(BackupFailure.newerVersion);
     }
-    await prepareDatabase(databaseFile.path);
     final results = await Future.wait([
       database.profilesDao.query().get(),
       database.scriptsDao.query().get(),
-      (database.select(database.rules)..orderBy([
-            (t) => OrderingTerm(expression: t.order, nulls: NullsOrder.last),
-          ]))
-          .map((item) => item.toRule())
-          .get(),
-      database
-          .select(database.disabledRules)
-          .map((item) => item.toDisabledRule())
-          .get(),
-      (database.select(database.proxyGroups)..orderBy([
-            (t) => OrderingTerm(expression: t.order, nulls: NullsOrder.last),
-          ]))
-          .map((item) => item.toProxyGroup())
-          .get(),
+      database.rulesDao.query().get(),
+      database.disabledRules.query().get(),
+      database.proxyGroupsDao.query().get(),
       database.clashProvidersDao.query().get(),
       database.customProxiesDao.query().get(),
-      database.proxyDialers.readable((row) => row.toProxyDialer()).get(),
+      database.proxyDialersDao.query().get(),
       database.iconSetsDao.query().get(),
     ]);
     return MigrationData(

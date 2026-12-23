@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:funclash/database/database.dart' hide IconSets;
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
@@ -97,7 +96,7 @@ void main() {
   late Database testDatabase;
 
   setUp(() {
-    testDatabase = Database(NativeDatabase.memory());
+    testDatabase = Database(':memory:');
     database = testDatabase;
   });
 

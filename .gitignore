@@ -76,3 +76,4 @@ devtools_options.yaml
 /lib/l10n/intl/
 /lib/l10n/l10n.dart
 /lib/**/generated/
+/test/helpers/legacy/database.g.dart

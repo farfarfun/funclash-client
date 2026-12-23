@@ -11,5 +11,7 @@ abstract class LocalStore implements RustOpaqueInterface {
   static Future<LocalStore> open({required String path}) =>
       RustLib.instance.api.crateApiStorageLocalStoreOpen(path: path);
 
+  Future<String> request({required String request});
+
   Future<void> snapshot({required String path});
 }

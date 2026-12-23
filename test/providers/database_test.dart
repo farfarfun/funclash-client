@@ -1,8 +1,6 @@
 import 'dart:async';
 
-import 'package:drift/native.dart';
-// `Profiles`, `Scripts` and `ProxyGroups` name both a drift table and a
-// notifier, so the schema side is imported behind a prefix.
+import '../helpers/store_fixture.dart';
 import 'package:funclash/database/database.dart' as db;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -15,7 +13,7 @@ import '../plugins/code_forge/support.dart' show initEditorNative;
 /// Every notifier in `lib/providers/database.dart` writes optimistically: the
 /// in-memory state is mutated first and the row is persisted afterwards through
 /// [withRollback], which restores the pre-mutation snapshot when the write
-/// fails. These tests drive the real drift schema on an in-memory executor so
+/// fails. These tests drive the real Rust store on a temporary file so
 /// both halves — the optimistic value and the rollback — are observable.
 void main() {
   setUpAll(initEditorNative);
@@ -32,7 +30,7 @@ void main() {
   );
 
   setUp(() async {
-    testDatabase = db.Database(NativeDatabase.memory());
+    testDatabase = storeFixture();
     db.database = testDatabase;
     container = ProviderContainer();
   });
@@ -43,7 +41,7 @@ void main() {
   });
 
   /// Subscribes to [provider] so it survives auto-dispose for the whole test,
-  /// then waits for the backing drift stream to deliver its first row set.
+  /// then waits for the backing store stream to deliver its first row set.
   Future<void> keepAlive(ProviderListenable<Object?> provider) async {
     container.listen(provider, (_, _) {});
     await pumpEventQueue();
@@ -60,7 +58,7 @@ void main() {
     return completer.future.timeout(const Duration(seconds: 5));
   }
 
-  /// `customStatement` does not raise a drift table-update notification, so the
+  /// `customStatement` does not raise a store update notification, so the
   /// streams the notifiers watch keep serving their last good rows — which is
   /// what lets a test observe the rolled-back state rather than an error state.
   Future<void> breakTable(String table) =>
@@ -145,7 +143,7 @@ void main() {
       rows.add(const []);
       await pumpEventQueue();
       final landing = Completer<void>();
-      final held = testDatabase.transaction(() => landing.future);
+      final held = testDatabase.holdWrites(landing.future);
 
       scoped.read(profilesProvider.notifier).put(profile(1, label: 'Mine'));
       rows.add([profile(2, label: 'Theirs')]);
@@ -196,13 +194,13 @@ void main() {
         }
         await pumpEventQueue();
         for (final id in [2, 3]) {
-          await testDatabase.proxyGroups.put(
+          await testDatabase.proxyGroupsDao.put(
             ProxyGroup(
               id: id,
               name: 'Group',
               type: GroupType.Selector,
               use: const ['Home', 'Other'],
-            ).toCompanion(id),
+            ).copyWith(profileId: id),
           );
         }
 
@@ -248,13 +246,13 @@ void main() {
         'nothing', () async {
       notifier.put(custom(2));
       await pumpEventQueue();
-      await testDatabase.proxyGroups.put(
+      await testDatabase.proxyGroupsDao.put(
         const ProxyGroup(
           id: 9,
           name: 'Group',
           type: GroupType.Selector,
           use: ['Custom 2'],
-        ).toCompanion(2),
+        ).copyWith(profileId: 2),
       );
 
       notifier.put(custom(2).copyWith(label: 'Renamed'));
@@ -411,7 +409,7 @@ void main() {
         'once the write settles', () async {
       final landing = Completer<void>();
       final write = notifier.optimisticAsync(read(), () => landing.future);
-      await testDatabase.scripts.put(script(1, 'Direct').toCompanion());
+      await testDatabase.scriptsDao.put(script(1, 'Direct'));
       await pumpEventQueue();
       expect(read(), isEmpty);
 
@@ -596,7 +594,7 @@ void main() {
     late ProfileRules notifier;
 
     setUp(() async {
-      await testDatabase.profilesDao.putAll([profile(profileId).toCompanion()]);
+      await testDatabase.profilesDao.putAll([profile(profileId)]);
       await keepAlive(profileRulesProvider(profileId));
       notifier = container.read(profileRulesProvider(profileId).notifier);
     });
@@ -722,7 +720,7 @@ void main() {
     );
 
     test('setAll keeps the dialers of the proxies it keeps', () async {
-      await testDatabase.profilesDao.putAll([profile(profileId).toCompanion()]);
+      await testDatabase.profilesDao.putAll([profile(profileId)]);
       notifier.put(proxy(1));
       await pumpEventQueue();
       notifier.put(proxy(2));
@@ -760,15 +758,14 @@ void main() {
       );
       await testDatabase.profilesDao.putAll([
         profile(profileId)
-            .copyWith(type: ProfileType.custom, overrides: overrides)
-            .toCompanion(),
-        profile(standardId).copyWith(overrides: overrides).toCompanion(),
+            .copyWith(type: ProfileType.custom, overrides: overrides),
+        profile(standardId).copyWith(overrides: overrides),
       ]);
       notifier.put(proxy(1));
       await pumpEventQueue();
       notifier.put(proxy(2));
       await pumpEventQueue();
-      await testDatabase.proxyGroups.put(
+      await testDatabase.proxyGroupsDao.put(
         const ProxyGroup(
           id: 7,
           name: 'Landing',
@@ -776,7 +773,7 @@ void main() {
           proxies: ['Proxy 1', 'Proxy 2'],
           defaultSelected: 'Proxy 1',
           order: 'a',
-        ).toCompanion(profileId),
+        ).copyWith(profileId: profileId),
       );
       for (final (id, owner) in [(8, profileId), (9, standardId)]) {
         await testDatabase.rulesDao.putRule(
@@ -823,7 +820,7 @@ void main() {
         );
 
     Future<void> putGroup(int owner, ProxyGroup group) =>
-        testDatabase.proxyGroups.put(group.toCompanion(owner));
+        testDatabase.proxyGroupsDao.put(group.copyWith(profileId: owner));
 
     test('renaming a proxy leaves the profiles where a group takes either '
         'name', () async {
@@ -832,7 +829,7 @@ void main() {
         ntpOverrideKeys: {NtpOverrideKey.dialerProxy},
       );
       await testDatabase.profilesDao.putAll([
-        for (final id in [1, 2, 3]) custom(id, overrides: ntp).toCompanion(),
+        for (final id in [1, 2, 3]) custom(id, overrides: ntp),
       ]);
       notifier.put(proxy(1));
       await pumpEventQueue();
@@ -1034,7 +1031,7 @@ void main() {
     late ProfileDisabledRuleIds notifier;
 
     setUp(() async {
-      await testDatabase.profilesDao.putAll([profile(profileId).toCompanion()]);
+      await testDatabase.profilesDao.putAll([profile(profileId)]);
       await testDatabase.rulesDao.putRule(
         const Rule(id: 7, content: 'toggled', order: 'a'),
       );
@@ -1097,7 +1094,7 @@ void main() {
         );
 
     setUp(() async {
-      await testDatabase.profilesDao.putAll([profile(profileId).toCompanion()]);
+      await testDatabase.profilesDao.putAll([profile(profileId)]);
       await keepAlive(proxyGroupsProvider(profileId));
       notifier = container.read(proxyGroupsProvider(profileId).notifier);
     });
@@ -1204,8 +1201,7 @@ void main() {
               selectedMap: const {'Old': 'DIRECT', 'Parent': 'Old'},
               currentGroupName: 'Old',
               unfoldSet: const {'Old', 'Parent'},
-            )
-            .toCompanion(),
+            ),
       ]);
       expect(notifier.put(group(1, 'Old')), isTrue);
       expect(notifier.put(group(2, 'Parent', proxies: ['Old'])), isTrue);

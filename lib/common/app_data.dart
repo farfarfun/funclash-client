@@ -7,7 +7,6 @@ Future<void> clearAppData() async {
   try {
     await database.close();
   } catch (error) {
-    // Drift rethrows a failed open from close; that file still has to go.
     commonPrint.log(
       'close database failed: $error',
       logLevel: LogLevel.warning,

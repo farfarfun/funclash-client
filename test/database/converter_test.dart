@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:funclash/database/database.dart';
+import '../helpers/legacy/database.dart';
 import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
 

@@ -1,19 +1,19 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
 import 'package:funclash/common/path.dart';
 import 'package:funclash/common/rust_runtime.dart';
 
-Future<void> prepareDatabase(String path) async {
+export 'package:funclash/common/rust_runtime.dart' show LocalStore;
+
+Future<LocalStore> openLocalStore(String? path) async {
   if (!isRustRuntimeReady) await initRustRuntime();
-  final store = await LocalStore.open(path: path);
-  store.dispose();
+  if (path == null) {
+    path = await appPath.databasePath;
+    await File(path).parent.create(recursive: true);
+  }
+  return LocalStore.open(path: path);
 }
 
-QueryExecutor openDatabaseExecutor() => LazyDatabase(() async {
-  final file = File(await appPath.databasePath);
-  await file.parent.create(recursive: true);
-  await prepareDatabase(file.path);
-  return NativeDatabase.createInBackground(file);
-});
+Future<void> prepareDatabase(String path) async {
+  (await openLocalStore(path)).dispose();
+}

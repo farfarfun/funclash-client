@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:drift/native.dart';
+import '../helpers/store_fixture.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/database/database.dart';
 import 'package:funclash/enum/enum.dart';
@@ -43,7 +43,7 @@ void main() {
   });
 
   setUp(() {
-    testDatabase = Database(NativeDatabase.memory());
+    testDatabase = storeFixture();
     database = testDatabase;
   });
 
@@ -96,8 +96,8 @@ void main() {
         url: 'https://example.invalid/fixture',
       );
       await testDatabase.profilesDao.putAll([
-        profile.toCompanion(0),
-        _profile(802, 'Local').toCompanion(1),
+        profile.copyWith(order: 0),
+        _profile(802, 'Local').copyWith(order: 1),
       ]);
       for (final id in ['802', '803']) {
         final fixture = File(await appPath.getProfilePath(id))
@@ -112,9 +112,9 @@ void main() {
         if (file.existsSync()) file.deleteSync();
       });
       final path = await backupToKept(action);
-      await testDatabase.delete(testDatabase.profiles).go();
+      await testDatabase.profilesDao.setAll([]);
       file.deleteSync();
-      await testDatabase.profilesDao.putAll([_profile(803, 'Keep').toCompanion(0)]);
+      await testDatabase.profilesDao.putAll([_profile(803, 'Keep').copyWith(order: 0)]);
 
       Future<bool> migrate({bool accept = true, String error = ''}) =>
           action.importSubscriptions(
@@ -176,17 +176,17 @@ void main() {
       final action = actionOf(buildContainer());
       await testDatabase.profilesDao.putAll([
         Profile.normal(id: 1, label: 'In backup', url: 'https://example.invalid/sub')
-            .toCompanion(0),
+            .copyWith(order: 0),
       ]);
       final path = await backupToKept(action);
-      await testDatabase.profilesDao.putAll([_profile(2, 'Local').toCompanion(1)]);
+      await testDatabase.profilesDao.putAll([_profile(2, 'Local').copyWith(order: 1)]);
       Future<bool> preview(bool proceed) => action.restore(
         RestoreOption.all,
         (_) async => path,
         confirm: (added, replaced, local, _) async {
           expect([added, replaced, local], [0, 1, 1]);
           if (proceed) {
-            await testDatabase.profilesDao.putAll([_profile(3, 'Changed').toCompanion(2)]);
+            await testDatabase.profilesDao.putAll([_profile(3, 'Changed').copyWith(order: 2)]);
           }
           return proceed;
         },
@@ -199,10 +199,10 @@ void main() {
 
     test('restores the rows, files and settings a backup carries', () async {
       await testDatabase.profilesDao.putAll([
-        _profile(1, 'Backed up').toCompanion(0),
+        _profile(1, 'Backed up').copyWith(order: 0),
       ]);
       await testDatabase.iconSetsDao.putAll([
-        const IconSet(id: 9, name: 'Local gallery').toCompanion(),
+        const IconSet(id: 9, name: 'Local gallery'),
       ]);
       final profileFile = File(await appPath.getProfilePath('1'))
         ..createSync(recursive: true)
@@ -211,8 +211,8 @@ void main() {
       source.read(excludeSSIDsProvider.notifier).value = ['home-wifi'];
       final archivePath = await backupToKept(actionOf(source));
 
-      await testDatabase.delete(testDatabase.profiles).go();
-      await testDatabase.delete(testDatabase.iconSets).go();
+      await testDatabase.profilesDao.setAll([]);
+      await testDatabase.iconSetsDao.setAll([]);
       profileFile.deleteSync();
       final target = buildContainer()..listen(configProvider, (_, _) {});
       final restored = await actionOf(
@@ -250,14 +250,14 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('old');
       addTearDown(() => file.deleteSync());
-      await testDatabase.profilesDao.putAll([_profile(87, 'Old').toCompanion(0)]);
+      await testDatabase.profilesDao.putAll([_profile(87, 'Old').copyWith(order: 0)]);
       final path = await backupToKept(action);
       await expectLater(
         action.restore(RestoreOption.all, (download) async {
           await File(path).copy(download);
           await file.writeAsString('edited');
           await testDatabase.profilesDao.putAll([
-            _profile(87, 'Edited').toCompanion(0),
+            _profile(87, 'Edited').copyWith(order: 0),
           ]);
           return download;
         }),
@@ -270,7 +270,7 @@ void main() {
 
     test('failed WebDAV transfer removes partial data and keeps local rows', () async {
       final action = actionOf(buildContainer());
-      await testDatabase.profilesDao.putAll([_profile(1, 'Local').toCompanion(0)]);
+      await testDatabase.profilesDao.putAll([_profile(1, 'Local').copyWith(order: 0)]);
       await expectLater(
         action.restore(RestoreOption.all, (download) async {
           await File(download).writeAsBytes([80, 75, 3, 4]);
@@ -294,7 +294,7 @@ void main() {
 
     test('an unreadable archive is reported and changes nothing', () async {
       await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
+        _profile(9, 'Pre-existing').copyWith(order: 0),
       ]);
       final bogus = File(join(kept.path, 'bogus.zip'))
         ..writeAsStringSync('not a zip');
@@ -345,7 +345,7 @@ void main() {
     test('an override restore drops profiles the backup omits', () async {
       final container = buildContainer();
       await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
+        _profile(9, 'Pre-existing').copyWith(order: 0),
       ]);
       container
           .read(appSettingProvider.notifier)
@@ -366,7 +366,7 @@ void main() {
     test('a compatible restore keeps profiles the backup omits', () async {
       final container = buildContainer();
       await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
+        _profile(9, 'Pre-existing').copyWith(order: 0),
       ]);
       container
           .read(appSettingProvider.notifier)
@@ -395,7 +395,7 @@ void main() {
       );
       const kept = ClashProvider(id: 6, label: 'Kept');
       await testDatabase.clashProvidersDao.putAll(
-        [dropped, kept].map((item) => item.toCompanion()),
+        [dropped, kept].map((item) => item),
       );
       for (final path in [
         await dropped.path,
@@ -431,10 +431,10 @@ void main() {
     test('failed restore keeps original rows and files after reopening', () async {
       final store = File(join(home.path, 'rollback.sqlite'));
       await testDatabase.close();
-      testDatabase = Database(NativeDatabase(store));
+      testDatabase = Database(store.path);
       database = testDatabase;
       await testDatabase.profilesDao.putAll([
-        _profile(41, 'Original').toCompanion(0),
+        _profile(41, 'Original').copyWith(order: 0),
       ]);
       final replaced = File(await appPath.getProfilePath('41'))
         ..createSync(recursive: true)
@@ -462,7 +462,7 @@ void main() {
       );
 
       await testDatabase.close();
-      testDatabase = Database(NativeDatabase(store));
+      testDatabase = Database(store.path);
       database = testDatabase;
       final stored = await testDatabase.profilesDao.query().get();
       expect(stored.single.id, 41);
@@ -472,8 +472,8 @@ void main() {
     });
 
     test('a backup carrying only proxy groups still writes them', () async {
-      await testDatabase.profiles.put(
-        const Profile(id: 7, autoUpdateDuration: Duration.zero).toCompanion(),
+      await testDatabase.profilesDao.put(
+        const Profile(id: 7, autoUpdateDuration: Duration.zero),
       );
       final container = buildContainer();
 
@@ -619,7 +619,7 @@ void main() {
     test('restores the rest without keeping a dropped profile', () async {
       final container = buildContainer();
       await testDatabase.profilesDao.putAll([
-        _profile(9, 'Pre-existing').toCompanion(0),
+        _profile(9, 'Pre-existing').copyWith(order: 0),
       ]);
       container.read(currentProfileIdProvider.notifier).value = 9;
       container

@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/database/database.dart' as db;
@@ -25,7 +24,7 @@ void main() {
   setUpAll(() => AppLocalizations.load(const Locale('en')));
 
   setUp(() {
-    testDatabase = db.Database(NativeDatabase.memory());
+    testDatabase = db.Database(':memory:');
     db.database = testDatabase;
     requests = {};
     final core = _MockCoreHandlerInterface();

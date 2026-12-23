@@ -154,7 +154,7 @@ class ClashProvidersAction extends _$ClashProvidersAction {
     final (:next, :changed, evict: _) = await _merge(compiled, before: provider);
     if (next == null) return false;
     if (!changed) return true;
-    await database.clashProviders.put(next.toCompanion());
+    await database.clashProvidersDao.put(next);
     unawaited(applyIfReferenced(ProviderKind.rule, {next.label}, force: true));
     return false;
   }
@@ -174,7 +174,7 @@ class ClashProvidersAction extends _$ClashProvidersAction {
       final (:next, :changed, evict: _) = await _merge(compiled, before: before);
       if (next == null) return await _stored(provider.id) ?? provider;
       if (changed && before != null) {
-        await database.clashProviders.put(next.toCompanion());
+        await database.clashProvidersDao.put(next);
       }
       return next;
     } catch (e) {

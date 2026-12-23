@@ -144,7 +144,7 @@ jobs:
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,references,dns_override,ntp_override,sniffer_override,tun_override}_test.dart \
             test/providers/{clash_providers_action,custom_state,setup_state,database,resources_action}_test.dart \
             test/features/{relaxed_yaml,custom_quick_edit,custom_rule_form,rule_preset}_test.dart test/views/added_rules_test.dart test/models/config_test.dart \
-            test/database/{dao_coverage,migration_v1_to_v2,rules}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
+            test/database test/common/app_data_test.dart test/providers/{icon_sets_action,store_action}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \

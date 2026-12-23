@@ -1,4 +1,3 @@
-import 'package:drift/native.dart';
 import 'package:funclash/database/database.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,9 +8,9 @@ void main() {
   late Database database;
 
   setUp(() async {
-    database = Database(NativeDatabase.memory());
+    database = Database(':memory:');
     await database.profilesDao.putAll([
-      const Profile(id: 1, autoUpdateDuration: Duration.zero).toCompanion(),
+      const Profile(id: 1, autoUpdateDuration: Duration.zero),
     ]);
   });
 

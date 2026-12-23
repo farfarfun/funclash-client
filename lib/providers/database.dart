@@ -185,13 +185,9 @@ class Profiles extends _$Profiles {
     return run;
   }
 
-  Future<void> _putLatest(Iterable<int> ids) async {
-    for (final id in ids) {
-      if (state.getProfile(id) case final profile?) {
-        await database.profiles.put(profile.toCompanion());
-      }
-    }
-  }
+  Future<void> _putLatest(Iterable<int> ids) => database.profilesDao.putAll([
+    for (final id in ids) ?state.getProfile(id),
+  ]);
 
   Future<void> _optimisticAsync(
     List<Profile> next,
@@ -214,85 +210,53 @@ class Profiles extends _$Profiles {
   void put(Profile profile) {
     final newProfile = labeled(profile);
     final previousLabel = state.getProfile(profile.id)?.realLabel;
-    var next = state.copyAndPut(newProfile, (item) => item.id == newProfile.id);
+    final next = state.copyAndPut(newProfile, (item) => item.id == newProfile.id);
     if (newProfile.type == ProfileType.custom ||
         previousLabel == null ||
         previousLabel == newProfile.realLabel) {
       _optimistic(next, () => _serial(() => _putLatest([newProfile.id])));
       return;
     }
-    final names = {previousLabel: newProfile.realLabel};
-    final users = [
-      for (final item in next)
-        if (item.type == ProfileType.custom)
-          if (item.copyWith(
-                overrides: item.overrides.renamedProxyProviders(names),
-              )
-              case final user when user != item)
-            user,
-    ];
-    for (final user in users) {
-      next = next.copyAndPut(user, (item) => item.id == user.id);
-    }
     _optimistic(
       next,
-      () => _serial(
-        () => database.transaction(() async {
-          await database.proxyGroupsDao.renameUse(
-            await database.profilesDao.customIds().get(),
-            oldName: previousLabel,
-            newName: newProfile.realLabel,
-          );
-          await _putLatest([for (final user in users) user.id, newProfile.id]);
-        }),
-      ),
+      () => _serial(() => _applyChanges(database.save(
+        'profiles',
+        [newProfile],
+        rename: {
+          'kind': 'providers',
+          'old': previousLabel,
+          'new': newProfile.realLabel,
+        },
+      ))),
     );
   }
 
-  /// Applies the changes [body] returns to the state too, so a put landing
-  /// before the rows read back writes them rather than the profile as it was.
-  Future<void> rewriteCustom(
-    Future<Map<int, Profile Function(Profile profile)>> Function() body,
-  ) {
-    return _writes.track(() async {
-      (List<Profile>, List<Profile>)? applied;
-      try {
-        await _serial(
-          () => database.transaction(() async {
-            final changes = await body();
-            final current = state;
-            final next = [
-              for (final item in current) changes[item.id]?.call(item) ?? item,
-            ];
-            applied = (current, next);
-            state = next;
-            for (final (index, item) in next.indexed) {
-              if (item != current[index]) {
-                await database.profiles.put(item.toCompanion());
-              }
-            }
-            for (final MapEntry(key: id, value: change) in changes.entries) {
-              if (current.getProfile(id) != null) {
-                continue;
-              }
-              if (await database.profilesDao.get(id) case final row?) {
-                if (change(row) case final changed when changed != row) {
-                  await database.profiles.put(changed.toCompanion());
-                }
-              }
-            }
-          }),
-        );
-      } catch (e, s) {
-        if (applied case (
-          final previous,
-          final next,
-        ) when identical(state, next)) {
-          state = previous;
-        }
-        Error.throwWithStackTrace(e, s);
-      }
-    });
+  Future<void> rewriteCustom(Future<ProfileChanges> Function() write) =>
+      _writes.track(() => _serial(() => _applyChanges(write())));
+
+  Future<void> _applyChanges(Future<ProfileChanges> changes) async {
+    final updates = {
+      for (final (before, after) in await changes) before.id: (before, after),
+    };
+    if (updates.isEmpty || !ref.mounted) return;
+    state = [
+      for (final item in state)
+        if (updates[item.id] case final (before, after))
+          item.copyWith(
+            overrides: item.overrides == before.overrides
+                ? after.overrides : item.overrides,
+            selectedMap: const MapEquality<String, String>().equals(
+              item.selectedMap, before.selectedMap,
+            ) ? after.selectedMap : item.selectedMap,
+            unfoldSet: const SetEquality<String>().equals(
+              item.unfoldSet, before.unfoldSet,
+            ) ? after.unfoldSet : item.unfoldSet,
+            currentGroupName: item.currentGroupName == before.currentGroupName
+                ? after.currentGroupName : item.currentGroupName,
+          )
+        else
+          item,
+    ];
   }
 
   Future<void> del(int id) {
@@ -323,7 +287,7 @@ class Profiles extends _$Profiles {
     });
     _optimistic(
       next,
-      () => _serial(() => database.transaction(() => _putLatest(moved))),
+      () => _serial(() => _putLatest(moved)),
     );
   }
 
@@ -352,7 +316,7 @@ class Scripts extends _$Scripts with AsyncNotifierMixin, OptimisticMixin {
     } else {
       next.add(script);
     }
-    optimistic(next, () => database.scripts.put(script.toCompanion()));
+    optimistic(next, () => database.scriptsDao.put(script));
   }
 
   void del(int id) {
@@ -360,16 +324,16 @@ class Scripts extends _$Scripts with AsyncNotifierMixin, OptimisticMixin {
     final index = next.indexWhere((item) => item.id == id);
     if (index == -1) return;
     next.removeAt(index);
-    optimistic(next, () => database.scripts.remove((t) => t.id.equals(id)));
+    optimistic(next, () => database.scriptsDao.delAll([id]));
   }
 
   void order(int oldIndex, int newIndex) {
     final next = value.copyAndReorder(oldIndex, newIndex);
-    final changed = <ScriptsCompanion>[];
+    final changed = <Script>[];
     next.forEachIndexed((index, item) {
       if (item.order != index) {
         next[index] = item.copyWith(order: index);
-        changed.add(item.toCompanion(index));
+        changed.add(next[index]);
       }
     });
     optimistic(next, () => database.scriptsDao.putAll(changed));
@@ -410,28 +374,17 @@ class ClashProviders extends _$ClashProviders
     if (renamedFrom == null) {
       optimistic(
         next,
-        () => database.clashProviders.put(provider.toCompanion()),
+        () => database.clashProvidersDao.put(provider),
       );
       return;
     }
-    final names = {renamedFrom: provider.label};
     optimistic(
       next,
-      () => ref.read(profilesProvider.notifier).rewriteCustom(() async {
-        final profileIds = await database.profilesDao.customIds().get();
-        await database.rulesDao.renameRuleProvider(
-          profileIds,
-          oldName: renamedFrom,
-          newName: provider.label,
-        );
-        await database.clashProviders.put(provider.toCompanion());
-        return {
-          for (final id in profileIds)
-            id: (profile) => profile.copyWith(
-              overrides: profile.overrides.renamedRuleSets(names),
-            ),
-        };
-      }),
+      () => ref.read(profilesProvider.notifier).rewriteCustom(
+        () => database.save('clash_providers', [provider], rename: {
+          'kind': 'sets', 'old': renamedFrom, 'new': provider.label,
+        }),
+      ),
     );
   }
 
@@ -442,17 +395,17 @@ class ClashProviders extends _$ClashProviders
     next.removeAt(index);
     optimistic(
       next,
-      () => database.clashProviders.remove((t) => t.id.equals(id)),
+      () => database.clashProvidersDao.delAll([id]),
     );
   }
 
   void order(int oldIndex, int newIndex) {
     final next = value.copyAndReorder(oldIndex, newIndex);
-    final changed = <ClashProvidersCompanion>[];
+    final changed = <ClashProvider>[];
     next.forEachIndexed((index, item) {
       if (item.order != index) {
         next[index] = item.copyWith(order: index);
-        changed.add(item.toCompanion(index));
+        changed.add(next[index]);
       }
     });
     optimistic(next, () => database.clashProvidersDao.putAll(changed));
@@ -486,23 +439,23 @@ class IconSets extends _$IconSets with AsyncNotifierMixin, OptimisticMixin {
     } else {
       next.add(iconSet);
     }
-    optimistic(next, () => database.iconSets.put(iconSet.toCompanion()));
+    optimistic(next, () => database.iconSetsDao.put(iconSet));
   }
 
   void del(int id) {
     optimistic(
       value.where((item) => item.id != id).toList(),
-      () => database.iconSets.remove((t) => t.id.equals(id)),
+      () => database.iconSetsDao.delAll([id]),
     );
   }
 
   void order(int oldIndex, int newIndex) {
     final next = value.copyAndReorder(oldIndex, newIndex);
-    final changed = <IconSetsCompanion>[];
+    final changed = <IconSet>[];
     next.forEachIndexed((index, item) {
       if (item.order != index) {
         next[index] = item.copyWith(order: index);
-        changed.add(item.toCompanion(index));
+        changed.add(next[index]);
       }
     });
     optimistic(next, () => database.iconSetsDao.putAll(changed));
@@ -529,7 +482,7 @@ Future<Script?> script(Ref ref, int? scriptId) async {
 }
 
 mixin RuleListMixin on OptimisticMixin<List<Rule>> {
-  Future<void> persistRule(Rule rule);
+  int? get owner;
 
   @override
   List<Rule> get value => state.value ?? [];
@@ -546,7 +499,7 @@ mixin RuleListMixin on OptimisticMixin<List<Rule>> {
     final newRule = rule.autoOrder(rule, null, value.firstOrNull?.order);
     optimistic(
       value.copyAndPut(newRule, (rule) => rule.id == newRule.id),
-      () => persistRule(newRule),
+      () => database.rulesDao.putRule(newRule, profileId: owner),
     );
   }
 
@@ -565,11 +518,9 @@ mixin RuleListMixin on OptimisticMixin<List<Rule>> {
     ];
     optimistic(
       [...newRules, ...value],
-      () => database.transaction(() async {
-        for (final rule in newRules) {
-          await persistRule(rule);
-        }
-      }),
+      () => database.rulesDao.putAll([
+        for (final rule in newRules) rule.copyWith(profileId: owner),
+      ]),
     );
   }
 
@@ -577,7 +528,7 @@ mixin RuleListMixin on OptimisticMixin<List<Rule>> {
     final ids = ruleIds.toSet();
     optimistic(
       value.where((item) => !ids.contains(item.id)).toList(),
-      () => database.rulesDao.delRules(ids),
+      () => database.rulesDao.delAll(ids),
     );
   }
 
@@ -603,11 +554,9 @@ mixin RuleListMixin on OptimisticMixin<List<Rule>> {
     }
     optimistic(
       next,
-      () => database.transaction(() async {
-        for (final rule in inserted) {
-          await persistRule(rule);
-        }
-      }),
+      () => database.rulesDao.putAll([
+        for (final rule in inserted) rule.copyWith(profileId: owner),
+      ]),
     );
   }
 
@@ -636,7 +585,7 @@ class GlobalRules extends _$GlobalRules
   }
 
   @override
-  Future<void> persistRule(Rule rule) => database.rulesDao.putRule(rule);
+  int? get owner => null;
 }
 
 /// What the standard extension adds to a profile, or a custom profile's rules.
@@ -650,8 +599,7 @@ class ProfileRules extends _$ProfileRules
   }
 
   @override
-  Future<void> persistRule(Rule rule) =>
-      database.rulesDao.putRule(rule, profileId: profileId);
+  int get owner => profileId;
 
   void setAll(List<Rule> rules) {
     final orders = indexing.generateNKeys(rules.length);
@@ -660,47 +608,9 @@ class ProfileRules extends _$ProfileRules
         for (final (index, rule) in rules.indexed)
           rule.copyWith(order: orders[index]),
       ],
-      () => database.batch(
-        (b) => database.rulesDao.setProfileRulesWithBatch(profileId, b, rules),
-      ),
+      () => database.rulesDao.setAll(rules, owner: profileId),
     );
   }
-}
-
-/// Unless [group] says the name is a group's, a profile whose own group takes
-/// either name is left alone: there the name stands for that group.
-Future<Profile Function(Profile profile)?> _renameProxyIn(
-  int profileId, {
-  required String oldName,
-  required String newName,
-  bool group = false,
-}) async {
-  final groups = await database.proxyGroupsDao.query(profileId).get();
-  if (!group &&
-      groups.any((item) => item.name == oldName || item.name == newName)) {
-    return null;
-  }
-  final names = {oldName: newName};
-  await database.proxyGroupsDao.rewrite(
-    groups,
-    (item) => item.renamedProxies(names),
-  );
-  await database.rulesDao.renameRuleTarget(
-    profileId,
-    oldName: oldName,
-    newName: newName,
-  );
-  await database.proxyDialersDao.renameTarget(
-    profileId,
-    oldName: oldName,
-    newName: newName,
-  );
-  final members = {
-    for (final item in groups) item.name: item.proxies ?? const <String>[],
-  };
-  return (Profile profile) => profile
-      .copyWith(overrides: profile.overrides.renamedProxies(names))
-      .renamedPicks(names, members: members, groups: group);
 }
 
 @riverpod
@@ -757,27 +667,23 @@ class ProxyGroups extends _$ProxyGroups
       );
       next.add(nextProxyGroup);
     }
-    Future<void> write() async {
-      if (icon != null) {
-        await database.iconRecordsDao.put(icon);
-      }
-      await database.proxyGroups.put(nextProxyGroup.toCompanion(profileId));
-    }
+    Future<ProfileChanges> write() => database.save(
+      'proxy_groups',
+      [nextProxyGroup.copyWith(profileId: profileId)],
+      icon: icon,
+      rename: renamedFrom == null ? null : {
+        'kind': 'groups',
+        'old': renamedFrom,
+        'new': nextProxyGroup.name,
+        'ids': [profileId],
+      },
+    );
 
     optimistic(
       next,
       renamedFrom == null
-          ? () => database.transaction(write)
-          : () => ref.read(profilesProvider.notifier).rewriteCustom(() async {
-              final change = await _renameProxyIn(
-                profileId,
-                oldName: renamedFrom,
-                newName: nextProxyGroup.name,
-                group: true,
-              );
-              await write();
-              return {profileId: ?change};
-            }),
+          ? write
+          : () => ref.read(profilesProvider.notifier).rewriteCustom(write),
     );
     return true;
   }
@@ -790,13 +696,7 @@ class ProxyGroups extends _$ProxyGroups
     ];
     optimistic(
       next,
-      () => database.batch(
-        (b) => database.proxyGroupsDao.setProfileGroupsWithBatch(
-          profileId,
-          b,
-          next,
-        ),
-      ),
+      () => database.proxyGroupsDao.setAll(next, owner: profileId),
     );
   }
 
@@ -822,11 +722,9 @@ class ProxyGroups extends _$ProxyGroups
     }
     optimistic(
       next,
-      () => database.transaction(() async {
-        for (final proxyGroup in inserted) {
-          await database.proxyGroups.put(proxyGroup.toCompanion(profileId));
-        }
-      }),
+      () => database.proxyGroupsDao.putAll([
+        for (final group in inserted) group.copyWith(profileId: profileId),
+      ]),
     );
   }
 
@@ -840,11 +738,7 @@ class ProxyGroups extends _$ProxyGroups
     nextItems[newIndex] = item.copyWith(order: newOrder);
     optimistic(
       nextItems,
-      () => database.proxyGroupsDao.order(
-        profileId,
-        proxyGroup: item,
-        order: newOrder,
-      ),
+      () => database.proxyGroupsDao.put(nextItems[newIndex].copyWith(profileId: profileId)),
     );
   }
 
@@ -901,23 +795,12 @@ class CustomProxies extends _$CustomProxies
     optimistic(
       next,
       renamedFrom == null
-          ? () => database.customProxies.put(nextProxy.toCompanion())
-          : () => ref.read(profilesProvider.notifier).rewriteCustom(() async {
-              final changes = <int, Profile Function(Profile profile)>{};
-              for (final profileId
-                  in await database.profilesDao.customIds().get()) {
-                if (await _renameProxyIn(
-                      profileId,
-                      oldName: renamedFrom,
-                      newName: nextProxy.name,
-                    )
-                    case final change?) {
-                  changes[profileId] = change;
-                }
-              }
-              await database.customProxies.put(nextProxy.toCompanion());
-              return changes;
-            }),
+          ? () => database.customProxiesDao.put(nextProxy)
+          : () => ref.read(profilesProvider.notifier).rewriteCustom(
+              () => database.save('custom_proxies', [nextProxy], rename: {
+                'kind': 'proxies', 'old': renamedFrom, 'new': nextProxy.name,
+              }),
+            ),
     );
   }
 
@@ -937,9 +820,7 @@ class CustomProxies extends _$CustomProxies
     ];
     optimistic(
       [...previous, ...added],
-      () => database.batch(
-        (b) => database.customProxiesDao.putAllWithBatch(b, added),
-      ),
+      () => database.customProxiesDao.putAll(added),
     );
   }
 
@@ -950,20 +831,7 @@ class CustomProxies extends _$CustomProxies
       for (final (index, proxy) in proxies.indexed)
         proxy.copyWith(order: orders[index]),
     ];
-    final ids = {for (final proxy in next) proxy.id};
-    final removed = {
-      for (final proxy in value)
-        if (!ids.contains(proxy.id)) proxy.id,
-    };
-    optimistic(
-      next,
-      () => database.transaction(() async {
-        await database.batch(
-          (b) => database.customProxiesDao.putAllWithBatch(b, next),
-        );
-        await database.customProxiesDao.delAll(removed);
-      }),
-    );
+    optimistic(next, () => database.customProxiesDao.setAll(next));
   }
 
   void order(int oldIndex, int newIndex) {
@@ -976,7 +844,7 @@ class CustomProxies extends _$CustomProxies
     nextItems[newIndex] = item.copyWith(order: newOrder);
     optimistic(
       nextItems,
-      () => database.customProxiesDao.order(proxy: item, order: newOrder),
+      () => database.customProxiesDao.put(nextItems[newIndex]),
     );
   }
 }
@@ -1020,13 +888,10 @@ class ProxyDialers extends _$ProxyDialers
   void setAll(Map<int, String> dialers) {
     optimistic(
       dialers,
-      () => database.batch(
-        (b) => database.proxyDialersDao.setProfileDialersWithBatch(
-          profileId,
-          b,
-          dialers,
-        ),
-      ),
+      () => database.proxyDialersDao.setAll([
+        for (final entry in dialers.entries)
+          ProxyDialer(profileId: profileId, proxyId: entry.key, target: entry.value),
+      ], owner: profileId),
     );
   }
 }

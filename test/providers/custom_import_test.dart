@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/native.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
@@ -745,29 +744,29 @@ tun:
       AppPath.temporaryDirectory = () async => home.path;
       AppPath.cacheDirectory = () async => home.path;
       AppPath.downloadDirectory = () async => home.path;
-      testDatabase = db.Database(NativeDatabase.memory());
+      testDatabase = db.Database(':memory:');
       db.database = testDatabase;
-      await testDatabase.profiles.put(custom.toCompanion());
-      await testDatabase.customProxies.put(hongKong.toCompanion('a0'));
-      await testDatabase.proxyGroups.put(
+      await testDatabase.profilesDao.put(custom);
+      await testDatabase.customProxiesDao.put(hongKong.copyWith(order: 'a0'));
+      await testDatabase.proxyGroupsDao.put(
         const ProxyGroup(
           id: 7,
           name: 'Old',
           type: GroupType.Selector,
           proxies: ['HK'],
           order: 'a0',
-        ).toCompanion(profileId),
+        ).copyWith(profileId: profileId),
       );
       await testDatabase.rulesDao.putRule(
         const Rule(id: 8, ruleAction: RuleAction.MATCH, ruleTarget: 'Old'),
         profileId: profileId,
       );
-      await testDatabase.proxyDialers.put(
+      await testDatabase.proxyDialersDao.put(
         const ProxyDialer(
           profileId: profileId,
           proxyId: 5,
           target: 'Old',
-        ).toCompanion(),
+        ),
       );
       compiledUrls = [];
       final core = _MockCoreHandlerInterface();
@@ -871,12 +870,12 @@ dns:
 
     test('takes an app proxy carrying a dialer for the same proxy and gives '
         'the dialer to the profile', () async {
-      await testDatabase.customProxies.put(
+      await testDatabase.customProxiesDao.put(
         hongKong
             .copyWith(
               definition: {...hongKong.definition, 'dialer-proxy': 'Old'},
             )
-            .toCompanion('a0'),
+            .copyWith(order: 'a0'),
       );
       await pumpEventQueue();
       final action = container.read(profilesActionProvider.notifier);

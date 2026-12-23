@@ -2,7 +2,7 @@ import 'dart:io' show Directory;
 
 import 'package:funclash/database/executor_native.dart' show prepareDatabase;
 import 'package:drift/native.dart';
-import 'package:funclash/database/database.dart' as fl;
+import '../helpers/legacy/database.dart' as fl;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
