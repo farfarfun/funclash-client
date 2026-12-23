@@ -80,6 +80,29 @@ abstract class PreparedProfile implements RustOpaqueInterface {
   Future<void> writeTo({required String path});
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ProxyPicks>>
+abstract class ProxyPicks implements RustOpaqueInterface {
+  int choose({
+    required String group,
+    required String current,
+    required String next,
+    required bool preview,
+  });
+
+  static ProxyPicks create() =>
+      RustLib.instance.api.crateApiProfileProxyPicksCreate();
+
+  static Future<ProxyPicks> default_() =>
+      RustLib.instance.api.crateApiProfileProxyPicksDefault();
+
+  String? settle({
+    required String group,
+    required int token,
+    required bool accepted,
+    required String displayed,
+  });
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SubscriptionUpdates>>
 abstract class SubscriptionUpdates implements RustOpaqueInterface {
   Future<void> capture({required int ticket, required String path});
