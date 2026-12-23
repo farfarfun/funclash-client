@@ -131,11 +131,15 @@ class ClashProvidersAction extends _$ClashProvidersAction {
 
   /// A subscription's set can share the name, so match by path.
   Future<ClashProvider?> remoteProviderOf(ExternalProvider external) async {
-    final rows = await database.clashProvidersDao.query().get();
-    final index = _plan('external', {
+    final source = {
       'type': external.type,
       'vehicle': external.vehicleType,
       'path': external.path,
+    };
+    if (_plan('external', source) != 'lookup') return null;
+    final rows = await database.clashProvidersDao.query().get();
+    final index = _plan('external', {
+      ...source,
       'entries': [
         for (final row in rows)
           {'remote': row.isRemote, 'path': await row.corePath},
