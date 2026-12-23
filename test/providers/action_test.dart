@@ -616,11 +616,6 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             commonActionProvider.overrideWith(_RaceCommonAction.new),
             setupActionProvider.overrideWith(_RaceSetupAction.new),
-            // Bypassing private addresses computes the routes in an isolate,
-            // which outlasts the zero delay below.
-            networkSettingProvider.overrideWithBuild(
-              (_, _) => const NetworkProps(bypassPrivateRoute: false),
-            ),
           ],
         );
         addTearDown(container.dispose);
@@ -629,7 +624,7 @@ void main() {
         action.startCompleter = startCompleter;
 
         final startFuture = action.setRunning(true);
-        await Future<void>.delayed(Duration.zero);
+        await action.listenerStarted.future;
         expect(action.transitions, [true]);
 
         final stopFuture = action.setRunning(false);
@@ -660,7 +655,7 @@ void main() {
         action.startCompleter = startCompleter;
 
         final firstStart = action.setRunning(true);
-        await Future<void>.delayed(Duration.zero);
+        await action.listenerStarted.future;
         final stop = action.setRunning(false);
         final latestStart = action.setRunning(true);
 
@@ -1004,6 +999,7 @@ class _RaceSetupAction extends SetupAction {
   int applyProfileDebounceCount = 0;
   int resetCoreTrafficCount = 0;
   final transitions = <bool>[];
+  final listenerStarted = Completer<void>();
   Completer<bool>? startCompleter;
   Completer<bool>? stopCompleter;
 
@@ -1015,6 +1011,7 @@ class _RaceSetupAction extends SetupAction {
   @override
   Future<bool> setCoreRunning(bool running) async {
     transitions.add(running);
+    if (running && !listenerStarted.isCompleted) listenerStarted.complete();
     return running
         ? await startCompleter?.future ?? true
         : await stopCompleter?.future ?? true;

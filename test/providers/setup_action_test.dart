@@ -79,6 +79,7 @@ class TestCommonAction extends CommonAction {
 class TestSetupAction extends SetupAction {
   final List<bool> coreRunningCalls = [];
   final List<Completer<void>> pendingCoreCalls = [];
+  final blocked = Completer<void>();
   int trafficResets = 0;
   int applyProfileCalls = 0;
   final List<bool> appliedForce = [];
@@ -99,6 +100,7 @@ class TestSetupAction extends SetupAction {
     if (blockCoreCalls) {
       final gate = Completer<void>();
       pendingCoreCalls.add(gate);
+      if (!blocked.isCompleted) blocked.complete();
       await gate.future;
     }
     final error = coreRunningError;
@@ -300,8 +302,7 @@ void main() {
           profilesProvider.overrideWith(TestProfiles.new),
           setupActionProvider.overrideWith(TestSetupAction.new),
           commonActionProvider.overrideWith(TestCommonAction.new),
-          // Bypassing private addresses computes the routes in Isolate.run, which
-          // the fake clock never lets finish.
+          // The native route calculation runs outside the fake clock.
           networkSettingProvider.overrideWithBuild(
             (_, _) => const NetworkProps(bypassPrivateRoute: false),
           ),
@@ -534,7 +535,7 @@ void main() {
       await notifier.setRunning(true);
       action.blockCoreCalls = true;
       final restart = notifier.restartVpn();
-      await pumpEventQueue();
+      await action.blocked.future;
       expect(action.pendingCoreCalls, hasLength(1));
       final stop = notifier.setRunning(false);
       action.blockCoreCalls = false;
@@ -552,16 +553,11 @@ void main() {
       action.blockCoreCalls = true;
 
       final stopping = notifier.setRunning(false);
-      await Future<void>.delayed(Duration.zero);
+      await action.blocked.future;
       final starting = notifier.setRunning(true);
-      await Future<void>.delayed(Duration.zero);
 
       action.blockCoreCalls = false;
-      for (final gate in action.pendingCoreCalls) {
-        if (!gate.isCompleted) {
-          gate.complete();
-        }
-      }
+      action.pendingCoreCalls.single.complete();
       await Future.wait([stopping, starting]);
 
       expect(action.coreRunningCalls, [false, true]);

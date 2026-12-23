@@ -252,8 +252,9 @@ class SetupAction extends _$SetupAction {
       'started': ref.read(isStartProvider),
     }) as bool?;
 
-    if (target() == null) return;
-    final vpnOptions = await ref.read(vpnOptionsProvider.future);
+    final initial = target();
+    if (initial == null) return;
+    final vpnOptions = initial ? await ref.read(vpnOptionsProvider.future) : null;
     final running = target();
     if (running == null) return;
     await setCoreRunning(running);
