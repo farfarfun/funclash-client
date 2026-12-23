@@ -96,3 +96,21 @@ abstract interface class ProxyPicks {
 
 Future<String> processBackup({required String request}) =>
     throw UnsupportedError('Local backup operations require the native host');
+
+abstract interface class DavRequest {
+  static DavRequest? start({
+    required String base,
+    required String user,
+    required String password,
+    required String method,
+    required String path,
+  }) => throw UnsupportedError('WebDAV requests belong to the host');
+
+  (String, String?)? headers();
+  bool? response({
+    required int status,
+    String? location,
+    required List<String> challenges,
+  });
+  void dispose();
+}

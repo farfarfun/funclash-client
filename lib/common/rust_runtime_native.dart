@@ -5,6 +5,7 @@ export 'package:rust_api/rust_api.dart'
     show
         PreparedProfile,
         LocalStore,
+        DavRequest,
         processBackup,
         SubscriptionUpdates,
         ProxyPicks,

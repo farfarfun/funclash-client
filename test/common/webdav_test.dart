@@ -87,6 +87,27 @@ void main() {
     },
   );
 
+  test('a redirect cannot forward the backup body to another host', () async {
+    final adapter = _ScriptedAdapter((_) => ResponseBody.fromString(
+      '',
+      307,
+      headers: {
+        'location': ['https://mirror.example/archive.zip'],
+      },
+    ));
+    final transport = DAVTransport(
+      uri: 'https://origin.example/base',
+      user: 'user',
+      password: 'pass',
+      dio: _dioWith(adapter),
+    );
+    await expectLater(
+      transport.put('archive.zip', () => Stream.value([1, 2, 3]), 3),
+      throwsA(isA<DAVException>()),
+    );
+    expect(adapter.requests, hasLength(1));
+  });
+
   test(
     'redirect within the same origin keeps the Authorization header',
     () async {

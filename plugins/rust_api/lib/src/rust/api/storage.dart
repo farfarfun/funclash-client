@@ -9,6 +9,31 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 Future<String> processBackup({required String request}) =>
     RustLib.instance.api.crateApiStorageProcessBackup(request: request);
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DavRequest>>
+abstract class DavRequest implements RustOpaqueInterface {
+  (String, String?)? headers();
+
+  bool? response({
+    required int status,
+    String? location,
+    required List<String> challenges,
+  });
+
+  static DavRequest? start({
+    required String base,
+    required String user,
+    required String password,
+    required String method,
+    required String path,
+  }) => RustLib.instance.api.crateApiStorageDavRequestStart(
+    base: base,
+    user: user,
+    password: password,
+    method: method,
+    path: path,
+  );
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LocalStore>>
 abstract class LocalStore implements RustOpaqueInterface {
   static Future<LocalStore> open({required String path}) =>
