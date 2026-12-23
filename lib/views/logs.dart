@@ -11,15 +11,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-class LogListController extends ValueNotifier<LogsState> {
-  LogListController() : super(const LogsState());
+class LogListController extends ActivityListController<LogsState, Log> {
+  LogListController() : super(const LogsState(), (state) => state.filtered);
 
   void search(String query) {
-    value = value.copyWith(query: query);
+    changeFilter(value.copyWith(query: query));
   }
 
   void updateKeywords(List<String> keywords) {
-    value = value.copyWith(keywords: keywords);
+    changeFilter(value.copyWith(keywords: keywords));
   }
 
   void setLogs(List<Log> logs) {
@@ -104,8 +104,10 @@ class _LogsViewState extends ConsumerState<LogsView>
       );
       if (!mounted || confirmed != true) return;
     }
-    final logs = _listController.value.list.toList();
+    final snapshot = _listController.value;
     final res = await globalState.safeRun<bool>(() async {
+      final logs = await snapshot.filtered;
+      if (!mounted) return false;
       return ref.read(logsProvider.notifier).exportLogs(logs, summary: summary);
     }, title: appLocalizations.exportLogs);
     if (res != true) return;
@@ -139,7 +141,7 @@ class _LogsViewState extends ConsumerState<LogsView>
       body: ValueListenableBuilder<LogsState>(
         valueListenable: _listController,
         builder: (context, state, _) {
-          final logs = state.list;
+          final logs = _listController.visible;
           return NullStatusSwitcher(
             isEmpty: logs.isEmpty,
             isSearching: state.isSearching,

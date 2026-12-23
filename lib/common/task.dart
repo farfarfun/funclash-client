@@ -265,7 +265,7 @@ Future<Uint8List> _logSummary(List<(String, String)> logs) async {
     return (minute, entry.$2);
   });
   if (!isRustRuntimeReady) await initRustRuntime();
-  final csv = summarizeLogRows(rows);
+  final csv = await summarizeLogRows(rows);
   final archive = Archive()..addFile(ArchiveFile.string('summary.csv', csv));
   return ZipEncoder().encodeBytes(archive);
 }

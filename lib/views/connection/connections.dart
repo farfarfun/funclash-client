@@ -32,7 +32,6 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   CoreController get _core => ref.read(coreHandlerProvider);
 
   final _listController = TrackerInfoListController();
-  final _speedRanker = TrackerSpeedRanker();
   late final ScrollController _scrollController;
 
   @override
@@ -97,12 +96,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     if (trackerInfos == null) {
       return;
     }
-    final ranked = trackerInfos.isNotEmpty &&
-        trackerInfos.first.uploadSpeed != null &&
-        trackerInfos.first.downloadSpeed != null;
-    _listController.setTrackerInfos(
-      ranked ? trackerInfos : _speedRanker.rank(trackerInfos, DateTime.now()),
-    );
+    _listController.setTrackerInfos(trackerInfos);
   }
 
   Future<void> _handleBlockConnection(String id) async {
@@ -130,7 +124,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,
         builder: (context, state, _) {
-          final connections = state.list;
+          final connections = _listController.visible;
           return NullStatusSwitcher(
             isEmpty: connections.isEmpty,
             isSearching: state.isSearching,

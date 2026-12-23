@@ -29,7 +29,7 @@ Future<String> evaluateScriptSource({
   required String config,
 }) => evaluateScript(script: script, config: config);
 
-String summarizeLogRows(Iterable<(String, String)> rows) {
+Future<String> summarizeLogRows(Iterable<(String, String)> rows) async {
   final summary = LogSummary.create();
   try {
     final batch = <(String, String)>[];

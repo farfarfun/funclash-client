@@ -8,15 +8,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-class DnsQueryListController extends ValueNotifier<DnsQueriesState> {
-  DnsQueryListController() : super(const DnsQueriesState());
+class DnsQueryListController extends ActivityListController<DnsQueriesState, DnsQuery> {
+  DnsQueryListController() : super(const DnsQueriesState(), (state) => state.filtered);
 
   void search(String query) {
-    value = value.copyWith(query: query);
+    changeFilter(value.copyWith(query: query));
   }
 
   void updateKeywords(List<String> keywords) {
-    value = value.copyWith(keywords: keywords);
+    changeFilter(value.copyWith(keywords: keywords));
   }
 
   void setDnsQueries(List<DnsQuery> dnsQueries) {
@@ -105,7 +105,7 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
       body: ValueListenableBuilder<DnsQueriesState>(
         valueListenable: _listController,
         builder: (context, state, _) {
-          final dnsQueries = state.list;
+          final dnsQueries = _listController.visible;
           return NullStatusSwitcher(
             isEmpty: dnsQueries.isEmpty,
             isSearching: state.isSearching,

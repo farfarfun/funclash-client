@@ -1,11 +1,12 @@
+import 'dart:async' show FutureOr;
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:funclash/common/rust_runtime.dart' show invokeApi;
 import 'package:collection/collection.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/glyph.dart';
-import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -142,25 +143,6 @@ extension TrackerInfoExt on TrackerInfo {
     }
     return process.trim();
   }
-
-  List<String> get searchFields => [
-    metadata.network,
-    metadata.host,
-    metadata.destinationIP,
-    metadata.destinationPort,
-    metadata.sourceIP,
-    metadata.sourcePort,
-    metadata.process,
-    metadata.processPath,
-    metadata.remoteDestination,
-    metadata.destinationIPASN,
-    ...metadata.destinationGeoIP,
-    metadata.specialProxy,
-    metadata.specialRules,
-    rule,
-    rulePayload,
-    ...chains,
-  ];
 }
 
 String _logDateTime(dynamic _) {
@@ -192,25 +174,18 @@ abstract class LogsState with _$LogsState {
   }) = _LogsState;
 }
 
-final _logSearchTexts = Expando<String>();
-
 extension LogsStateExt on LogsState {
-  bool get isSearching => keywords.isNotEmpty || SearchQuery(query).isNotEmpty;
+  bool get isSearching => keywords.isNotEmpty || query.trim().isNotEmpty;
 
-  List<Log> get list {
-    final searchQuery = SearchQuery(query);
-    if (keywords.isEmpty && searchQuery.isEmpty) {
-      return logs;
-    }
-    final levels = keywords.toSet();
-    return logs
-        .where((log) => levels.isEmpty || levels.contains(log.logLevel.name))
-        .whereMatches(
-          searchQuery,
-          (log) => [log.payload, log.logLevel.name],
-          texts: _logSearchTexts,
-        )
-        .toList();
+  FutureOr<List<Log>> get filtered {
+    if (!isSearching || logs.isEmpty) return logs;
+    return filterActivity(
+      invoke: invokeApi,
+      kind: 'logs',
+      rows: logs,
+      query: query,
+      keywords: keywords,
+    );
   }
 }
 
@@ -224,30 +199,18 @@ abstract class TrackerInfosState with _$TrackerInfosState {
   }) = _TrackerInfosState;
 }
 
-final _trackerInfoSearchTexts = Expando<String>();
-
 extension TrackerInfosStateExt on TrackerInfosState {
-  bool get isSearching => keywords.isNotEmpty || SearchQuery(query).isNotEmpty;
+  bool get isSearching => keywords.isNotEmpty || query.trim().isNotEmpty;
 
-  List<TrackerInfo> get list {
-    final searchQuery = SearchQuery(query);
-    if (keywords.isEmpty && searchQuery.isEmpty) {
-      return trackerInfos;
-    }
-    return trackerInfos
-        .where(
-          (trackerInfo) => keywords.every(
-            (keyword) =>
-                keyword == trackerInfo.metadata.process ||
-                trackerInfo.chains.contains(keyword),
-          ),
-        )
-        .whereMatches(
-          searchQuery,
-          (trackerInfo) => trackerInfo.searchFields,
-          texts: _trackerInfoSearchTexts,
-        )
-        .toList();
+  FutureOr<List<TrackerInfo>> get filtered {
+    if (!isSearching || trackerInfos.isEmpty) return trackerInfos;
+    return filterActivity(
+      invoke: invokeApi,
+      kind: 'connections',
+      rows: trackerInfos,
+      query: query,
+      keywords: keywords,
+    );
   }
 }
 
@@ -286,15 +249,6 @@ extension DnsQueryExt on DnsQuery {
       if (hasFailureRcode) rcode,
     ];
   }
-
-  List<String> get searchFields => [
-    domain,
-    ...tags,
-    rcode,
-    upstream,
-    error,
-    ...answers,
-  ];
 }
 
 @freezed
@@ -307,34 +261,23 @@ abstract class DnsQueriesState with _$DnsQueriesState {
   }) = _DnsQueriesState;
 }
 
-String? _dnsQuerySearchLocale;
-var _dnsQuerySearchTexts = Expando<String>();
-
-Expando<String> _dnsQuerySearchCache() {
-  final locale = Intl.getCurrentLocale();
-  if (_dnsQuerySearchLocale != locale) {
-    _dnsQuerySearchLocale = locale;
-    _dnsQuerySearchTexts = Expando<String>();
-  }
-  return _dnsQuerySearchTexts;
-}
-
 extension DnsQueriesStateExt on DnsQueriesState {
-  bool get isSearching => keywords.isNotEmpty || SearchQuery(query).isNotEmpty;
+  bool get isSearching => keywords.isNotEmpty || query.trim().isNotEmpty;
 
-  List<DnsQuery> get list {
-    final searchQuery = SearchQuery(query);
-    if (keywords.isEmpty && searchQuery.isEmpty) {
-      return dnsQueries;
-    }
-    return dnsQueries
-        .where((dnsQuery) => keywords.every(dnsQuery.tags.contains))
-        .whereMatches(
-          searchQuery,
-          (dnsQuery) => dnsQuery.searchFields,
-          texts: _dnsQuerySearchCache(),
-        )
-        .toList();
+  FutureOr<List<DnsQuery>> get filtered {
+    if (!isSearching || dnsQueries.isEmpty) return dnsQueries;
+    return filterActivity(
+      invoke: invokeApi,
+      kind: 'dns',
+      rows: dnsQueries,
+      query: query,
+      keywords: keywords,
+      labels: {
+        for (final initiator in DnsQueryInitiator.values)
+          initiator.name: initiator.label,
+        'cache': currentAppLocalizations.cache,
+      },
+    );
   }
 }
 

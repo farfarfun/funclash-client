@@ -196,16 +196,6 @@ List<String> shakeOrphanFiles({
   return targets;
 }
 
-Future<String> encodeLogsTask(List<Log> data) async {
-  return compute<List<Log>, String>(_encodeLogsTask, data);
-}
-
-Future<String> _encodeLogsTask(List<Log> data) async {
-  final logsRaw = data.map((item) => item.toString());
-  final logsRawString = logsRaw.join('\n');
-  return logsRawString;
-}
-
 Future<MigrationData> oldToNowTask(Map<String, Object?> data) async {
   final homeDir = await appPath.homeDirPath;
   return compute<

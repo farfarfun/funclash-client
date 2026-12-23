@@ -1,12 +1,37 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash_controller/common/activity.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('DnsQueriesState.list', () {
+  test('late searches cannot overwrite new results or disposed lists', () async {
+    final first = Completer<List<String>>();
+    final last = Completer<List<String>>();
+    final controller = ActivityListController<int, String>(
+      0,
+      (id) => switch (id) {
+        1 => first.future,
+        2 => ['second'],
+        _ => last.future,
+      },
+    );
+    controller.changeFilter(1);
+    controller.changeFilter(2);
+    first.complete(['first']);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.visible, ['second']);
+    controller.changeFilter(3);
+    controller.dispose();
+    last.complete(['third']);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.visible, isEmpty);
+  });
+
+  group('DnsQueriesState.filtered', () {
     setUpAll(() => AppLocalizations.load(const Locale('en')));
 
     DnsQuery dnsQuery(
@@ -35,16 +60,16 @@ void main() {
       ],
     );
 
-    List<String> domains(DnsQueriesState state) =>
-        state.list.map((dnsQuery) => dnsQuery.domain).toList();
+    Future<List<String>> domains(DnsQueriesState state) async =>
+        (await state.filtered).map((dnsQuery) => dnsQuery.domain).toList();
 
-    test('keywords match the chips a query shows', () {
-      expect(domains(state.copyWith(keywords: ['App'])), ['a.test']);
-      expect(domains(state.copyWith(keywords: ['AAAA'])), ['b.test']);
-      expect(domains(state.copyWith(keywords: ['NXDOMAIN'])), ['c.test']);
-      expect(domains(state.copyWith(keywords: ['NOERROR'])), isEmpty);
-      expect(domains(state.copyWith(keywords: ['Direct'])), ['d.test']);
-      expect(domains(state.copyWith(keywords: ['Cache'])), ['d.test']);
+    test('keywords match the chips a query shows', () async {
+      expect(await domains(state.copyWith(keywords: ['App'])), ['a.test']);
+      expect(await domains(state.copyWith(keywords: ['AAAA'])), ['b.test']);
+      expect(await domains(state.copyWith(keywords: ['NXDOMAIN'])), ['c.test']);
+      expect(await domains(state.copyWith(keywords: ['NOERROR'])), isEmpty);
+      expect(await domains(state.copyWith(keywords: ['Direct'])), ['d.test']);
+      expect(await domains(state.copyWith(keywords: ['Cache'])), ['d.test']);
     });
 
     test('the initiator and a cache hit are chips', () {
@@ -55,12 +80,12 @@ void main() {
       expect(state.dnsQueries[1].tags, ['AAAA']);
     });
 
-    test('query matches the domain or an answer, case-insensitively', () {
-      expect(domains(state.copyWith(query: 'C.TEST')), ['c.test']);
-      expect(domains(state.copyWith(query: '2001:db8')), ['b.test']);
+    test('query matches the domain or an answer, case-insensitively', () async {
+      expect(await domains(state.copyWith(query: 'C.TEST')), ['c.test']);
+      expect(await domains(state.copyWith(query: '2001:db8')), ['b.test']);
     });
 
-    test('query matches the upstream, the error and the chips', () {
+    test('query matches the upstream, the error and the chips', () async {
       final state = DnsQueriesState(
         dnsQueries: [
           DnsQuery(
@@ -77,14 +102,14 @@ void main() {
           ),
         ],
       );
-      expect(domains(state.copyWith(query: 'dns.example')), ['a.test']);
-      expect(domains(state.copyWith(query: 'timeout')), ['b.test']);
-      expect(domains(state.copyWith(query: 'aaaa')), ['b.test']);
+      expect(await domains(state.copyWith(query: 'dns.example')), ['a.test']);
+      expect(await domains(state.copyWith(query: 'timeout')), ['b.test']);
+      expect(await domains(state.copyWith(query: 'aaaa')), ['b.test']);
     });
 
-    test('every query term has to match', () {
-      expect(domains(state.copyWith(query: 'test app')), ['a.test']);
-      expect(domains(state.copyWith(query: 'a.test aaaa')), isEmpty);
+    test('every query term has to match', () async {
+      expect(await domains(state.copyWith(query: 'test app')), ['a.test']);
+      expect(await domains(state.copyWith(query: 'a.test aaaa')), isEmpty);
     });
 
     test('is searching once a query or a keyword is set', () {
@@ -95,21 +120,21 @@ void main() {
     });
   });
 
-  group('LogsState.list', () {
+  group('LogsState.filtered', () {
     Log log(LogLevel level, String payload) =>
         Log(logLevel: level, payload: payload, dateTime: '2024-01-01');
 
-    test('returns all logs when no keywords and empty query', () {
+    test('returns all logs when no keywords and empty query', () async {
       final state = LogsState(
         logs: [
           log(LogLevel.info, 'test message'),
           log(LogLevel.error, 'error occurred'),
         ],
       );
-      expect(state.list.length, 2);
+      expect((await state.filtered).length, 2);
     });
 
-    test('multiple levels combine with the text filter', () {
+    test('multiple levels combine with the text filter', () async {
       final state = LogsState(
         logs: [
           log(LogLevel.info, 'dial'), log(LogLevel.warning, 'dial'),
@@ -118,10 +143,10 @@ void main() {
         keywords: ['warning', 'error'],
         query: 'dial',
       );
-      expect(state.list.map((item) => item.logLevel), [LogLevel.warning, LogLevel.error]);
+      expect((await state.filtered).map((item) => item.logLevel), [LogLevel.warning, LogLevel.error]);
     });
 
-    test('filters by keyword matching log level', () {
+    test('filters by keyword matching log level', () async {
       final state = LogsState(
         logs: [
           log(LogLevel.info, 'info msg'),
@@ -129,11 +154,11 @@ void main() {
         ],
         keywords: ['error'],
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].logLevel, LogLevel.error);
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].logLevel, LogLevel.error);
     });
 
-    test('filters by query matching payload', () {
+    test('filters by query matching payload', () async {
       final state = LogsState(
         logs: [
           log(LogLevel.info, 'connection established'),
@@ -141,36 +166,36 @@ void main() {
         ],
         query: 'timeout',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].payload, 'timeout error');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].payload, 'timeout error');
     });
 
-    test('query is case insensitive', () {
+    test('query is case insensitive', () async {
       final state = LogsState(
         logs: [log(LogLevel.info, 'Connection Established')],
         query: 'connection',
       );
-      expect(state.list.length, 1);
+      expect((await state.filtered).length, 1);
     });
 
-    test('query also matches log level name', () {
+    test('query also matches log level name', () async {
       final state = LogsState(
         logs: [log(LogLevel.info, 'test'), log(LogLevel.error, 'test')],
         query: 'error',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].logLevel, LogLevel.error);
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].logLevel, LogLevel.error);
     });
 
-    test('empty result when no match', () {
+    test('empty result when no match', () async {
       final state = LogsState(
         logs: [log(LogLevel.info, 'hello')],
         query: 'nonexistent',
       );
-      expect(state.list, isEmpty);
+      expect((await state.filtered), isEmpty);
     });
 
-    test('query terms match in any order and across fields', () {
+    test('query terms match in any order and across fields', () async {
       final state = LogsState(
         logs: [
           log(LogLevel.error, 'dial tcp timeout'),
@@ -178,15 +203,15 @@ void main() {
         ],
         query: 'TIMEOUT dial',
       );
-      expect(state.list.single.payload, 'dial tcp timeout');
+      expect((await state.filtered).single.payload, 'dial tcp timeout');
       expect(
-        state.copyWith(query: 'error dial').list.single.payload,
+        (await state.copyWith(query: 'error dial').filtered).single.payload,
         'dial tcp timeout',
       );
     });
   });
 
-  group('TrackerInfosState.list', () {
+  group('TrackerInfosState.filtered', () {
     Metadata meta({
       String network = 'tcp',
       String host = 'example.com',
@@ -214,12 +239,12 @@ void main() {
       rulePayload: rulePayload,
     );
 
-    test('returns all when no keywords and empty query', () {
+    test('returns all when no keywords and empty query', () async {
       final state = TrackerInfosState(trackerInfos: [tracker('1')]);
-      expect(state.list.length, 1);
+      expect((await state.filtered).length, 1);
     });
 
-    test('filters by keyword matching chain name', () {
+    test('filters by keyword matching chain name', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', chains: ['proxy-a', 'proxy-b']),
@@ -227,11 +252,11 @@ void main() {
         ],
         keywords: ['proxy-a'],
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '1');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '1');
     });
 
-    test('filters by keyword matching process', () {
+    test('filters by keyword matching process', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', metadata: meta(process: 'chrome')),
@@ -239,11 +264,11 @@ void main() {
         ],
         keywords: ['firefox'],
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '2');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '2');
     });
 
-    test('query matches host', () {
+    test('query matches host', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', metadata: meta(host: 'google.com')),
@@ -251,11 +276,11 @@ void main() {
         ],
         query: 'github',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '2');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '2');
     });
 
-    test('query matches network', () {
+    test('query matches network', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', metadata: meta(network: 'tcp')),
@@ -263,11 +288,11 @@ void main() {
         ],
         query: 'udp',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '2');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '2');
     });
 
-    test('query matches destinationIP', () {
+    test('query matches destinationIP', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', metadata: meta(destinationIP: '10.0.0.1')),
@@ -275,11 +300,11 @@ void main() {
         ],
         query: '192.168',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '2');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '2');
     });
 
-    test('query matches chains text', () {
+    test('query matches chains text', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', chains: ['proxy-a']),
@@ -287,22 +312,22 @@ void main() {
         ],
         query: 'proxy-b',
       );
-      expect(state.list.length, 1);
-      expect(state.list[0].id, '2');
+      expect((await state.filtered).length, 1);
+      expect((await state.filtered)[0].id, '2');
     });
 
-    test('query matches the rule and its payload', () {
+    test('query matches the rule and its payload', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1'),
           tracker('2', rule: 'DomainSuffix', rulePayload: 'googleapis.com'),
         ],
       );
-      expect(state.copyWith(query: 'domainsuffix').list.single.id, '2');
-      expect(state.copyWith(query: 'googleapis').list.single.id, '2');
+      expect((await state.copyWith(query: 'domainsuffix').filtered).single.id, '2');
+      expect((await state.copyWith(query: 'googleapis').filtered).single.id, '2');
     });
 
-    test('query matches the source address and the process path', () {
+    test('query matches the source address and the process path', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1'),
@@ -316,12 +341,12 @@ void main() {
           ),
         ],
       );
-      expect(state.copyWith(query: '198.18.0.1').list.single.id, '2');
-      expect(state.copyWith(query: '53211').list.single.id, '2');
-      expect(state.copyWith(query: '/usr/bin').list.single.id, '2');
+      expect((await state.copyWith(query: '198.18.0.1').filtered).single.id, '2');
+      expect((await state.copyWith(query: '53211').filtered).single.id, '2');
+      expect((await state.copyWith(query: '/usr/bin').filtered).single.id, '2');
     });
 
-    test('every query term has to match', () {
+    test('every query term has to match', () async {
       final state = TrackerInfosState(
         trackerInfos: [
           tracker('1', metadata: meta(host: 'github.com')),
@@ -333,7 +358,7 @@ void main() {
         ],
         query: 'GitHub proxy-b',
       );
-      expect(state.list.single.id, '2');
+      expect((await state.filtered).single.id, '2');
     });
   });
 }

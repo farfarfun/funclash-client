@@ -36,15 +36,6 @@ class Logs extends _$Logs with AutoDisposeNotifierMixin {
     }
     this.value = state.append(value);
   }
-
-  Future<bool> exportLogs() async {
-    final logString = await encodeLogsTask(value.list);
-    final tempFilePath = await appPath.tempFilePath;
-    await safeWritePathAsString(tempFilePath, logString);
-    bool res = false;
-    res = await picker.saveFileWithPath(logFileName, tempFilePath) != null;
-    return res;
-  }
 }
 
 @Riverpod(keepAlive: true)

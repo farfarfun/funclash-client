@@ -147,12 +147,11 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('orders rows by total traffic, then newest first', (
+  testWidgets('preserves the order returned by the host', (
     tester,
   ) async {
     when(core.getConnections).thenAnswer(
       (_) async => [
-        _tracker(id: 'a', host: 'alpha.test', download: 100),
         _tracker(id: 'b', host: 'beta.test', upload: 300, download: 300),
         _tracker(
           id: 'c',
@@ -160,6 +159,7 @@ void main() {
           download: 100,
           start: DateTime.utc(2026, 2),
         ),
+        _tracker(id: 'a', host: 'alpha.test', download: 100),
       ],
     );
 

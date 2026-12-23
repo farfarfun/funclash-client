@@ -69,7 +69,7 @@ class _RequestsViewState extends ConsumerState<RequestsView>
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,
         builder: (context, state, _) {
-          final requests = state.list;
+          final requests = _listController.visible;
           return NullStatusSwitcher(
             isEmpty: requests.isEmpty,
             isSearching: state.isSearching,

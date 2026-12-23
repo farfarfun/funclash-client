@@ -6,15 +6,15 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import 'tracker_info_item.dart';
 
-class TrackerInfoListController extends ValueNotifier<TrackerInfosState> {
-  TrackerInfoListController() : super(const TrackerInfosState());
+class TrackerInfoListController extends ActivityListController<TrackerInfosState, TrackerInfo> {
+  TrackerInfoListController() : super(const TrackerInfosState(), (state) => state.filtered);
 
   void search(String query) {
-    value = value.copyWith(query: query);
+    changeFilter(value.copyWith(query: query));
   }
 
   void updateKeywords(List<String> keywords) {
-    value = value.copyWith(keywords: keywords);
+    changeFilter(value.copyWith(keywords: keywords));
   }
 
   void setTrackerInfos(List<TrackerInfo> trackerInfos) {

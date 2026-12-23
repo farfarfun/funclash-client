@@ -139,7 +139,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
           final tooLong = widget.connectionsReader == null &&
               panelCoreClient.service?.supportsLiveSearch == true &&
               liveQueryTooLong(_query);
-          final connections = tooLong ? const <TrackerInfo>[] : state.list;
+          final connections = tooLong ? const <TrackerInfo>[] : _listController.visible;
           return NullStatusSwitcher(
             isEmpty: connections.isEmpty,
             isSearching: state.isSearching,

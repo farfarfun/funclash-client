@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:typed_data';
+
+import 'package:funclash_controller/common/api_worker_web.dart' show invokeApi;
 
 export 'package:funclash_controller/common/api_worker_web.dart' show invokeApi;
 
@@ -52,5 +55,8 @@ Future<String?> planProxyImport({
   required String request,
 }) => throw UnsupportedError('native proxy import requires the desktop host');
 
-String summarizeLogRows(Iterable<(String, String)> rows) =>
-    throw UnsupportedError('native log summaries require the desktop host');
+Future<String> summarizeLogRows(Iterable<(String, String)> rows) =>
+    invokeApi(jsonEncode({
+      'op': 'logSummary',
+      'rows': [for (final (minute, level) in rows) [minute, level]],
+    }));

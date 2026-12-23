@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 729e34a2f74e4a94dc0f20b6bb49a3aaee2194f7
+          ref: bd340e2fa8e63131051d5b3f65635fd11ce2340b
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 729e34a2f74e4a94dc0f20b6bb49a3aaee2194f7
+          ref: bd340e2fa8e63131051d5b3f65635fd11ce2340b
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -133,7 +133,7 @@ jobs:
             test/widgets/{animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
             test/providers/{state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
-            test/features/tracker_speed_ranker_test.dart test/views/connections_test.dart \
+            test/views/connections_test.dart \
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
             test/{common,models,providers}/ip_quality_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
