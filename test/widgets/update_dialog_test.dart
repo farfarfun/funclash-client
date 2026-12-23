@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../helpers/test_app.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 const _runningVersion = '0.8.95';
 
@@ -64,6 +65,7 @@ Future<void> tapCancel(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   setUpAll(() {
     globalState.packageInfo = PackageInfo(
       appName: 'FunClash',

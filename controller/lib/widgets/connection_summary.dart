@@ -19,21 +19,6 @@ class ConnectionSummary extends StatelessWidget {
     required this.onNode,
   });
 
-  static String subscriptionLabel({
-    required DateTime now,
-    required DateTime? expires,
-    required double? usage,
-    required String normal,
-    required String expired,
-    required String soon,
-    required String low,
-  }) => switch (expires) {
-    final end? when !end.isAfter(now) => expired,
-    final end? when end.difference(now) <= const Duration(days: 3) => soon,
-    _ when usage != null && usage > 0.9 => low,
-    _ => normal,
-  };
-
   final String device;
   final String status;
   final bool running;

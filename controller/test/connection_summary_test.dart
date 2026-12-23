@@ -1,19 +1,27 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:funclash_controller/common/api_worker_native.dart';
+import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash_controller/widgets/connection_summary.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('expiry takes priority over quota on both dashboards', () {
-    final now = DateTime.utc(2026);
-    String label(DateTime? end, double? usage) => ConnectionSummary.subscriptionLabel(
-      now: now, expires: end, usage: usage, normal: 'normal',
-      expired: 'expired', soon: 'soon', low: 'low',
-    );
-    expect(label(now, 1), 'expired');
-    expect(label(now.add(const Duration(days: 3)), 1), 'soon');
-    expect(label(null, 0.91), 'low');
-    expect(label(null, 0.9), 'normal');
-    expect(label(null, null), 'normal');
+  test('both dashboards use the API notice for the current quota', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final expires = DateTime.utc(2026);
+    invokeApi = (request) async {
+      final input = jsonDecode(request) as Map;
+      expect(input['op'], 'update');
+      expect(input['action'], 'notice');
+      expect(input['expires'], expires.millisecondsSinceEpoch);
+      expect(input['usage'], 0.91);
+      return '{"notice":"soon","next":null}';
+    };
+    final notice = subscriptionNotice((expires: expires, usage: 0.91));
+    expect(await container.read(notice.future), 'soon');
   });
 
   testWidgets('session actions remain reachable at enlarged text sizes', (tester) async {

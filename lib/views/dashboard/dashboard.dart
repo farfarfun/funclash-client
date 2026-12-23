@@ -8,6 +8,7 @@ import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:funclash_controller/widgets/connection_summary.dart';
 
 import '../profiles/add.dart';
@@ -294,15 +295,19 @@ class _SessionOverview extends ConsumerWidget {
     final delay = node == null ? null : ref.watch(
       delayProvider(proxyName: node, testUrl: group?.testUrl),
     );
-    final profileLabel = ConnectionSummary.subscriptionLabel(
-      now: DateTime.now(),
-      expires: profile?.subscriptionInfo?.expireDate,
-      usage: profile?.subscriptionInfo?.usage,
-      normal: l.profile,
-      expired: l.subscriptionExpired,
-      soon: l.expiresSoon,
-      low: l.quotaLow,
-    );
+    final quota = profile?.subscriptionInfo;
+    final notice = quota == null
+        ? null
+        : ref.watch(subscriptionNotice((
+            expires: quota.expireDate,
+            usage: quota.usage,
+          ))).value;
+    final profileLabel = switch (notice) {
+      'expired' => l.subscriptionExpired,
+      'soon' => l.expiresSoon,
+      'low' => l.quotaLow,
+      _ => l.profile,
+    };
     final pages = ref.watch(currentPageLabelProvider.notifier);
     void add() => showAddProfilePage(context);
     return ConnectionSummary(

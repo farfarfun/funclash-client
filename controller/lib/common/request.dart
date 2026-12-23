@@ -9,6 +9,9 @@ import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import 'api_worker_native.dart'
+    if (dart.library.js_interop) 'api_worker_web.dart';
+
 class Request {
   late final Dio dio;
   late final Dio _clashDio;
@@ -100,11 +103,12 @@ class Request {
   /// Null when this build is current; throws when GitHub cannot be asked.
   Future<Map<String, dynamic>?> checkForUpdate() async {
     final release = await latestRelease();
-    final remoteVersion = release['tag_name'] as String;
-    final version = globalState.packageInfo.version;
-    final hasUpdate =
-        compareVersions(remoteVersion.replaceAll('v', ''), version) > 0;
-    return hasUpdate ? release : null;
+    final result = await invokeApi(jsonEncode({
+      'op': 'release',
+      'release': release,
+      'current': globalState.packageInfo.version,
+    }));
+    return jsonDecode(result) == true ? release : null;
   }
 
   /// The release page redirect still answers once the hourly API quota is spent.

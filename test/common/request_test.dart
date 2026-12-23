@@ -9,6 +9,8 @@ import 'package:funclash/common/request.dart';
 import 'package:funclash/common/update_transfer_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _StalledHttpClient extends Fake implements HttpClient {
   @override
   Duration? connectionTimeout;
@@ -71,6 +73,10 @@ void main() {
   });
 
   group('stable release downloads', () {
+    setUpAll(initEditorNative);
+    UpdateAsset? updateAsset(Map<String, dynamic> release, String abi) =>
+        updateOffer(release, abi).asset;
+
     const digest =
         'sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
     Map<String, dynamic> release(String suffix) {
@@ -133,7 +139,16 @@ void main() {
       }
       expect(newerStableRelease({'tag_name': 'v3.0.11-rc1'}, '3.0.1'), isFalse);
       expect(updateAsset({'tag_name': 'v3.0.10'}, 'android_arm'), isNull);
-      data['assets'][0]['browser_download_url'] = 'https://example.org/app.apk';
+      final asset = data['assets'][0] as Map;
+      for (final badSize in [0, -1, 268435457, '3']) {
+        asset['size'] = badSize;
+        expect(updateAsset(data, 'android_arm'), isNull);
+      }
+      asset['size'] = 3;
+      asset['digest'] = 'sha256:bad';
+      expect(updateAsset(data, 'android_arm'), isNull);
+      asset['digest'] = digest;
+      asset['browser_download_url'] = 'https://example.org/app.apk';
       expect(updateAsset(data, 'android_arm'), isNull);
     });
 

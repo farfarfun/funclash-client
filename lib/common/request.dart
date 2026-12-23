@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart' show profileDecision;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/state.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -241,46 +242,34 @@ String _unquote(String value) {
   return unescaped.toString();
 }
 
-bool newerStableRelease(Map<String, dynamic> release, String current) {
-  final tag = release['tag_name'];
-  return tag is String &&
-      RegExp(r'^v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}$').hasMatch(tag) &&
-      release['draft'] != true &&
-      release['prerelease'] != true &&
-      compareVersions(tag.substring(1), current) > 0;
-}
+bool newerStableRelease(Map<String, dynamic> release, String current) =>
+    jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'release',
+      'release': release,
+      'current': current,
+    }))) as bool;
 
 typedef UpdateAsset = ({String name, String url, String digest, int size});
 
-UpdateAsset? updateAsset(Map<String, dynamic> release, String abi) {
-  final suffix = switch (abi) {
-    'android_arm' => 'android-native-arm.apk',
-    'android_arm64' => 'android-native-arm64.apk',
-    'android_x64' => 'android-native-x64.apk',
-    'windows_x64' => 'windows-native-x64.zip',
-    'macos_arm64' => 'macos-native-arm64.dmg',
-    'macos_x64' => 'macos-native-x64.dmg',
-    'linux_arm64' => 'linux-native-arm64.tar.gz',
-    'linux_x64' => 'linux-native-x64.tar.gz',
-    _ => null,
-  };
-  final assets = release['assets'];
-  if (suffix == null || assets is! List ||
-      !newerStableRelease(release, '0.0.0')) return null;
-  final tag = release['tag_name'] as String;
-  final name = 'FunClash-${tag.substring(1)}-$suffix';
-  final url = 'https://github.com/$repository/releases/download/$tag/$name';
-  for (final asset in assets.whereType<Map>()) {
-    final digest = asset['digest'];
-    final size = asset['size'];
-    if (asset['name'] == name &&
-        asset['browser_download_url'] == url &&
-        asset['state'] == 'uploaded' &&
-        digest is String &&
-        RegExp(r'^sha256:[a-f0-9]{64}$').hasMatch(digest) &&
-        size is int && size > 0 && size <= 256 * 1024 * 1024) {
-      return (name: name, url: url, digest: digest, size: size);
-    }
-  }
-  return null;
+({UpdateAsset? asset, String? notice}) updateOffer(
+  Map<String, dynamic> release,
+  String abi,
+) {
+  final result = jsonDecode(profileDecision(request: jsonEncode({
+    'op': 'release',
+    'release': release,
+    'abi': abi,
+  }))) as Map;
+  final asset = result['asset'] as Map?;
+  return (
+    notice: result['notice'] as String?,
+    asset: asset == null
+        ? null
+        : (
+            name: asset['name'] as String,
+            url: asset['url'] as String,
+            digest: asset['digest'] as String,
+            size: asset['size'] as int,
+          ),
+  );
 }

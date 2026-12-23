@@ -77,7 +77,7 @@ class CommonAction extends _$CommonAction {
       );
       return false;
     }
-    if (res == null || updateAsset(res, AppPlatform.abi) == null) return false;
+    if (res == null || updateOffer(res, AppPlatform.abi).asset == null) return false;
     await checkUpdateResultHandle(data: res);
     return true;
   }
@@ -126,13 +126,13 @@ class CommonAction extends _$CommonAction {
   }) async {
     if (data != null) {
       final context = globalState.navigatorKey.currentContext!;
-      final asset = updateAsset(data, AppPlatform.abi);
-      if (asset == null && data['assets'] is List) {
+      final (:asset, :notice) = updateOffer(data, AppPlatform.abi);
+      if (notice != null) {
         await dialogs.showMessage(
           title: currentAppLocalizations.checkUpdate,
           message: TextSpan(
-            text: switch (AppPlatform.abi) {
-              'android_arm' || 'android_x64' || 'macos_x64' =>
+            text: switch (notice) {
+              'onDemand' =>
                 currentAppLocalizations.platformUpdateOnDemand,
               _ => currentAppLocalizations.platformUpdatePending,
             },
