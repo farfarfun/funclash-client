@@ -110,18 +110,3 @@ abstract class RunIntents implements RustOpaqueInterface {
 
   String step({required String request});
 }
-
-// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SubscriptionUpdates>>
-abstract class SubscriptionUpdates implements RustOpaqueInterface {
-  Future<void> capture({required int ticket, required String path});
-
-  static SubscriptionUpdates create() =>
-      RustLib.instance.api.crateApiProfileSubscriptionUpdatesCreate();
-
-  static Future<SubscriptionUpdates> default_() =>
-      RustLib.instance.api.crateApiProfileSubscriptionUpdatesDefault();
-
-  Future<void> stagePrevious({required String request, required String path});
-
-  String step({required String request});
-}
