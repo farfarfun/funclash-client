@@ -10,6 +10,10 @@ impl LocalStore {
         funclash_storage::Store::open(&path).map(|inner| Self { inner })
     }
 
+    pub fn request(&self, request: String) -> Result<String, String> {
+        self.inner.request(&request)
+    }
+
     pub fn snapshot(&self, path: String) -> Result<(), String> {
         self.inner.snapshot(&path)
     }
