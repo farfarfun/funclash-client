@@ -11,6 +11,7 @@ part 'codec.dart';
 part 'queries.dart';
 
 typedef IconRecord = ({String url, int lastAccessed});
+typedef RefreshResult = ({Profile profile, String apply, Set<int> history});
 typedef ProfileChanges = List<(Profile, Profile)>;
 
 class Database {
@@ -152,6 +153,53 @@ class Database {
     'op': 'confirmSelection', 'id': id, 'active': current() ? id : null,
     'group': group, 'proxy': proxy,
   }, authorized: current);
+
+  Future<int> beginRefresh(Profile profile) async => jsonDecode(await _read({
+    'op': 'beginRefresh',
+    'id': profile.id,
+    'url': profile.url,
+    'key': profile.ageSecretKey,
+  })) as int;
+
+  Future<void> endRefresh(int id, int ticket) async {
+    await _read({'op': 'endRefresh', 'id': id, 'ticket': ticket});
+  }
+
+  Future<void> stageRollback(Profile profile, String staged) async {
+    await _read({
+      'op': 'stageRollback',
+      'id': profile.id,
+      'expected': _seconds(profile.lastUpdateDate),
+      'staged': staged,
+    });
+  }
+
+  Future<RefreshResult?> commitRefresh(
+    Profile profile,
+    String staged, {
+    required int? ticket,
+    required int? active,
+    required bool apply,
+    required bool Function() authorized,
+  }) async {
+    final result = await _write({
+      'op': ticket == null ? 'commitRollback' : 'commitRefresh',
+      'id': profile.id,
+      'ticket': ticket,
+      'active': active,
+      'apply': apply,
+      'staged': staged,
+      'expected': _seconds(profile.lastUpdateDate),
+      'updated': _seconds(profile.lastUpdateDate),
+      'quota': profile.subscriptionInfo,
+    }, authorized: authorized);
+    if (result == null) return null;
+    return (
+      profile: _profile(result['profile']),
+      apply: result['apply'] as String,
+      history: Set<int>.from(result['history']),
+    );
+  }
 
   Future<int?> resumeSubscriptions(int? active, {bool reset = false}) async {
     final result = await _write({

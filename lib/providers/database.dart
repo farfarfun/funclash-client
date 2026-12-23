@@ -270,6 +270,28 @@ class Profiles extends _$Profiles {
     ];
   }));
 
+  Future<RefreshResult?> refresh(
+    Future<RefreshResult?> Function() commit,
+  ) async {
+    RefreshResult? result;
+    await _writes.track(() => _serial(() async {
+      result = await commit();
+      final saved = result?.profile;
+      if (!ref.mounted || saved == null) return;
+      state = [
+        for (final row in state)
+          if (row.id == saved.id)
+            row.copyWith(
+              lastUpdateDate: saved.lastUpdateDate,
+              subscriptionInfo: saved.subscriptionInfo,
+            )
+          else
+            row,
+      ];
+    }));
+    return result;
+  }
+
   Future<({int? active, bool stop})> transition(
     int id, int? active, {required bool remove, bool Function()? authorized}
   ) async {

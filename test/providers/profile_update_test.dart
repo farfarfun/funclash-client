@@ -19,7 +19,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:riverpod/riverpod.dart';
 
-import '../helpers/test_profiles.dart';
+import 'package:funclash/database/database.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _Paths extends PathProviderPlatform {
@@ -102,19 +102,25 @@ void main() {
     )).thenAnswer((_) async => {'total': 1024, 'upload': 7});
     when(() => core.validateConfig(any())).thenAnswer((_) async => '');
     when(() => core.clearEffect(any())).thenAnswer((_) async => '');
+    database = Database();
+    await database.profilesDao.put(profile);
     container = ProviderContainer(
       overrides: [
-        profilesProvider.overrideWith(() => TestProfiles([profile])),
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
         setupActionProvider.overrideWith(_Setup.new),
       ],
     );
     globalState.container = container;
+    container.listen(currentProfileIdProvider, (_, _) {});
+    container.listen(profilesProvider, (_, _) {});
+    await container.read(profilesStreamProvider.future);
   });
 
   tearDown(() async {
     container.dispose();
+    await database.close();
+    await File(await appPath.databasePath).delete();
     await requests.cancel();
     await server.close(force: true);
   });

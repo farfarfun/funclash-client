@@ -97,32 +97,6 @@ pub fn profile_decision(request: String) -> Result<String, String> {
 
 #[frb(opaque)]
 #[derive(Default)]
-pub struct SubscriptionUpdates {
-    inner: funclash_profile::updates::Updates,
-}
-
-impl SubscriptionUpdates {
-    #[frb(sync)]
-    pub fn create() -> Self {
-        Self::default()
-    }
-
-    #[frb(sync)]
-    pub fn step(&self, request: String) -> Result<String, String> {
-        self.inner.step(&request)
-    }
-
-    pub fn capture(&self, ticket: u32, path: String) -> Result<(), String> {
-        self.inner.capture(ticket, &path)
-    }
-
-    pub fn stage_previous(&self, request: String, path: String) -> Result<(), String> {
-        self.inner.stage_previous(&request, &path)
-    }
-}
-
-#[frb(opaque)]
-#[derive(Default)]
 pub struct ProxyPicks {
     inner: funclash_profile::picks::Picks,
 }

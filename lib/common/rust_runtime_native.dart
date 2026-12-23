@@ -7,7 +7,6 @@ export 'package:rust_api/rust_api.dart'
         LocalStore,
         DavRequest,
         processBackup,
-        SubscriptionUpdates,
         ProxyPicks,
         RunIntents,
         profileDecision,
