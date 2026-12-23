@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: c575447576db524b769419e52eeb8599d1685155
+          ref: 9059cd0919f56021d74b7d65c6eb596756c68423
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -33,7 +33,13 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - run: cargo test --locked --manifest-path funclash-api/profile/Cargo.toml --features script
-      - run: cargo test --locked --manifest-path funclash-api/storage/Cargo.toml
+      - run: cargo test --manifest-path funclash-api/storage/Cargo.toml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: storage-lock
+          path: funclash-api/storage/Cargo.lock
+          retention-days: 2
+          if-no-files-found: error
   test:
     runs-on: ubuntu-24.04
     defaults:
@@ -66,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: c575447576db524b769419e52eeb8599d1685155
+          ref: 9059cd0919f56021d74b7d65c6eb596756c68423
           path: funclash-api
           sparse-checkout: |
             /profile/
