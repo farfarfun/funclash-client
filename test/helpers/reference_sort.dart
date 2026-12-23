@@ -3,6 +3,8 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 
+import 'reference_selection.dart';
+
 List<Group> computeSort({
   required List<Group> groups,
   required ProxiesSortType sortType,

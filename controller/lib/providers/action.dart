@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:funclash_controller/common/api_worker_native.dart'
+    if (dart.library.js_interop) 'package:funclash_controller/common/api_worker_web.dart';
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/core/core.dart';
 import 'package:funclash_controller/core/interface.dart' show TrafficSnapshot;

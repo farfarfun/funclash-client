@@ -1,4 +1,5 @@
-import 'package:funclash_controller/common/selection_path.dart';
+import 'package:funclash/enum/enum.dart';
+import 'selection_path.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/models/models.dart';
 
@@ -106,10 +107,6 @@ SelectedProxyState computeRealSelectedProxyState(
   ).stateOf(proxyName);
 }
 
-String delayTestKey(String testUrl, String proxyName) {
-  return '$testUrl\u0000$proxyName';
-}
-
 DelayState computeProxyDelayState({
   required String proxyName,
   required String testUrl,
@@ -121,4 +118,19 @@ DelayState computeProxyDelayState({
     groups: groups,
     selectedMap: selectedMap,
   ).delayStateOf(proxyName, testUrl: testUrl, delayMap: delayMap);
+}
+
+extension GroupExt on Group {
+  String get realNow => now ?? '';
+
+  String getCurrentSelectedName(String proxyName) {
+    if (type.isComputedSelected) {
+      return realNow.isNotEmpty ? realNow : proxyName;
+    }
+    if (proxyName.isEmpty) return realNow;
+    if (all.isNotEmpty && !all.any((node) => node.name == proxyName)) {
+      return realNow;
+    }
+    return proxyName;
+  }
 }

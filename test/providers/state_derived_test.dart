@@ -116,7 +116,7 @@ void main() {
     expect(notified, 0);
   });
 
-  test('hiding timed-out nodes leaves the rest of the group alone', () {
+  test('hiding timed-out nodes leaves the rest of the group alone', () async {
     const testUrl = 'https://default.test';
     container
         .read(groupsProvider.notifier)
@@ -151,6 +151,8 @@ void main() {
     container
         .read(proxiesStyleSettingProvider.notifier)
         .update((state) => state.copyWith(hideTimeoutProxies: true));
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     expect(
       container
           .read(visibleGroupsStateProvider)
@@ -162,7 +164,7 @@ void main() {
     );
   });
 
-  test('hidden timed-out nodes follow test batches and cleared delays', () {
+  test('hidden timed-out nodes follow test batches and cleared delays', () async {
     const testUrl = 'https://default.test';
     container
         .read(patchClashConfigProvider.notifier)
@@ -201,28 +203,34 @@ void main() {
         .map((proxy) => proxy.name);
 
     setGroup('a');
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     expect(visibleNames(), ['a', 'b', 'c']);
 
     container
         .read(delayDataSourceProvider.notifier)
         .setDelay(const Delay(url: testUrl, name: 'b', value: -1));
     setGroup('c');
+    await container.read(nodeSelectionProvider.future);
     expect(visibleNames(), ['a', 'b', 'c']);
 
     container.read(sortNumProvider.notifier).add();
+    await container.read(nodeSelectionProvider.future);
     expect(visibleNames(), ['a', 'c']);
 
     container
         .read(delayDataSourceProvider.notifier)
         .setDelay(const Delay(url: testUrl, name: 'c', value: -1));
     setGroup('a');
+    await container.read(nodeSelectionProvider.future);
     expect(visibleNames(), ['a', 'c']);
 
     container.read(delayDataSourceProvider.notifier).value = {};
+    await container.read(nodeSelectionProvider.future);
     expect(visibleNames(), ['a', 'b', 'c']);
   });
 
-  test('rapid searches see completed delay batches in original order', () {
+  test('rapid searches see completed delay batches in original order', () async {
     const url = 'https://probe.test';
     container
         .read(patchClashConfigProvider.notifier)
@@ -251,6 +259,8 @@ void main() {
       for (final group in container.read(filterGroupsStateProvider(query)).value)
         for (final proxy in group.all) proxy.name,
     ];
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     expect(matches('T'), hasLength(1000));
     for (var i = 1; i <= 100; i++) {
       container.read(delayDataSourceProvider.notifier).setDelay(
@@ -263,6 +273,7 @@ void main() {
       ]);
     }
     container.read(sortNumProvider.notifier).add();
+    await container.read(nodeSelectionProvider.future);
     expect(matches('Tokyo 100'), isEmpty);
     expect(matches('Tokyo 10'), [
       for (var i = 101; i < 1000; i++)
@@ -270,10 +281,11 @@ void main() {
     ]);
     expect(matches('T'), hasLength(900));
     container.read(delayDataSourceProvider.notifier).value = {};
+    await container.read(nodeSelectionProvider.future);
     expect(matches('Tokyo 100'), ['Tokyo 100']);
   });
 
-  test('hiding timed-out nodes keeps the core pick, never empties a group', () {
+  test('hiding timed-out nodes keeps the core pick, never empties a group', () async {
     const testUrl = 'https://default.test';
     const nodes = [Proxy(name: 'a', type: 'ss'), Proxy(name: 'b', type: 'ss')];
     container
@@ -310,6 +322,8 @@ void main() {
         .read(proxiesStyleSettingProvider.notifier)
         .update((state) => state.copyWith(hideTimeoutProxies: true));
 
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     final groups = container.read(visibleGroupsStateProvider).value;
     expect(groups.first.all.map((proxy) => proxy.name), ['b']);
     expect(groups.last.all.map((proxy) => proxy.name), ['a', 'b']);
@@ -599,7 +613,7 @@ void main() {
     expect(vpnOptions.systemProxy, isFalse);
   });
 
-  test('selection and delay providers resolve groups and profile state', () {
+  test('selection and delay providers resolve groups and profile state', () async {
     final profile = Profile.normal().copyWith(
       selectedMap: {'Selector': 'Leaf'},
       unfoldSet: {'Selector'},
@@ -624,6 +638,8 @@ void main() {
           ),
         );
 
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     expect(container.read(selectedMapProvider), {'Selector': 'Leaf'});
     expect(container.read(unfoldSetProvider), {'Selector'});
     expect(container.read(proxyNameProvider('Selector')), 'Leaf');
@@ -647,7 +663,7 @@ void main() {
     );
   });
 
-  test('tray delays follow the listed groups and their test URLs', () {
+  test('tray delays follow the listed groups and their test URLs', () async {
     const probeUrl = 'https://probe.example/204';
     container
         .read(groupsProvider.notifier)
@@ -675,6 +691,8 @@ void main() {
       ..setDelay(const Delay(name: 'Leaf', url: defaultTestUrl, value: 42))
       ..setDelay(const Delay(name: 'Leaf', url: probeUrl, value: -1));
 
+    container.listen(nodeSelectionProvider, (_, _) {});
+    await container.read(nodeSelectionProvider.future);
     expect(container.read(trayDelaysProvider), {
       'Selector': {'Leaf': 42},
       'Probe': {'Leaf': -1},

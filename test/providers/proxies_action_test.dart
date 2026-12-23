@@ -22,6 +22,7 @@ import '../helpers/test_profiles.dart';
 
 class MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
+const maxConcurrentDelayTests = 32;
 const _testUrl = 'http://delay.test';
 
 Group _group(String name, List<Proxy> all) =>
@@ -52,6 +53,18 @@ ExternalProvider _provider(String name, {int count = 1}) => ExternalProvider(
   vehicleType: 'HTTP',
   updateAt: DateTime.utc(2026),
 );
+
+Future<void> _waitForProbes(ProviderContainer container) async {
+  final started = Completer<void>();
+  final sub = container.listen(pendingDelayTestsProvider, (_, pending) {
+    if (pending.isNotEmpty && !started.isCompleted) started.complete();
+  }, fireImmediately: true);
+  try {
+    await started.future.timeout(const Duration(seconds: 10));
+  } finally {
+    sub.close();
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -479,6 +492,7 @@ void main() {
         )[delayTestKey(_testUrl, 'HK-$index')];
 
         final run = actionOf(container).delayTest(proxies);
+        await _waitForProbes(container);
 
         expect(phaseOf(0), DelayTestPhase.running);
         expect(phaseOf(maxConcurrentDelayTests - 1), DelayTestPhase.running);
@@ -628,6 +642,7 @@ void main() {
 
       final run = actionOf(container).delayTestPageGroup('Proxy');
       await actionOf(container).delayTestPageGroup('Proxy');
+      await _waitForProbes(container);
 
       expect(container.read(delayTestingGroupsProvider), {'Proxy'});
       release.completeError(
@@ -719,6 +734,15 @@ void main() {
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 
+    test('cancel during planning prevents dispatch to a replacement profile', () async {
+      final container = _delayContainer(buildContainer);
+      final run = actionOf(container).delayTest(const [_proxy]);
+      container.read(currentProfileIdProvider.notifier).value = 2;
+      await run;
+      verifyNever(() => core.asyncTestDelay(any(), any()));
+      expect(container.read(pendingDelayTestsProvider), isEmpty);
+    });
+
     test('profile replacement drops delayed results for identically named nodes', () async {
       final release = Completer<Delay?>();
       when(() => core.asyncTestDelay(_testUrl, any())).thenAnswer(
@@ -726,6 +750,7 @@ void main() {
       );
       final container = _delayContainer(buildContainer);
       final run = actionOf(container).delayTest(const [_proxy]);
+      await _waitForProbes(container);
       expect(container.read(pendingDelayTestsProvider), isNotEmpty);
       container.read(currentProfileIdProvider.notifier).value = 2;
       expect(container.read(pendingDelayTestsProvider), isEmpty);
@@ -745,7 +770,7 @@ void main() {
       final run = actionOf(
         container,
       ).delayTest(const [_proxy, Proxy(name: 'HK-02', type: 'ss')]);
-      await Future<void>.delayed(Duration.zero);
+      await _waitForProbes(container);
       expect(container.read(pendingDelayTestsProvider), isNotEmpty);
 
       container.read(coreStatusProvider.notifier).value =

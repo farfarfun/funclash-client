@@ -5,6 +5,8 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/reference_selection.dart';
+
 void main() {
   group('readFileInfo', () {
     test('carries what the file system reports for a path', () async {

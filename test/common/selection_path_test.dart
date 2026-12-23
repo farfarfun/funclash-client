@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:funclash_controller/common/selection_path.dart';
+import '../helpers/selection_path.dart';
 
 void main() {
   test('deep paths are iterative and reuse the resolved suffix', () {

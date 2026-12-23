@@ -1,19 +1,5 @@
 part of '../action.dart';
 
-class _DelayTestTarget {
-  const _DelayTestTarget({
-    required this.proxyName,
-    required this.testUrl,
-    required this.key,
-  });
-
-  final String proxyName;
-  final String testUrl;
-  final String key;
-}
-
-typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl});
-
 class _DelayTestJob {
   _DelayTestJob(Iterable<String> keys) : held = keys.toSet();
 
@@ -26,7 +12,8 @@ class _DelayTestJob {
 class ProxiesAction extends _$ProxiesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
+  TaskPool? _delayTestPool;
+  int _probeRevision = 0;
 
   final List<_DelayTestJob> _delayTestJobs = [];
 
@@ -42,7 +29,13 @@ class ProxiesAction extends _$ProxiesAction {
 
   @override
   void build() {
-    ref.onDispose(() => _delayFlushTimer?.cancel());
+    ref.onDispose(() {
+      _delayFlushTimer?.cancel();
+      for (final job in _delayTestJobs) {
+        job.cancelled = true;
+        job.held.clear();
+      }
+    });
     ref.listen(currentProfileIdProvider, (previous, next) {
       if (previous != next) cancelDelayTests();
     });
@@ -54,6 +47,7 @@ class ProxiesAction extends _$ProxiesAction {
   }
 
   void cancelDelayTests() {
+    _probeRevision++;
     for (final job in _delayTestJobs) {
       job.cancelled = true;
       job.held.clear();
@@ -330,14 +324,14 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl)]);
-    ref.read(sortNumProvider.notifier).add();
+    if (ref.mounted) ref.read(sortNumProvider.notifier).add();
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
     await _runDelayTests([
       for (final group in groups) (proxies: group.all, testUrl: group.testUrl),
     ]);
-    ref.read(sortNumProvider.notifier).add();
+    if (ref.mounted) ref.read(sortNumProvider.notifier).add();
   }
 
   Future<void> delayTestPageGroup(
@@ -365,68 +359,40 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
-  List<_DelayTestTarget> _resolveDelayTestTargets(
-    List<_DelayTestBatch> batches,
-  ) {
-    final groups = ref.read(groupsProvider);
-    final selectedMap = ref.read(
-      currentProfileProvider.select((state) => state?.selectedMap ?? {}),
+  Future<void> _runDelayTests(List<ProbeInput> batches) async {
+    final revision = _probeRevision;
+    final plan = await planProbes(
+      invoke: invokeApi,
+      groups: ref.read(groupsProvider),
+      selected: ref.read(selectedMapProvider),
+      defaultUrl: ref.read(realTestUrlProvider()),
+      batches: batches,
     );
-    final resolver = SelectedProxyResolver(
-      groups: groups,
-      selectedMap: selectedMap,
-    );
-    final seen = <String>{};
-    final targets = <_DelayTestTarget>[];
-    for (final batch in batches) {
-      final fallbackTestUrl = ref.read(realTestUrlProvider(batch.testUrl));
-      for (final proxy in batch.proxies) {
-        final state = resolver.stateOf(proxy.name);
-        if (state.proxyName.isEmpty) {
-          continue;
-        }
-        final currentTestUrl = state.testUrl.takeFirstValid([fallbackTestUrl]);
-        final key = delayTestKey(currentTestUrl, state.proxyName);
-        if (!seen.add(key)) {
-          continue;
-        }
-        targets.add(
-          _DelayTestTarget(
-            proxyName: state.proxyName,
-            testUrl: currentTestUrl,
-            key: key,
-          ),
-        );
-      }
-    }
-    return targets;
-  }
-
-  Future<void> _runDelayTests(List<_DelayTestBatch> batches) async {
-    final targets = _resolveDelayTestTargets(batches);
-    if (targets.isEmpty) {
+    if (!ref.mounted || revision != _probeRevision || plan.targets.isEmpty) {
       return;
     }
+    final pool = _delayTestPool ??= TaskPool(plan.concurrency);
+    final targets = plan.targets;
     final pending = ref.read(pendingDelayTestsProvider.notifier);
     final job = _DelayTestJob(targets.map((target) => target.key));
     _delayTestJobs.add(job);
     // TaskPool.run starts a task synchronously while it has an idle slot.
     job.startedOnDispatch.addAll(
-      targets.take(_delayTestPool.idleSlots).map((target) => target.key),
+      targets.take(pool.idleSlots).map((target) => target.key),
     );
     pending.apply(acquired: job.held, started: job.startedOnDispatch);
     try {
       await Future.wait(
         targets.map(
-          (target) => _delayTestPool.run(() => _runDelayTest(job, target)),
+          (target) => pool.run(() => _runDelayTest(job, target)),
         ),
       );
     } finally {
       _delayTestJobs.remove(job);
-      _flushDelayResults();
+      if (ref.mounted) _flushDelayResults();
       final abandoned = job.held.toList();
       job.held.clear();
-      pending.apply(
+      if (ref.mounted) pending.apply(
         finished: abandoned.where(job.startedOnDispatch.contains),
         released: abandoned.where(
           (key) => !job.startedOnDispatch.contains(key),
@@ -435,7 +401,7 @@ class ProxiesAction extends _$ProxiesAction {
     }
   }
 
-  Future<void> _runDelayTest(_DelayTestJob job, _DelayTestTarget target) async {
+  Future<void> _runDelayTest(_DelayTestJob job, ProbeTarget target) async {
     if (job.cancelled) {
       return;
     }
@@ -453,7 +419,7 @@ class ProxiesAction extends _$ProxiesAction {
         job.cancelled = true;
       }
       commonPrint.log(
-        'Delay test failed for ${target.proxyName}: $error',
+        'Delay test failed: ${error.runtimeType}',
         logLevel: coreFailureLogLevel(error),
       );
     } finally {

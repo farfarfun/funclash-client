@@ -6,7 +6,7 @@ export 'backup_archive.dart';
 export 'changelog.dart';
 export 'cidr.dart';
 export 'color.dart';
-export 'compute.dart';
+export 'package:funclash_controller/common/selection.dart';
 export 'constant.dart';
 export 'context.dart';
 export 'converter.dart';

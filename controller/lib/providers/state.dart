@@ -2,6 +2,8 @@ import 'dart:collection';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:funclash_controller/common/api_worker_native.dart'
+    if (dart.library.js_interop) 'package:funclash_controller/common/api_worker_web.dart';
 import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:funclash_controller/remote/device.dart' show panelCoreClient;
 import 'package:collection/collection.dart';

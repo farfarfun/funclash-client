@@ -5,6 +5,7 @@ import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 
+import '../helpers/reference_selection.dart';
 import '../helpers/reference_sort.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
@@ -59,6 +60,28 @@ void main() {
         defaultTestUrl: state.defaultTestUrl,
       );
       expect(await toGroupsTask(state), expected);
+      final plan = await planSelection(
+        invoke: invokeApi,
+        groups: unsorted,
+        selected: state.selectedMap,
+        defaultUrl: state.defaultTestUrl,
+        delays: state.delayMap,
+      );
+      final visible = computeHideTimeout(
+        groups: unsorted,
+        allGroups: unsorted,
+        delayMap: state.delayMap,
+        selectedMap: state.selectedMap,
+        defaultTestUrl: state.defaultTestUrl,
+      );
+      expect(plan.choices['Nested']?.leaf, 'node3');
+      for (final group in visible) {
+        final hidden = plan.hidden[group.name] ?? const <String>{};
+        expect(
+          unsorted.getGroup(group.name)!.all.where((p) => !hidden.contains(p.name)),
+          group.all,
+        );
+      }
       final samples = <int>[];
       for (var round = 0; round < 5; round++) {
         final watch = Stopwatch()..start();

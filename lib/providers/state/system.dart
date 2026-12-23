@@ -94,23 +94,17 @@ Map<String, Map<String, int>> trayDelays(Ref ref) {
     return const {};
   }
   final groups = ref.watch(currentGroupsStateProvider).value;
-  final allGroups = ref.watch(groupsProvider);
-  final selectedMap = ref.watch(selectedMapProvider);
+  final choices = ref.watch(nodeSelectionProvider).asData?.value.choices;
   final defaultTestUrl = ref.watch(
     appSettingProvider.select((state) => state.testUrl),
-  );
-  final resolver = SelectedProxyResolver(
-    groups: allGroups,
-    selectedMap: selectedMap,
   );
   final delays = <String, Map<String, int>>{};
   for (final group in groups) {
     final testUrl = group.testUrl.takeFirstValid([defaultTestUrl]);
     final groupDelays = <String, int>{};
     for (final proxy in group.all) {
-      final delay = resolver
-          .delayStateOf(proxy.name, testUrl: testUrl, delayMap: delayMap)
-          .delay;
+      final choice = choices?[proxy.name];
+      final delay = delayMap[choice?.testUrl ?? testUrl]?[choice?.leaf ?? proxy.name] ?? 0;
       if (delay != 0) {
         groupDelays[proxy.name] = delay;
       }

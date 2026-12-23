@@ -93,9 +93,6 @@ const serviceSweepBudgetFactor = 6;
 
 const coreConnectionWaitDuration = Duration(seconds: 10);
 
-/// Keep at or below the Core's delay-test concurrency (`delayTestConcurrency`
-/// in core/src/probes.rs).
-const maxConcurrentDelayTests = 32;
 const maxConcurrentImports = 4;
 const maxConcurrentIconLoads = 8;
 const animateDuration = Duration(milliseconds: 100);

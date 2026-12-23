@@ -210,7 +210,7 @@ const proxyGroupTextKeys = [
 ];
 
 @freezed
-abstract class Proxy with _$Proxy {
+abstract class Proxy with _$Proxy implements SelectionNode {
   const factory Proxy({
     required String name,
     required String type,

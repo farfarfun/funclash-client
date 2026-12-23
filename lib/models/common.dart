@@ -493,7 +493,7 @@ extension TrafficShowExt on TrafficShow {
 }
 
 @freezed
-abstract class Group with _$Group {
+abstract class Group with _$Group implements SelectionGroup {
   const factory Group({
     @JsonKey(fromJson: GroupType.parse) required GroupType type,
     @Default([]) List<Proxy> all,
@@ -511,21 +511,6 @@ extension GroupsExt on List<Group> {
   Group? getGroup(String groupName) {
     final index = indexWhere((element) => element.name == groupName);
     return index != -1 ? this[index] : null;
-  }
-}
-
-extension GroupExt on Group {
-  String get realNow => now ?? '';
-
-  String getCurrentSelectedName(String proxyName) {
-    if (type.isComputedSelected) {
-      return realNow.isNotEmpty ? realNow : proxyName;
-    }
-    if (proxyName.isEmpty) return realNow;
-    if (all.isNotEmpty && !all.any((node) => node.name == proxyName)) {
-      return realNow;
-    }
-    return proxyName;
   }
 }
 

@@ -89,23 +89,41 @@ DelayMap delaysAtLastTestBatch(Ref ref) {
 }
 
 @riverpod
-GroupsState visibleGroupsState(Ref ref) {
-  final currentGroups = ref.watch(currentGroupsStateProvider);
-  final hideTimeoutProxies = ref.watch(
+Future<SelectionPlan> nodeSelection(Ref ref) async {
+  final groups = ref.watch(groupsProvider);
+  if (groups.isEmpty) return const SelectionPlan({}, {});
+  final hide = ref.watch(
     proxiesStyleSettingProvider.select((state) => state.hideTimeoutProxies),
   );
-  if (!hideTimeoutProxies) {
-    return currentGroups;
-  }
-  return currentGroups.copyWith(
-    value: computeHideTimeout(
-      groups: currentGroups.value,
-      allGroups: ref.watch(groupsProvider),
-      delayMap: ref.watch(delaysAtLastTestBatchProvider),
-      selectedMap: ref.watch(selectedMapProvider),
-      defaultTestUrl: ref.watch(realTestUrlProvider()),
-    ),
+  return planSelection(
+    invoke: invokeApi,
+    groups: groups,
+    selected: ref.watch(selectedMapProvider),
+    defaultUrl: ref.watch(realTestUrlProvider()),
+    delays: hide ? ref.watch(delaysAtLastTestBatchProvider) : null,
   );
+}
+
+@riverpod
+GroupsState visibleGroupsState(Ref ref) {
+  final current = ref.watch(currentGroupsStateProvider);
+  if (!ref.watch(
+    proxiesStyleSettingProvider.select((state) => state.hideTimeoutProxies),
+  )) {
+    return current;
+  }
+  final hidden = ref.watch(nodeSelectionProvider).asData?.value.hidden;
+  if (hidden == null || hidden.isEmpty) return current;
+  return current.copyWith(value: [
+    for (final group in current.value)
+      if (hidden[group.name] case final names?)
+        group.copyWith(all: [
+          for (final node in group.all)
+            if (!names.contains(node.name)) node,
+        ])
+      else
+        group,
+  ]);
 }
 
 final favoriteScopeProvider = Provider<String>((ref) {
@@ -259,16 +277,19 @@ Set<String> unfoldSet(Ref ref) {
   return unfoldSet;
 }
 
-final _resolverProvider = Provider.autoDispose<SelectedProxyResolver>((ref) {
-  return SelectedProxyResolver(
-    groups: ref.watch(groupsProvider),
-    selectedMap: ref.watch(selectedMapProvider),
-  );
-});
+NodeChoice? _choice(Ref ref, String name) => ref.watch(
+  nodeSelectionProvider.select((value) => value.asData?.value.choices[name]),
+);
 
 @riverpod
-SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) =>
-    ref.watch(_resolverProvider.select((resolver) => resolver.stateOf(proxyName)));
+SelectedProxyState realSelectedProxyState(Ref ref, String proxyName) {
+  final choice = _choice(ref, proxyName);
+  return SelectedProxyState(
+    proxyName: choice?.leaf ?? proxyName,
+    group: proxyName.isNotEmpty,
+    testUrl: choice?.testUrl,
+  );
+}
 
 @riverpod
 String? proxyName(Ref ref, String groupName) {
@@ -279,23 +300,15 @@ String? proxyName(Ref ref, String groupName) {
 }
 
 @riverpod
-String? selectedProxyName(Ref ref, String groupName) {
-  final proxyName = ref.watch(proxyNameProvider(groupName));
-  final group = ref.watch(
-    _resolverProvider.select((resolver) => resolver.groupOf(groupName)),
-  );
-  return group?.getCurrentSelectedName(proxyName ?? '');
-}
+String? selectedProxyName(Ref ref, String groupName) =>
+    _choice(ref, groupName)?.child;
 
 final _groupTypes = GroupType.values.map((type) => type.name).toSet();
 
 @riverpod
 String proxyDesc(Ref ref, Proxy proxy) {
   if (!_groupTypes.contains(proxy.type)) return proxy.type;
-  final exists = ref.watch(
-    _resolverProvider.select((resolver) => resolver.groupOf(proxy.name) != null),
-  );
-  if (!exists) return proxy.type;
+  if (_choice(ref, proxy.name) == null) return proxy.type;
   final state = ref.watch(realSelectedProxyStateProvider(proxy.name));
   return '${proxy.type}(${state.proxyName.isNotEmpty ? state.proxyName : '*'})';
 }
