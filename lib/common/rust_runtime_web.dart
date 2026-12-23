@@ -93,3 +93,6 @@ abstract interface class ProxyPicks {
   });
   void dispose();
 }
+
+Future<String> processBackup({required String request}) =>
+    throw UnsupportedError('Local backup operations require the native host');

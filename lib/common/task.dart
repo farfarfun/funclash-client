@@ -315,132 +315,33 @@ Future<MigrationData> migrateLegacyConfig({
   required String targetPath,
 }) async {
   if (!isRustRuntimeReady) await initRustRuntime();
-  configMap = Map.of(configMap);
-  for (final key in ['vpnProps', 'accessControl', 'appSetting']) {
-    if (configMap[key] case final Map value) {
-      configMap[key] = Map<String, dynamic>.from(value);
-    }
+  final result = jsonDecode(await processBackup(request: jsonEncode({
+    'op': 'legacy',
+    'config': configMap,
+    'source': sourcePath,
+    'target': targetPath,
+  }))) as Map<String, dynamic>;
+  if (result.containsKey('error')) {
+    throw const BackupException(BackupFailure.invalid);
   }
-  final accessControlMap = configMap['accessControl'];
-  final isAccessControl = configMap['isAccessControl'];
-  if (accessControlMap != null) {
-    (accessControlMap as Map)['enable'] = isAccessControl;
-    if (configMap['vpnProps'] != null) {
-      final vpnPropsRaw = configMap['vpnProps'] as Map;
-      vpnPropsRaw['accessControl'] = accessControlMap;
-    }
-  }
-  if (configMap['vpnProps'] != null) {
-    final vpnPropsRaw = configMap['vpnProps'] as Map;
-    vpnPropsRaw['accessControlProps'] = vpnPropsRaw['accessControl'];
-  }
-  configMap['davProps'] = configMap['dav'];
-  final appSettingProps =
-      configMap['appSetting'] as Map<String, dynamic>? ?? {};
-  appSettingProps['restoreStrategy'] = appSettingProps['recoveryStrategy'];
-  configMap['appSettingProps'] = appSettingProps;
-  configMap['proxiesStyleProps'] = configMap['proxiesStyle'];
-  List rawScripts = configMap['scripts'] as List<dynamic>? ?? [];
-  if (rawScripts.isEmpty) {
-    final scriptPropsJson = configMap['scriptProps'] as Map<String, dynamic>?;
-    if (scriptPropsJson != null) {
-      rawScripts = scriptPropsJson['scripts'] as List<dynamic>? ?? [];
-    }
-  }
-  final scriptIds = <String, int>{};
-  final ruleIds = <String, int>{};
-  final profileIds = <String, int>{};
-  final List<Script> scripts = [];
-  for (final rawScript in rawScripts) {
-    final id = rawScript['id'] as String?;
-    final content = rawScript['content'] as String?;
-    final label = rawScript['label'] as String?;
-    if (id == null || content == null || label == null) {
-      continue;
-    }
-    final newId = scriptIds.updateCacheValue(id, () => snowflake.id);
-    final path = BackupEntries.resolve(targetPath, BackupEntries.script(newId));
-    await safeWritePathAsString(path, content);
-    scripts.add(
-      Script(id: newId, label: label, lastUpdateTime: DateTime.now()),
-    );
-  }
-  final List rawRules = configMap['rules'] as List<dynamic>? ?? [];
-  final List<Rule> rules = [];
-  final List<DisabledRule> disabledRules = [];
-  for (final rawRule in rawRules) {
-    final id = ruleIds.updateCacheValue(rawRule['id'], () => snowflake.id);
-    final value = rawRule['value'] ?? '';
-    rules.add(Rule.parse(value, id: id));
-  }
-  final List rawProfiles = configMap['profiles'] as List<dynamic>? ?? [];
-  final List<Profile> profiles = [];
-  for (final entry in rawProfiles) {
-    final rawProfile = Map<String, dynamic>.from(entry as Map);
-    final rawId = rawProfile['id'] as String?;
-    if (rawId == null) {
-      continue;
-    }
-    final profileId = profileIds.updateCacheValue(rawId, () => snowflake.id);
-    rawProfile['id'] = profileId;
-    final overwrite = rawProfile['overwrite'] as Map?;
-    if (overwrite != null) {
-      final standardOverwrite = overwrite['standardOverwrite'] as Map?;
-      if (standardOverwrite != null) {
-        final addedRules = standardOverwrite['addedRules'] as List? ?? [];
-        final localIds = <String, int>{};
-        for (final addRule in addedRules) {
-          final id = localIds.updateCacheValue(addRule['id'], () => snowflake.id);
-          final value = addRule['value'] ?? '';
-          rules.add(Rule.parse(value, id: id).copyWith(profileId: profileId));
-        }
-        final disabledRuleIds = standardOverwrite['disabledRuleIds'] as List?;
-        if (disabledRuleIds != null) {
-          for (final disabledRuleId in disabledRuleIds) {
-            final newDisabledRuleId = localIds[disabledRuleId] ?? ruleIds[disabledRuleId];
-            if (newDisabledRuleId != null) {
-              disabledRules.add(
-                DisabledRule(profileId: profileId, ruleId: newDisabledRuleId),
-              );
-            }
-          }
-        }
-      }
-      final scriptOverwrite = overwrite['scriptOverwrite'] as Map?;
-      if (scriptOverwrite != null) {
-        final scriptId = scriptOverwrite['scriptId'] as String?;
-        rawProfile['scriptId'] = scriptId != null ? scriptIds[scriptId] : null;
-      }
-      rawProfile['extendType'] = overwrite['type'] == ExtendType.script.name
-          ? ExtendType.script.name
-          : ExtendType.standard.name;
-    }
-    final rawUrl = rawProfile['url'];
-    rawProfile['type'] = rawUrl is String && rawUrl.isNotEmpty ? 'url' : 'file';
-
-    final sourceFilePath = BackupEntries.resolve(
-      sourcePath,
-      BackupEntries.profile(rawId),
-    );
-    final targetFilePath = BackupEntries.resolve(
-      targetPath,
-      BackupEntries.profile(profileId),
-    );
-    if (await pathExists(sourceFilePath)) {
-      await safeCopyPath(sourceFilePath, targetFilePath);
-    }
-    profiles.add(Profile.fromJson(rawProfile));
-  }
-  final currentProfileId = configMap['currentProfileId'];
-  configMap['currentProfileId'] = currentProfileId != null
-      ? profileIds[currentProfileId]
-      : null;
+  final now = DateTime.now();
   return MigrationData(
-    configMap: configMap,
-    profiles: profiles,
-    rules: rules,
-    scripts: scripts,
-    disabledRules: disabledRules,
+    configMap: result['config'],
+    profiles: [
+      for (final row in result['profiles']) Profile.fromJson(row),
+    ],
+    scripts: [
+      for (final row in result['scripts'])
+        Script(id: row['id'], label: row['label'], lastUpdateTime: now),
+    ],
+    rules: [
+      for (final row in result['rules'])
+        Rule.fromJson(row).copyWith(profileId: row['profileId']),
+    ],
+    disabledRules: [
+      for (final row in result['disabledRules'])
+        DisabledRule(profileId: row['profileId'], ruleId: row['ruleId']),
+    ],
   );
 }
 

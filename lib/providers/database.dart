@@ -241,7 +241,7 @@ class Profiles extends _$Profiles {
     if (updates.isEmpty || !ref.mounted) return;
     state = [
       for (final item in state)
-        if (updates[item.id] case final (before, after))
+        if (updates[item.id] case (final before, final after))
           item.copyWith(
             overrides: item.overrides == before.overrides
                 ? after.overrides : item.overrides,
