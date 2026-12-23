@@ -1657,7 +1657,7 @@ dependencies = [
 
 [[package]]
 name = "funclash-common"
-version = "3.0.19"
+version = "3.0.20"
 dependencies = [
  "anyhow",
  "funclash-profile",
@@ -1682,7 +1682,7 @@ dependencies = [
 
 [[package]]
 name = "funclash-native"
-version = "3.0.19"
+version = "3.0.20"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1713,7 +1713,7 @@ dependencies = [
 
 [[package]]
 name = "funroute"
-version = "3.0.19"
+version = "3.0.20"
 dependencies = [
  "aes 0.9.4",
  "age",

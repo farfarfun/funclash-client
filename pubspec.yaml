@@ -1,7 +1,7 @@
 name: funclash
 description: A multi-platform proxy client based on FunRoute, simple and easy to use, open-source and ad-free.
 publish_to: 'none'
-version: 3.0.19+2026122302
+version: 3.0.20+2026122303
 environment:
   sdk: '>=3.10.0 <4.0.0'
 
