@@ -6,6 +6,9 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+Future<String> processBackup({required String request}) =>
+    RustLib.instance.api.crateApiStorageProcessBackup(request: request);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LocalStore>>
 abstract class LocalStore implements RustOpaqueInterface {
   static Future<LocalStore> open({required String path}) =>

@@ -6,6 +6,7 @@ analyzer:
     - controller/**
     - lib/l10n/intl/**
     - lib/**/generated/**
+    - test/helpers/legacy/database.g.dart
     - plugins/**
     - android/**
     - ios/**
