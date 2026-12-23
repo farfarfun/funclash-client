@@ -252,6 +252,17 @@ class CoreController {
     return _interface.watchRoute(watch);
   }
 
+  Future<Object> panelActivity(Object query) async {
+    final result = await _interface.invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.getConnections,
+      arguments: {'activity': query},
+    );
+    if (result?['activityVersion'] != 1 || result?['page'] == null) {
+      throw StateError('Unsupported activity version');
+    }
+    return result!['page'] as Object;
+  }
+
   Future<List<TrackerInfo>> getConnections() async {
     return _interface.getConnections();
   }

@@ -222,6 +222,7 @@ void main() {
     );
     final data = panelServiceSnapshot(container.read);
     expect(data.keys, unorderedEquals([
+      'supportsLiveSearch', 'supportsActivityPages',
       'supportsAddedRules', 'supportsDnsOverrides', 'webDav',
       'mode', 'active', 'startedAt', 'profiles',
     ]));

@@ -5,6 +5,7 @@ import 'package:funclash/common/exception.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/desktop/model.dart';
 import 'package:funclash/core/interface.dart';
+import 'package:funclash/core/method.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:mocktail/mocktail.dart';
@@ -221,6 +222,17 @@ void main() {
   });
 
   group('connection methods', () {
+    test('panel activity cannot fall back to legacy native snapshots', () async {
+      Future<Map<String, dynamic>?> load() => mock.invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.getConnections,
+        arguments: const {'activity': 'live'},
+      );
+      when(load).thenAnswer((_) async => {'connections': ['private']});
+      await expectLater(controller.panelActivity('live'), throwsStateError);
+      when(load).thenAnswer((_) async => {'activityVersion': 1, 'page': []});
+      expect(await controller.panelActivity('live'), isEmpty);
+    });
+
     test('getConnections delegates structured connections', () async {
       final connection = TrackerInfo.fromJson({
         'id': '1',

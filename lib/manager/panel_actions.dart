@@ -2,6 +2,8 @@ part of 'app_manager.dart';
 
 Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
   'webDav': read(backupActionProvider.notifier).subscriptionSync,
+  'supportsLiveSearch': true,
+  'supportsActivityPages': true,
   'supportsAddedRules': true,
   'supportsDnsOverrides': true,
   'mode': read(patchClashConfigProvider).mode.name,
@@ -58,20 +60,6 @@ Future<bool> _editPolicy(
   return true;
 }
 
-Future<Object?> _activity(ProviderReader read, String view) async {
-  final rows = switch (view) {
-    'live' => (await read(coreHandlerProvider).getConnections()).take(200),
-    'requests' => read(requestsProvider).list.reversed.take(100),
-    'dns' => read(dnsQueriesProvider).list.reversed.take(100),
-    _ => throw ArgumentError('Unknown activity view'),
-  };
-  return jsonDecode(await invokeApi(await encodeJSONTask({
-    'op': 'activityPage',
-    'view': view,
-    'rows': rows.toList(),
-  })));
-}
-
 Future<Map<String, int?>> _delays(
   ProviderReader read, String id, List<String> names,
 ) async {
@@ -115,7 +103,8 @@ Future<Object?> handlePanelHostAction(
       await database.readSubscriptionPolicy(method, id),
     ('panel.setDnsOverrides' || 'panel.setAddedRules', final Map data) =>
       await _editPolicy(read, method, data, authorized),
-    ('panel.activity', final String view) => await _activity(read, view),
+    ('panel.activity', final Object view) when view is String || view is Map =>
+      await read(coreHandlerProvider).panelActivity(view),
     ('panel.delays', {'profileId': final String id, 'nodes': final List names})
         when id == read(currentProfileProvider)?.id.toString() &&
             names.isNotEmpty && names.length <= 6 && names.every(
