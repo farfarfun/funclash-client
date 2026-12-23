@@ -320,6 +320,8 @@ class CoreController {
     return _interface.asyncTestDelay(url, proxyName);
   }
 
+  Future<Map<String, ProbeResult>> networkReview() => _interface.networkReview();
+
   Future<ProbeResult?> probe(ProbeParams params) => _interface.probe(params);
 
   Future<OutboundIpResult?> outboundIp(OutboundIpParams params) =>

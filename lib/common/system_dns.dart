@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:funclash/common/rust_runtime.dart' show invokeApi;
 
 import 'package:funclash/common/constant.dart';
 import 'package:funclash/common/preferences.dart';
@@ -132,108 +135,47 @@ final class SystemDnsCoordinator {
   }
 
   Future<void> _converge() async {
-    await _recover();
-    if (_desired) {
-      await _apply();
-      return;
+    if (!_recovered) {
+      _applied = await store.read();
+      _recovered = true;
     }
-    await _release();
-  }
-
-  Future<void> _recover() async {
-    if (_recovered) {
-      return;
-    }
-    _applied = await store.read();
-    _recovered = true;
-  }
-
-  Future<void> _apply() async {
-    final service = await port.resolveDefaultService();
-    if (service == null) {
-      commonPrint.log(
-        'Skipped the system DNS update, no default network service',
-        logLevel: LogLevel.warning,
-      );
-      return;
-    }
-    final applied = _applied;
-    if (applied != null) {
-      if (applied.service == service) {
-        await _reapply(service);
-        return;
+    final patch = _desired;
+    final service = patch ? await port.resolveDefaultService() : null;
+    if (patch && service == null) return;
+    while (_desired == patch) {
+      final target = _applied?.service ?? service;
+      if (target == null) return;
+      final current = await port.readDnsServers(target);
+      if (current == null) return;
+      final action = jsonDecode(await invokeApi(jsonEncode({
+        'op': 'systemDns',
+        'service': service,
+        'current': current,
+        'fallback': fallbackDns,
+        'applied': _applied?.toJson(),
+      }))) as Map<String, dynamic>;
+      if (patch != _desired) return;
+      if (action['save'] == true) {
+        final record = SystemDnsRecord(service: target, servers: current);
+        await store.write(record);
+        _applied = record;
       }
-      await _release();
-      if (_applied != null) {
-        commonPrint.log(
-          'Skipped the system DNS update, ${applied.service} still holds it',
-          logLevel: LogLevel.warning,
-        );
-        return;
+      if (action['write'] case final List servers) {
+        if (!await port.writeDnsServers(target, servers.cast<String>())) {
+          if (action['save'] == true) {
+            await store.clear();
+            _applied = null;
+          }
+          commonPrint.log('System DNS write failed', logLevel: LogLevel.warning);
+          return;
+        }
       }
-    }
-    final current = await port.readDnsServers(service);
-    if (current == null) {
-      commonPrint.log(
-        'Skipped the system DNS update, unable to read $service',
-        logLevel: LogLevel.warning,
-      );
-      return;
-    }
-    final record = SystemDnsRecord(service: service, servers: current);
-    await store.write(record);
-    if (!current.contains(fallbackDns)) {
-      final ok = await port.writeDnsServers(service, [...current, fallbackDns]);
-      if (!ok) {
+      if (action['release'] == true) {
         await store.clear();
-        return;
+        _applied = null;
       }
+      if (action['again'] != true) return;
     }
-    _applied = record;
-  }
-
-  Future<void> _reapply(String service) async {
-    final current = await port.readDnsServers(service);
-    if (current == null) {
-      commonPrint.log(
-        'Skipped the system DNS resync, unable to read $service',
-        logLevel: LogLevel.warning,
-      );
-      return;
-    }
-    if (current.contains(fallbackDns)) {
-      return;
-    }
-    final record = SystemDnsRecord(service: service, servers: current);
-    await store.write(record);
-    if (!await port.writeDnsServers(service, [...current, fallbackDns])) {
-      _applied = null;
-      await store.clear();
-      return;
-    }
-    _applied = record;
-  }
-
-  Future<void> _release() async {
-    final applied = _applied;
-    if (applied == null) {
-      return;
-    }
-    final current = await port.readDnsServers(applied.service);
-    if (current == null) {
-      return;
-    }
-    final owned = !applied.servers.contains(fallbackDns) &&
-        stringListEquality.equals(current, [...applied.servers, fallbackDns]);
-    if (owned && !await port.writeDnsServers(applied.service, applied.servers)) {
-      commonPrint.log(
-        'Failed to restore the system DNS of ${applied.service}',
-        logLevel: LogLevel.warning,
-      );
-      return;
-    }
-    _applied = null;
-    await store.clear();
   }
 }
 

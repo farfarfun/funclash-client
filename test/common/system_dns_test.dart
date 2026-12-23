@@ -1,6 +1,8 @@
 import 'package:funclash/common/system_dns.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _FakePort implements SystemDnsPort {
   _FakePort({List<String>? servers}) : servers = servers ?? ['1.1.1.1'];
 
@@ -85,6 +87,7 @@ SystemDnsCoordinator _coordinator(_FakePort port, _FakeStore store) =>
     SystemDnsCoordinator(port: port, store: store, fallbackDns: '223.5.5.5');
 
 void main() {
+  setUpAll(initEditorNative);
   test(
     'appends the fallback resolver and records the untouched servers',
     () async {

@@ -214,14 +214,18 @@ class ProxiesAction extends _$ProxiesAction {
     final ChangeProxyResult result;
     try {
       result = await _core.changeProxy(
-        ChangeProxyParams(groupName: groupName, proxyName: proxyName),
+        ChangeProxyParams(
+          groupName: groupName,
+          proxyName: proxyName,
+          closeConnections: ref.read(appSettingProvider).closeConnections,
+        ),
       );
       if (result.message.isNotEmpty) {
         throw MessageException(result.message);
       }
     } catch (error) {
       commonPrint.log(
-        'changeProxy($groupName -> $proxyName) failed: $error',
+        'changeProxy failed: ${error.runtimeType}',
         logLevel: coreFailureLogLevel(error),
       );
       if (profileId == ref.read(currentProfileIdProvider) &&
@@ -234,22 +238,7 @@ class ProxiesAction extends _$ProxiesAction {
       );
       return false;
     }
-    if (!result.changed) {
-      return true;
-    }
-    panelCoreBridge?.refreshProxies();
-    try {
-      if (ref.read(appSettingProvider).closeConnections) {
-        await _core.closeConnections();
-      } else {
-        await _core.resetConnections();
-      }
-    } catch (error) {
-      commonPrint.log(
-        'changeProxy($groupName -> $proxyName) connection reset failed: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
-    }
+    if (result.changed) panelCoreBridge?.refreshProxies();
     return true;
   }
 

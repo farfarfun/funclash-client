@@ -40,8 +40,7 @@ const _residential = IpQuality(
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
 OutboundIpResult _address({int coreEpoch = 1}) => OutboundIpResult(
-  url: 'https://www.cloudflare.com/cdn-cgi/trace',
-  body: 'ip=$_ip\nloc=GB\n',
+  info: IpInfo(ip: _ip, countryCode: 'GB'),
   coreEpoch: coreEpoch,
   picksVersion: 1,
 );

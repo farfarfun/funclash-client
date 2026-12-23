@@ -28,28 +28,21 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
       _checking = true;
     });
     try {
-      final results = await Future.wait([
-        for (final (name, target) in [(l.direct, 'DIRECT'), (l.outboundMode, '')])
-          () async {
-            try {
-              final probe = await core.probe(ProbeParams(
-                url: 'https://www.gstatic.com/generate_204',
-                proxyName: target,
-                timeout: 8000,
-                maxBody: 1024,
-              ));
-              if (probe != null && probe.statusCode > 0) {
-                return '$name · HTTP ${probe.statusCode} · ${probe.delay} ms';
-              }
-              if (probe?.error == 'timeout') return '$name · ${l.timeout}';
-            } catch (_) {
-              return '$name · ${l.serviceFailed}';
-            }
-            return '$name · ${l.serviceFailed}';
-          }(),
-      ]);
+      final review = await core.networkReview();
       if (!mounted || profile != ref.read(currentProfileIdProvider)) return;
-      setState(() => _results = results);
+      String label(ProbeResult? result) => switch (result) {
+        ProbeResult(error: 'timeout') => l.timeout,
+        ProbeResult(statusCode: > 0) => 'HTTP ${result.statusCode} · ${result.delay} ms',
+        _ => l.serviceFailed,
+      };
+      setState(() => _results = [
+        '${l.direct} · ${label(review['direct'])}',
+        '${l.outboundMode} · ${label(review['routed'])}',
+      ]);
+    } catch (_) {
+      if (mounted && profile == ref.read(currentProfileIdProvider)) {
+        setState(() => _results = [l.serviceFailed]);
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }

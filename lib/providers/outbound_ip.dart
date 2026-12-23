@@ -28,7 +28,7 @@ class OutboundIpProbe extends _$OutboundIpProbe
       ref.read(coreHandlerProvider),
       proxyName,
     );
-    final value = parseOutboundIp(result);
+    final value = result?.info;
     final chains = result?.chains ?? const <String>[];
     final exit = chains.firstOrNull;
     return {

@@ -13,8 +13,7 @@ import 'package:riverpod/riverpod.dart';
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
 const _answer = OutboundIpResult(
-  url: 'https://www.cloudflare.com/cdn-cgi/trace',
-  body: 'ip=2.2.2.2\nloc=US\n',
+  info: IpInfo(ip: '2.2.2.2', countryCode: 'US'),
   chains: ['HK-01'],
   coreEpoch: 1,
   picksVersion: 1,
@@ -64,7 +63,8 @@ void main() {
 
       final params = await asked();
       expect(params.proxyName, isEmpty);
-      expect(params.urls, ipInfoSources.keys.toList());
+      expect(params.builtin, isTrue);
+      expect(params.urls, isEmpty);
       final entry = container
           .read(outboundIpProbeProvider)
           .entryOf(routedOutbound);
@@ -98,8 +98,7 @@ void main() {
   test('the routed answer fills in the node it left through', () async {
     when(() => core.outboundIp(any())).thenAnswer(
       (_) async => const OutboundIpResult(
-        url: 'https://www.cloudflare.com/cdn-cgi/trace',
-        body: 'ip=2.2.2.2\nloc=US\n',
+        info: IpInfo(ip: '2.2.2.2', countryCode: 'US'),
         chains: ['HK-01', 'Proxy'],
         coreEpoch: 1,
         picksVersion: 1,

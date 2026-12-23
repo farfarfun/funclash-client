@@ -49,6 +49,16 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
         'url': 'https://example.com',
         'value': 42,
       },
+      CoreMethod.networkReview => {
+        'direct': {'status-code': 204, 'delay': 17},
+        'routed': {'error': 'timeout'},
+      },
+      CoreMethod.outboundIp => {
+        'info': {'ip': '1.1.1.1', 'countryCode': 'AU'},
+        'chains': ['DIRECT'],
+        'core-epoch': 21,
+        'picks-version': 12,
+      },
       CoreMethod.probe => {
         'status-code': 204,
         'delay': 17,
@@ -218,6 +228,35 @@ void main() {
       'max-body': 64,
     });
     expect(handler.calls[CoreMethod.clearEffect], 42);
+  });
+
+  test('passes switch preferences and decodes structured route checks', () async {
+    final handler = _RecordingCoreHandler();
+    await handler.changeProxy(
+      const ChangeProxyParams(groupName: 'G', proxyName: 'n'),
+    );
+    expect(handler.calls[CoreMethod.changeProxy], {
+      'group-name': 'G',
+      'proxy-name': 'n',
+    });
+    await handler.changeProxy(
+      const ChangeProxyParams(groupName: 'G', proxyName: 'n', closeConnections: false),
+    );
+    expect(handler.calls[CoreMethod.changeProxy], {
+      'group-name': 'G',
+      'proxy-name': 'n',
+      'close-connections': false,
+    });
+    final review = await handler.networkReview();
+    expect(review['direct']?.statusCode, 204);
+    expect(review['routed']?.error, 'timeout');
+    final address = await handler.outboundIp(
+      const OutboundIpParams(builtin: true, timeout: 6000),
+    );
+    expect(address?.info?.countryCode, 'AU');
+    expect(address?.coreEpoch, 21);
+    expect(address?.picksVersion, 12);
+    expect(address?.chains, ['DIRECT']);
   });
 
   test('validateFilters sends the filters and reads one error each', () async {

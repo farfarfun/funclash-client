@@ -114,6 +114,7 @@ abstract class InitParams with _$InitParams {
 abstract class ChangeProxyParams with _$ChangeProxyParams {
   const factory ChangeProxyParams({
     @JsonKey(name: 'group-name') required String groupName,
+    @JsonKey(name: 'close-connections', includeIfNull: false) bool? closeConnections,
     @JsonKey(name: 'proxy-name') required String proxyName,
   }) = _ChangeProxyParams;
 
@@ -207,6 +208,7 @@ abstract class ProbeResult with _$ProbeResult {
 @freezed
 abstract class OutboundIpParams with _$OutboundIpParams {
   const factory OutboundIpParams({
+    @Default(false) bool builtin,
     @JsonKey(name: 'proxy-name') @Default('') String proxyName,
     @Default([]) List<String> urls,
     required int timeout,
@@ -219,6 +221,7 @@ abstract class OutboundIpParams with _$OutboundIpParams {
 @freezed
 abstract class OutboundIpResult with _$OutboundIpResult {
   const factory OutboundIpResult({
+    IpInfo? info,
     @Default('') String url,
     @Default('') String body,
     @Default(0) int delay,

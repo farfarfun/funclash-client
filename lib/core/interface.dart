@@ -56,6 +56,8 @@ mixin CoreInterface {
 
   Future<Delay?> asyncTestDelay(String url, String proxyName);
 
+  Future<Map<String, ProbeResult>> networkReview();
+
   Future<ProbeResult?> probe(ProbeParams params);
 
   Future<OutboundIpResult?> outboundIp(OutboundIpParams params);
@@ -594,6 +596,18 @@ abstract class CoreHandlerInterface with CoreInterface {
   }
 
   @override
+  Future<Map<String, ProbeResult>> networkReview() async {
+    final results = await _invokeMethod<Map<String, dynamic>>(
+      method: CoreMethod.networkReview,
+      timeout: coreGuardFor(8000),
+    );
+    return {
+      for (final entry in results?.entries ?? const <MapEntry<String, dynamic>>[])
+        entry.key: ProbeResult.fromJson(entry.value as Map<String, dynamic>),
+    };
+  }
+
+  @override
   Future<ProbeResult?> probe(ProbeParams params) async {
     final data = await _invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.probe,
@@ -608,7 +622,7 @@ abstract class CoreHandlerInterface with CoreInterface {
     final data = await _invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.outboundIp,
       arguments: params.toJson(),
-      timeout: coreGuardFor(params.timeout),
+      timeout: coreGuardFor(params.timeout, budgetFactor: 3),
     );
     return data == null ? null : OutboundIpResult.fromJson(data);
   }

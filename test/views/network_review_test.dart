@@ -16,13 +16,15 @@ class _Core extends Mock implements CoreController {}
 void main() {
   testWidgets('diagnostic results exclude raw response and route data', (tester) async {
     final core = _Core();
-    registerFallbackValue(const ProbeParams(url: '', timeout: 5000));
-    when(() => core.probe(any())).thenAnswer((_) async => const ProbeResult(
+    const result = ProbeResult(
       body: 'private-test-data',
       chains: ['private-test-data'],
       statusCode: 204,
       delay: 17,
-    ));
+    );
+    when(core.networkReview).thenAnswer(
+      (_) async => const {'direct': result, 'routed': result},
+    );
     final container = ProviderContainer(overrides: [
       coreHandlerProvider.overrideWithValue(core),
       profilesProvider.overrideWith(TestProfiles.new),
@@ -35,10 +37,10 @@ void main() {
       child: const TestApp(child: NetworkReview()),
     ));
     await tester.pumpAndSettle();
-    verifyNever(() => core.probe(any()));
+    verifyNever(core.networkReview);
     await tester.tap(find.widgetWithText(FilledButton, 'Check'));
     await tester.pumpAndSettle();
-    verify(() => core.probe(any())).called(2);
+    verify(core.networkReview).called(1);
     expect(find.textContaining('HTTP 204'), findsNWidgets(2));
     expect(find.textContaining('private-test-data'), findsNothing);
   });

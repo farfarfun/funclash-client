@@ -225,10 +225,14 @@ void main() {
 
       verify(
         () => core.changeProxy(
-          const ChangeProxyParams(groupName: 'Proxy', proxyName: 'HK-01'),
+          const ChangeProxyParams(
+            groupName: 'Proxy',
+            proxyName: 'HK-01',
+            closeConnections: true,
+          ),
         ),
       ).called(1);
-      verify(core.closeConnections).called(1);
+      verifyNever(core.closeConnections);
       verifyNever(core.resetConnections);
     });
 
@@ -242,30 +246,10 @@ void main() {
         container,
       ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
 
-      verify(core.resetConnections).called(1);
+      final request = verify(() => core.changeProxy(captureAny())).captured.single;
+      expect((request as ChangeProxyParams).closeConnections, isFalse);
+      verifyNever(core.resetConnections);
       verifyNever(core.closeConnections);
-    });
-
-    test('a failing connection reset does not fail the switch', () async {
-      when(core.closeConnections).thenThrow(
-        const CoreMethodException(
-          code: 'transport_disconnected',
-          message: 'Core RPC client is closed',
-        ),
-      );
-      final container = buildContainer(profile: _selectedProfile('HK-00'));
-      container.read(appSettingProvider.notifier).value = const AppSettingProps(
-        closeConnections: true,
-      );
-
-      await actionOf(
-        container,
-      ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
-
-      verify(core.closeConnections).called(1);
-      expect(container.read(currentProfileProvider)?.selectedMap, {
-        'Proxy': 'HK-01',
-      });
     });
 
     test('skips the connection reset when the switch itself fails', () async {

@@ -52,8 +52,7 @@ ServiceCheckItem _item(
 );
 
 OutboundIpResult _address(String ip, String country) => OutboundIpResult(
-  url: 'https://www.cloudflare.com/cdn-cgi/trace',
-  body: 'ip=$ip\nloc=$country\n',
+  info: IpInfo(ip: ip, countryCode: country),
   coreEpoch: 1,
   picksVersion: 1,
 );

@@ -28,6 +28,7 @@ enum CoreMethod {
   resetTraffic,
   asyncTestDelay,
   probe,
+  networkReview,
   outboundIp,
   serviceCheck,
   getConnections,
