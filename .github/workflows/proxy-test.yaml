@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 4218347f5c28806b6b59630f4a0e9edeb1e7143c
+          ref: e6fcfab7f223e98ca844ac32a2cb5816163cdefa
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -33,13 +33,7 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - run: cargo test --locked --manifest-path funclash-api/profile/Cargo.toml --features script
-      - run: cargo test --manifest-path funclash-api/storage/Cargo.toml
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: storage-lock
-          path: funclash-api/storage/Cargo.lock
-          retention-days: 2
-          if-no-files-found: error
+      - run: cargo test --locked --manifest-path funclash-api/storage/Cargo.toml
   test:
     runs-on: ubuntu-24.04
     defaults:
@@ -72,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 4218347f5c28806b6b59630f4a0e9edeb1e7143c
+          ref: e6fcfab7f223e98ca844ac32a2cb5816163cdefa
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -91,7 +85,7 @@ jobs:
       - name: Check for changed Rust bridge declarations
         id: bridge
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch || ! -f plugins/rust_api/lib/src/rust/api/storage.dart ]] || ! git diff --quiet HEAD^ HEAD -- plugins/rust_api/rust/src/api plugins/rust_api/flutter_rust_bridge.yaml; then
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- plugins/rust_api/rust/src/api plugins/rust_api/flutter_rust_bridge.yaml; then
             echo "generate=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Generate Flutter Rust Bridge bindings
