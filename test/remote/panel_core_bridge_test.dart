@@ -7,6 +7,7 @@ import 'package:funclash/remote/panel_core_bridge.dart';
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_session.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'fakes.dart';
 
 const _token = 'EJ4nVwqkqUJb4v0Wn0kcBp2ZptMXAOO8gN1MbcG2Mcc';
@@ -64,6 +65,7 @@ void _call(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('PanelCoreBridge', () {
     test('forwards a method and answers with what the Core gave', () async {
       final core = FakeCore(answer: (_, _) => {'now': 1});
@@ -148,6 +150,19 @@ void main() {
         socket.replies.map((reply) => reply.id).toSet(),
         refusedPanelCoreMethods.map((method) => method.name).toSet(),
       );
+    });
+
+    test('rejects service-only calls before invoking a desktop action', () async {
+      var called = false;
+      final socket = await _attached(
+        PanelCoreBridge(hostAction: (_, _) async => called = true),
+      );
+
+      _call(socket, 'panel.revoke', arguments: 'private');
+      await pumpEventQueue();
+
+      expect(called, isFalse);
+      expect(socket.replies.single.error?.code, 'panel_method_refused');
     });
 
     test('names a method the Core does not have', () async {

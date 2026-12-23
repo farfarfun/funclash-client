@@ -1,6 +1,21 @@
 use flutter_rust_bridge::frb;
 use funclash_profile::profile;
 
+#[frb(sync)]
+pub fn desktop_panel_allows(method: String) -> bool {
+    funclash_profile::panel::desktop_allows(&method)
+}
+
+#[frb(sync)]
+pub fn accepts_panel_target(
+    method: String,
+    id: String,
+    active: Option<String>,
+    profiles: Vec<String>,
+) -> bool {
+    funclash_profile::panel::accepts_target(&method, &id, active.as_deref(), &profiles)
+}
+
 #[frb]
 pub fn convert_subscription(path: String) -> Option<Vec<u8>> {
     profile::convert_subscription(std::fs::read(path).ok()?)

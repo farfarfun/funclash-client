@@ -319,34 +319,21 @@ List<String> shakeOrphanFiles({
   return targets;
 }
 
-Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(_logSummary, (
+Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(
+  _logSummary,
   [for (final entry in logs) (entry.dateTime, entry.logLevel.name)],
-  isRustRuntimeReady,
-));
+);
 
-Future<Uint8List> _logSummary((List<(String, String)>, bool) input) async {
-  final (logs, native) = input;
+Future<Uint8List> _logSummary(List<(String, String)> logs) async {
   final rows = logs.map((entry) {
     final time = DateTime.tryParse(entry.$1);
     final minute = time == null ? '-' : time.toIso8601String().substring(0, 16);
     return (minute, entry.$2);
   });
-  if (native && !isRustRuntimeReady) await initRustRuntime();
-  final csv = native ? summarizeLogRows(rows) : _summaryCsv(rows);
+  if (!isRustRuntimeReady) await initRustRuntime();
+  final csv = summarizeLogRows(rows);
   final archive = Archive()..addFile(ArchiveFile.string('summary.csv', csv));
   return ZipEncoder().encodeBytes(archive);
-}
-
-String _summaryCsv(Iterable<(String, String)> rows) {
-  final counts = <String, int>{};
-  for (final (minute, level) in rows) {
-    final key = '$minute,$level';
-    counts[key] = (counts[key] ?? 0) + 1;
-  }
-  return [
-    'minute,level,count',
-    for (final row in counts.entries) '${row.key},${row.value}',
-  ].join('\n');
 }
 
 Future<String> encodeLogsTask(List<Log> data) async {

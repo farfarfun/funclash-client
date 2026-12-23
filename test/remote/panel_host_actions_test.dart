@@ -14,6 +14,7 @@ import 'package:funclash/remote/panel_session.dart';
 import 'package:funclash/remote/panel_settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_profiles.dart';
 
 class _Setup extends SetupAction {
@@ -52,6 +53,7 @@ class _Common extends CommonAction {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initEditorNative);
   late ProviderContainer container;
   late _Setup setup;
   late PanelCoreClient client;

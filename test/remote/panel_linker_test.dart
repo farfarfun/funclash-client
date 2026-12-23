@@ -11,6 +11,7 @@ import 'package:funclash/remote/panel_server_native.dart';
 import 'package:funclash/remote/panel_session.dart';
 import 'package:funclash/remote/panel_settings.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'fakes.dart';
 
 const _token = 'EJ4nVwqkqUJb4v0Wn0kcBp2ZptMXAOO8gN1MbcG2Mcc';
@@ -38,6 +39,7 @@ Uri _pageOf(PanelServer server, {String token = _token}) => Uri(
 );
 
 void main() {
+  setUpAll(initEditorNative);
   test('only accepts remote panel links with a token in the fragment', () {
     expect(
       serviceAddress('https://nas.local/#token=x')?.origin,

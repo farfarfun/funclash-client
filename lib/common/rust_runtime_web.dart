@@ -4,6 +4,15 @@ Future<void> initRustRuntime() async {}
 
 bool get isRustRuntimeReady => false;
 
+bool desktopPanelAllows({required String method}) => false;
+
+bool acceptsPanelTarget({
+  required String method,
+  required String id,
+  String? active,
+  required List<String> profiles,
+}) => false;
+
 Future<(String, Uint8List)?> convertShareLinks({
   required List<String> links,
   required List<String> reserved,

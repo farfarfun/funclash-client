@@ -2,45 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:funclash/common/print.dart';
+import 'package:funclash/common/rust_runtime.dart' show desktopPanelAllows;
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/core/method.dart';
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_session.dart';
-
-const panelCoreMethods = {
-  CoreMethod.getIsInit,
-  CoreMethod.forceGc,
-  CoreMethod.validateConfig,
-  CoreMethod.decryptConfig,
-  CoreMethod.validateProxies,
-  CoreMethod.validateFilters,
-  CoreMethod.convertProxies,
-  CoreMethod.encodeShareLinks,
-  CoreMethod.decodeShareLinks,
-  CoreMethod.getConfig,
-  CoreMethod.dumpRuleSet,
-  CoreMethod.compileRuleSet,
-  CoreMethod.getProxies,
-  CoreMethod.getTraffic,
-  CoreMethod.getTrafficSnapshot,
-  CoreMethod.getTotalTraffic,
-  CoreMethod.asyncTestDelay,
-  CoreMethod.probe,
-  CoreMethod.outboundIp,
-  CoreMethod.serviceCheck,
-  CoreMethod.getConnections,
-  CoreMethod.getConnectionCount,
-  CoreMethod.closeConnections,
-  CoreMethod.closeConnection,
-  CoreMethod.getExternalProviders,
-  CoreMethod.getExternalProvider,
-  CoreMethod.updateGeoData,
-  CoreMethod.updateExternalProvider,
-  CoreMethod.sideLoadExternalProvider,
-  CoreMethod.getMemoryStats,
-  CoreMethod.clearEffect,
-  CoreMethod.watchRoute,
-};
 
 final class PanelCoreBridge implements PanelChannelHandler {
   PanelCoreBridge({
@@ -118,7 +84,23 @@ final class PanelCoreBridge implements PanelChannelHandler {
   }
 
   Future<PanelReply> _answer(PanelCall call) async {
-    if (call.method.startsWith('panel.')) {
+    final host = call.method.startsWith('panel.');
+    final method = CoreMethod.values.asNameMap()[call.method];
+    if (!host && method == null) {
+      return PanelReply.failed(
+        call.id,
+        code: 'panel_unknown_method',
+        message: 'unknown Core method',
+      );
+    }
+    if (!desktopPanelAllows(method: call.method)) {
+      return PanelReply.failed(
+        call.id,
+        code: 'panel_method_refused',
+        message: 'method not available on this host',
+      );
+    }
+    if (method == null) {
       try {
         final action = hostAction;
         if (action == null) {
@@ -142,21 +124,6 @@ final class PanelCoreBridge implements PanelChannelHandler {
         call.id,
         code: 'panel_core_unavailable',
         message: 'this host holds no Core',
-      );
-    }
-    final method = CoreMethod.values.asNameMap()[call.method];
-    if (method == null) {
-      return PanelReply.failed(
-        call.id,
-        code: 'panel_unknown_method',
-        message: '${call.method} is not a Core method',
-      );
-    }
-    if (!panelCoreMethods.contains(method)) {
-      return PanelReply.failed(
-        call.id,
-        code: 'panel_method_refused',
-        message: '${call.method} belongs to the host alone',
       );
     }
     try {

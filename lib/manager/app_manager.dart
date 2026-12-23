@@ -4,6 +4,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/common/desktop_startup.dart';
 import 'package:funclash/remote/panel_address.dart';
 import 'package:funclash/common/system_dns.dart';
+import 'package:funclash/common/rust_runtime.dart' show acceptsPanelTarget;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
@@ -28,7 +29,11 @@ Future<Object?> handlePanelHostAction(
   return switch ((method, arguments)) {
     ('panel.nextProfileId', null) => snowflake.id,
     ('panel.activateProfile', final String id)
-        when read(profilesProvider).any((p) => p.id.toString() == id) =>
+        when acceptsPanelTarget(
+          method: method,
+          id: id,
+          profiles: [for (final p in read(profilesProvider)) p.id.toString()],
+        ) =>
       read(
         profilesActionProvider.notifier,
       ).activateProfile(int.parse(id)).then((_) => null),
@@ -40,7 +45,12 @@ Future<Object?> handlePanelHostAction(
         'proxy': final String proxy,
       },
     )
-        when read(currentProfileProvider)?.id.toString() == id =>
+        when acceptsPanelTarget(
+          method: method,
+          id: id,
+          active: read(currentProfileProvider)?.id.toString(),
+          profiles: const [],
+        ) =>
       await read(
         proxiesActionProvider.notifier,
       ).changeProxy(groupName: group, proxyName: proxy),

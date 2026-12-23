@@ -3,6 +3,8 @@ import 'package:rust_api/rust_api.dart';
 export 'package:rust_api/rust_api.dart'
     show
         PreparedProfile,
+        acceptsPanelTarget,
+        desktopPanelAllows,
         prepareProfile,
         allocateProxyNames,
         planProxyImport,

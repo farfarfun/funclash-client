@@ -14,9 +14,11 @@ import 'package:funclash/remote/panel_session.dart';
 import 'package:funclash/remote/panel_settings.dart';
 import 'package:path/path.dart' as p;
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'fakes.dart';
 
 void main() {
+  setUpAll(initEditorNative);
   test('browser file and Core calls use the same host directory', () async {
     final root = Directory.systemTemp.createTempSync('panel_paths');
     addTearDown(() => root.deleteSync(recursive: true));
