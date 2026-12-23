@@ -8,7 +8,6 @@ import 'package:funclash/core/service.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/remote/panel_config_bridge.dart';
 import 'package:funclash/remote/panel_core_bridge.dart';
-import 'package:funclash/remote/panel_db_bridge.dart';
 import 'package:funclash/remote/panel_event_bridge.dart';
 import 'package:funclash/remote/panel_file_bridge.dart';
 import 'package:funclash/remote/panel_server.dart';
@@ -99,9 +98,6 @@ final class PanelHost {
     final server = _server;
     _server = null;
     await server?.dispose();
-    for (final bridge in _handlers.whereType<PanelDatabaseBridge>()) {
-      await bridge.shutdown();
-    }
   }
 
   Future<void> _converge(PanelSettings settings) {
@@ -153,7 +149,6 @@ PanelHost? get panelHost {
     handlers: [
       _panelCoreBridge ??= PanelCoreBridge(core: coreService),
       PanelEventBridge(),
-      PanelDatabaseBridge(),
       PanelFileBridge(),
       panelConfigBridge!,
     ],

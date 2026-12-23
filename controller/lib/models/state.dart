@@ -325,39 +325,3 @@ abstract class ComputeGroupsState with _$ComputeGroupsState {
     required String defaultTestUrl,
   }) = _ComputeGroupsState;
 }
-
-@freezed
-abstract class MigrationData with _$MigrationData {
-  const factory MigrationData({
-    List<IconSet>? iconSets,
-    Map<String, Object?>? configMap,
-    @Default([]) List<Rule> rules,
-    @Default([]) List<Script> scripts,
-    @Default([]) List<Profile> profiles,
-    @Default([]) List<DisabledRule> disabledRules,
-    @Default([]) List<ProxyGroup> proxyGroups,
-    @Default([]) List<ClashProvider> clashProviders,
-    @Default([]) List<CustomProxy> customProxies,
-    @Default([]) List<ProxyDialer> proxyDialers,
-  }) = _MigrationData;
-}
-
-@freezed
-abstract class SetupState with _$SetupState {
-  const factory SetupState({
-    required int? profileId,
-    required int? profileLastUpdateDate,
-    required ProfileType profileType,
-    required ExtendType extendType,
-    required List<Rule> rules,
-    required List<ProxyGroup> proxyGroups,
-    required List<Rule> addedRules,
-    required Script? script,
-    required ProfileOverrides overrides,
-    @Default([]) List<ClashProvider> clashProviders,
-    @Default({}) Map<String, int> profileProviders,
-    @Default([]) List<CustomProxy> appProxies,
-    @Default({}) Map<int, String> proxyDialers,
-    String? matchTarget,
-  }) = _SetupState;
-}

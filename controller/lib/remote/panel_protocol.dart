@@ -10,7 +10,6 @@ const panelHandshakeTimeout = Duration(seconds: 10);
 
 enum PanelChannel {
   core,
-  db,
   config,
   fs;
 

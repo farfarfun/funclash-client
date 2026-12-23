@@ -189,9 +189,9 @@ void main() {
       client.send(const PanelFrame(PanelChannel.core, {'id': 1}).toJson());
       expect((await arrived).payload, {'id': 1});
 
-      session.send(const PanelFrame(PanelChannel.db, [2]));
+      session.send(const PanelFrame(PanelChannel.config, [2]));
       expect(await client.next(), {
-        'c': 'db',
+        'c': 'config',
         'p': [2],
       });
     });

@@ -158,23 +158,19 @@ void main() {
   });
 
   group('PanelSession', () {
-    test('unwraps frames for every channel handler', () async {
+    test('ignores retired database frames and still delivers core commands', () async {
       final socket = _FakeSocket();
       final session = await _connected(socket);
       addTearDown(session.close);
 
-      final core = session.frames
-          .where((frame) => frame.channel == PanelChannel.core)
-          .toList();
-      final db = session.databaseFrames.toList();
+      final core = session.frames.toList();
 
+      socket.receive({'c': 'db', 'p': [2]});
       socket.receive(const PanelFrame(PanelChannel.core, {'id': 1}).toJson());
-      socket.receive(const PanelFrame(PanelChannel.db, [2]).toJson());
       await pumpEventQueue();
       await session.close();
 
       expect((await core).single.payload, {'id': 1});
-      expect((await db).single.payload, [2]);
     });
 
     test('drops an unreadable frame and keeps the socket', () async {
@@ -230,11 +226,9 @@ void main() {
       final session = await _connected(socket);
 
       final frames = session.frames.toList();
-      final databaseFrames = session.databaseFrames.toList();
       await socket.close();
 
       expect(await frames, isEmpty);
-      expect(await databaseFrames, isEmpty);
     });
 
     test('closing twice is not an error', () async {
