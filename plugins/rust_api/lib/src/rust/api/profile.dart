@@ -17,24 +17,11 @@ Future<(String, Uint8List)?> convertShareLinks({
   reserved: reserved,
 );
 
-Future<String> profileDigest({required List<int> yaml}) =>
-    RustLib.instance.api.crateApiProfileProfileDigest(yaml: yaml);
+Future<String?> parseProfile({required List<int> bytes}) =>
+    RustLib.instance.api.crateApiProfileParseProfile(bytes: bytes);
 
-Future<(PreparedProfile, String)?> assembleProfile({
-  required List<int> before,
-  required List<int> rules,
-  required int ruleCount,
-  required List<int> after,
-  required List<(String, bool)> added,
-  String? matchTarget,
-}) => RustLib.instance.api.crateApiProfileAssembleProfile(
-  before: before,
-  rules: rules,
-  ruleCount: ruleCount,
-  after: after,
-  added: added,
-  matchTarget: matchTarget,
-);
+Future<(PreparedProfile, String)> prepareProfile({required String request}) =>
+    RustLib.instance.api.crateApiProfilePrepareProfile(request: request);
 
 Future<List<String>> allocateProxyNames({
   required List<String> names,
