@@ -148,6 +148,43 @@ void main() {
     expect(after['revision'], isNot(before['revision']));
   });
 
+  test('WebDAV changes require an active session and never expose credentials', () async {
+    database = storeFixture();
+    final backup = container.read(backupActionProvider.notifier);
+    await backup.loadSubscriptionSync();
+    expect(backup.subscriptionSync?['configured'], false);
+    const credentials = {
+      'uri': 'http://example.org', 'user': 'test', 'password': 'private',
+      'passphrase': 'do not expose this',
+    };
+    await expectLater(
+      handlePanelHostAction(container.read, 'panel.setWebDav', credentials),
+      throwsException,
+    );
+    final ready = Completer<void>();
+    var authorized = true;
+    final gate = database.holdWrites(ready.future);
+    final pending = expectLater(
+      handlePanelHostAction(
+        container.read, 'panel.setWebDav', null, authorized: () => authorized,
+      ),
+      throwsStateError,
+    );
+    await expectLater(
+      handlePanelHostAction(container.read, 'panel.setWebDavAuto', true),
+      throwsStateError,
+    );
+    authorized = false;
+    ready.complete();
+    await gate;
+    await pending;
+    await backup.loadSubscriptionSync();
+    final snapshot = panelServiceSnapshot(container.read);
+    expect((snapshot['webDav'] as Map)['configured'], false);
+    expect(snapshot.toString(), isNot(contains('private')));
+    expect(snapshot.toString(), isNot(contains('passphrase')));
+  });
+
   test('two panels share samples and release demand on disconnect', () async {
     final second = PanelCoreClient();
     final other =
@@ -184,7 +221,10 @@ void main() {
           .copyWith(ageSecretKey: 'secret'),
     );
     final data = panelServiceSnapshot(container.read);
-    expect(data.keys, unorderedEquals(['mode', 'active', 'startedAt', 'profiles']));
+    expect(data.keys, unorderedEquals([
+      'supportsAddedRules', 'supportsDnsOverrides', 'webDav',
+      'mode', 'active', 'startedAt', 'profiles',
+    ]));
     expect((data['profiles'] as List).single['id'], id.toString());
     expect(data.toString(), isNot(contains('private')));
     expect(data.toString(), isNot(contains('secret')));

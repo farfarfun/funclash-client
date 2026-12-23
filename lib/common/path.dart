@@ -64,6 +64,8 @@ class AppPath {
 
   Future<String> get homeDirPath => dataDir.future;
 
+  Future<String> get settingsKeyPath async => join(await homeDirPath, 'settings.key');
+
   Future<String> get settingsPath async => join(await homeDirPath, 'settings.sqlite');
 
   Future<String> get databasePath async {

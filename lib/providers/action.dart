@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:funclash/widgets/update_download.dart';
 import 'package:funclash/common/app_data.dart';

@@ -106,9 +106,32 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     }
   }
 
+  Timer? _subscriptionSync;
+
+  Future<void> _syncIfEnabled(PanelHost panel) async {
+    if (!mounted || !panel.settings.isUsable) return;
+    final action = ref.read(backupActionProvider.notifier);
+    if (action.subscriptionSync?['auto'] != true) return;
+    try {
+      await action.syncSubscriptions(
+        'panel.restoreSubscriptions', null, () => mounted && panel.settings.isUsable,
+      );
+    } catch (_) {
+      commonPrint.log('Subscription sync failed', logLevel: LogLevel.warning);
+    } finally {
+      if (mounted) panelCoreBridge?.pushService(_service());
+    }
+  }
+
   Map<String, Object?> _service() => panelServiceSnapshot(ref.read);
 
   Future<void> _openPanelBridge(PanelHost panel) async {
+    try {
+      await ref.read(backupActionProvider.notifier).loadSubscriptionSync();
+    } catch (_) {
+      commonPrint.log('Subscription backup unavailable', logLevel: LogLevel.warning);
+    }
+    if (!mounted) return;
     final pageRoot = await appPath.panelDirPath;
     try {
       await panel.load(
@@ -119,6 +142,10 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       reportPanelSettingsSaveFailure(error);
     }
     if (mounted) {
+      _subscriptionSync = Timer.periodic(
+        const Duration(minutes: 15), (_) => unawaited(_syncIfEnabled(panel)),
+      );
+      unawaited(_syncIfEnabled(panel));
       ref.read(panelSettingProvider.notifier).syncFromHost();
       ref.read(panelInstallProvider.notifier).syncFromHost();
       if (panel.settings.isUsable &&
@@ -143,6 +170,7 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
 
   @override
   void dispose() {
+    _subscriptionSync?.cancel();
     panelCoreBridge?.hostAction = null;
     panelCoreBridge?.onTrafficDemand = null;
     WidgetsBinding.instance.removeObserver(this);

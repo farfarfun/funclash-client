@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 9ca0c52f46f174a8e523256937d876b0d557c506
+          ref: d6196f5b8c22671c8a3aa270319befc680c5017d
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -33,13 +33,6 @@ jobs:
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - run: cargo test --locked --manifest-path funclash-api/profile/Cargo.toml --features script
-      - name: Resolve shared subscription vault dependencies
-        run: cargo metadata --format-version 1 --manifest-path funclash-api/storage/Cargo.toml >/dev/null
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: storage-lock
-          path: funclash-api/storage/Cargo.lock
-          retention-days: 2
       - run: cargo test --locked --manifest-path funclash-api/storage/Cargo.toml
   test:
     runs-on: ubuntu-24.04
@@ -73,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 9ca0c52f46f174a8e523256937d876b0d557c506
+          ref: d6196f5b8c22671c8a3aa270319befc680c5017d
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -120,13 +113,6 @@ jobs:
             client/plugins/rust_api/rust/src/frb_generated.rs
             client/plugins/rust_api/rust/Cargo.lock
           if-no-files-found: error
-          retention-days: 2
-      - name: Resolve desktop subscription vault dependencies
-        run: cargo metadata --format-version 1 --manifest-path plugins/rust_api/rust/Cargo.toml >/dev/null
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: desktop-lock
-          path: client/plugins/rust_api/rust/Cargo.lock
           retention-days: 2
       - name: Generate both applications
         run: |

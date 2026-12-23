@@ -17,6 +17,121 @@ class BackupAction extends _$BackupAction {
   @override
   void build() {}
 
+  Map<String, dynamic>? _summary;
+  Map<String, dynamic>? get subscriptionSync => _summary;
+  bool _syncing = false;
+
+  Future<void> loadSubscriptionSync() async {
+    _summary = await database.subscriptionBackup('webDavSummary');
+  }
+
+  Future<Object> syncSubscriptions(
+    String method,
+    Object? data,
+    bool Function() authorized,
+  ) async {
+    if (_syncing || !authorized()) throw StateError('Sync unavailable');
+    _syncing = true;
+    final deadline = DateTime.now().add(const Duration(seconds: 120));
+    bool active() => ref.mounted && authorized() && DateTime.now().isBefore(deadline);
+    void check() {
+      if (!active()) throw StateError('Sync expired');
+    }
+
+    Future<void> status(bool success) async {
+      _summary = await database.subscriptionBackup(
+        'webDavResult', data: success, authorized: active,
+      );
+    }
+
+    try {
+      final configure = method == 'panel.setWebDav';
+      if ((configure && data == null) || method == 'panel.setWebDavAuto') {
+        _summary = await database.subscriptionBackup(
+          'webDavSave', method: method, data: data, authorized: active,
+        );
+        return true;
+      }
+      final job = await database.subscriptionBackup(
+        'webDavStart', method: method, data: data, authorized: active,
+      );
+      final transport = DAVTransport(
+        uri: job['uri'], user: job['user'], password: job['password'],
+        allowRedirects: false,
+      );
+      const path = '/FunClash/subscriptions-v2.enc';
+      if (job['file'] case final String file) {
+        final bytes = await compute(base64Decode, file);
+        check();
+        await transport.mkcol('/FunClash');
+        check();
+        await transport.put(path, () => Stream.value(bytes), bytes.length);
+        return job['count'] as int;
+      }
+      final buffer = BytesBuilder(copy: false);
+      check();
+      try {
+        await for (final chunk in await transport.get(path)) {
+          check();
+          if (buffer.length + chunk.length > 2 << 20) {
+            throw StateError('Oversized backup');
+          }
+          buffer.add(chunk);
+        }
+      } on DAVException catch (error) {
+        if (!configure || error.statusCode != 404) rethrow;
+        _summary = await database.subscriptionBackup(
+          'webDavSave', method: method, data: data, authorized: active,
+        );
+        return true;
+      }
+      check();
+      final plan = await database.subscriptionPlan(
+        method, data, await compute(base64Encode, buffer.takeBytes()),
+      );
+      if (configure) {
+        _summary = await database.subscriptionBackup(
+          'webDavSave', method: method, data: data, authorized: active,
+        );
+        return true;
+      }
+      if (plan.profiles.isNotEmpty) {
+        final core = ref.read(coreHandlerProvider);
+        await _withWorkDir((staging) async {
+          final profiles = <Profile>[];
+          var size = 0;
+          for (final p in plan.profiles) {
+            check();
+            await p.update(
+              parseQuota: core.parseSubscriptionQuota,
+              validate: (path, key) => core.validateProfile(path, key),
+              commit: (next, source) async {
+                check();
+                size += (await readPathStat(source))!.size;
+                if (size > 32 << 20) throw StateError('Oversized subscriptions');
+                final target = BackupEntries.resolve(staging, BackupEntries.profile(p.id));
+                await ensurePathDir(dirname(target));
+                await safeCopyPath(source, target);
+                profiles.add(next);
+              },
+            );
+          }
+          await database.importProfiles(
+            profiles, plan.revision, staging, authorized: active,
+          );
+          return true;
+        });
+      }
+      await status(true);
+      return plan.profiles.length;
+    } catch (_) {
+      if (method == 'panel.restoreSubscriptions' && active()) await status(false);
+      rethrow;
+    } finally {
+      _syncing = false;
+    }
+  }
+
   Future<bool> backup(BackupDelivery deliver) {
     return _withWorkDir((workDir) async {
       return deliver(await _createArchive(workDir));

@@ -298,18 +298,52 @@ class Database {
     );
   }
 
+  Future<_Row> subscriptionBackup(
+    String command, {
+    String? method,
+    Object? data,
+    String? file,
+    bool Function()? authorized,
+  }) => _serial(() async {
+    final store = await _store;
+    final request = {'op': command, 'method': method, 'data': data, 'file': file};
+    final encoded = file == null
+        ? jsonEncode(request)
+        : await compute(_encodeRequest, request);
+    if (authorized?.call() == false) throw StateError('Session revoked');
+    final result = await store.request(request: encoded);
+    return result.length > 65536
+        ? await compute(_decodeBackup, result)
+        : _decodeBackup(result);
+  });
+
+  static _Row _decodeBackup(String result) => jsonDecode(result);
+
+  Future<({List<Profile> profiles, String revision})> subscriptionPlan(
+    String method, Object? data, String file,
+  ) async {
+    final plan = await subscriptionBackup(
+      'webDavPlan', method: method, data: data, file: file,
+    );
+    return (
+      profiles: [for (final row in plan['profiles']) _profile(row)],
+      revision: plan['revision'] as String,
+    );
+  }
+
   Future<void> importProfiles(
     List<Profile> profiles,
     String revision,
-    String staging,
-  ) async {
+    String staging, {
+    bool Function()? authorized,
+  }) async {
     await _write({
       'op': 'import',
       'rows': profiles,
       'revision': revision,
       'staging': staging,
       'home': await appPath.homeDirPath,
-    }, large: profiles.length > 100);
+    }, large: profiles.length > 100, authorized: authorized);
   }
 
   Future<void> restore(

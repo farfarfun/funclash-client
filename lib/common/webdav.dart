@@ -27,6 +27,7 @@ class DAVTransport {
     required String uri,
     required this.user,
     required this.password,
+    this.allowRedirects = true,
     Dio? dio,
   }) : _base = uri,
        _dio = dio ?? Dio() {
@@ -36,6 +37,7 @@ class DAVTransport {
       ..receiveTimeout = const Duration(seconds: 60);
   }
 
+  final bool allowRedirects;
   final String user;
   final String password;
   final String _base;
@@ -109,7 +111,7 @@ class DAVTransport {
         );
         final accepted = request.response(
           status: response.statusCode ?? 0,
-          location: response.headers['location']?.firstOrNull,
+          location: allowRedirects ? response.headers['location']?.firstOrNull : null,
           challenges: response.headers[Headers.wwwAuthenticateHeader] ?? const [],
         );
         if (accepted == true) return response;

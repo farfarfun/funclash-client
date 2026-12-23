@@ -1,6 +1,7 @@
 part of 'app_manager.dart';
 
 Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
+  'webDav': read(backupActionProvider.notifier).subscriptionSync,
   'supportsAddedRules': true,
   'supportsDnsOverrides': true,
   'mode': read(patchClashConfigProvider).mode.name,
@@ -90,6 +91,22 @@ Future<Object?> handlePanelHostAction(
   bool Function()? authorized,
 }) async {
   if (authorized?.call() == false) throw StateError('Session revoked');
+  if (switch ((method, arguments)) {
+    ('panel.setWebDav', null || Map()) ||
+    ('panel.setWebDavAuto', bool()) ||
+    ('panel.backupSubscriptions' || 'panel.restoreSubscriptions', null) => true,
+    _ => false,
+  }) {
+    try {
+      return await read(backupActionProvider.notifier).syncSubscriptions(
+        method, arguments, authorized ?? () => true,
+      );
+    } finally {
+      if (authorized?.call() != false && panelCoreBridge?.connected == true) {
+        panelCoreBridge!.pushService(panelServiceSnapshot(read));
+      }
+    }
+  }
   return switch ((method, arguments)) {
     ('panel.setMode', final String value)
         when panelDecision('mode', {'mode': value}) != null =>
