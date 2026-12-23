@@ -63,27 +63,27 @@ ProxyGroup _group(_Row row) {
   );
 }
 
-Object _decode(String table, _Row row) => switch (table) {
-  'profiles' => _profile(row),
-  'scripts' => Script(
+Object _decode(String topic, _Row row) => switch (topic) {
+  'Profiles' => _profile(row),
+  'Scripts' => Script(
     id: row['id'],
     label: row['label'],
     lastUpdateTime: _date(row['lastUpdateTime'])!,
     url: row['url'],
     order: row['order'],
   ),
-  'rules' => Rule.fromJson(row).copyWith(profileId: row['profileId']),
-  'proxy_groups' => _group(row),
-  'disabled_rules' => DisabledRule(
+  'Rules' => Rule.fromJson(row).copyWith(profileId: row['profileId']),
+  'ProxyGroups' => _group(row),
+  'DisabledRules' => DisabledRule(
     profileId: row['profileId'],
     ruleId: row['ruleId'],
   ),
-  'proxy_dialers' => ProxyDialer(
+  'ProxyDialers' => ProxyDialer(
     profileId: row['profileId'],
     proxyId: row['proxyId'],
     target: row['target'],
   ),
-  'clash_providers' => ClashProvider(
+  'RuleProviders' => ClashProvider(
     id: row['id'],
     label: row['label'],
     url: row['url'],
@@ -91,7 +91,7 @@ Object _decode(String table, _Row row) => switch (table) {
     format: RuleProviderFormat.values.byName(row['format'] ?? 'yaml'),
     order: row['order'],
   ),
-  'custom_proxies' => CustomProxy(
+  'CustomProxies' => CustomProxy(
     id: row['id'],
     definition: row['definition'] as _Row,
     order: row['order'],
@@ -100,7 +100,7 @@ Object _decode(String table, _Row row) => switch (table) {
         ?_proxyFields[field],
     },
   ),
-  'icon_sets' => IconSet(
+  'IconSets' => IconSet(
     id: row['id'],
     name: row['name'],
     url: row['url'],
@@ -108,21 +108,21 @@ Object _decode(String table, _Row row) => switch (table) {
     order: row['order'],
     lastUpdateTime: _date(row['lastUpdateTime']),
   ),
-  'icon_records' => (url: row['url'] as String, lastAccessed: row['lastAccessed'] as int),
-  _ => throw ArgumentError('Unsupported table'),
+  'IconHistory' => (url: row['url'] as String, lastAccessed: row['lastAccessed'] as int),
+  _ => throw ArgumentError('Unsupported topic'),
 };
 
 final _proxyFields = ProxyField.values.asNameMap();
 
 List<Object> _readRows((String, String) input) {
-  final (table, source) = input;
+  final (topic, source) = input;
   final out = <Object>[];
   for (final row in jsonDecode(source) as List) {
     try {
-      out.add(_decode(table, row));
+      out.add(_decode(topic, row));
     } catch (_) {
-      if (table == 'rules' || table == 'proxy_groups') rethrow;
-      commonPrint.log('Skipped unreadable $table row', logLevel: LogLevel.warning);
+      if (topic == 'Rules' || topic == 'ProxyGroups') rethrow;
+      commonPrint.log('Skipped unreadable $topic row', logLevel: LogLevel.warning);
     }
   }
   return out;

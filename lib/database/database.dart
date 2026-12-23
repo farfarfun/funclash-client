@@ -25,11 +25,11 @@ class Database {
   late final scriptsDao = ScriptsDao(this);
   late final rulesDao = RulesDao(this);
   late final proxyGroupsDao = ProxyGroupsDao(this);
-  late final customProxiesDao = Records<CustomProxy>(this, 'custom_proxies');
+  late final customProxiesDao = Records<CustomProxy>(this, 'CustomProxies');
   late final clashProvidersDao = ClashProvidersDao(this);
   late final proxyDialersDao = ProxyDialersDao(this);
-  late final iconSetsDao = Records<IconSet>(this, 'icon_sets');
-  late final disabledRules = Records<DisabledRule>(this, 'disabled_rules');
+  late final iconSetsDao = Records<IconSet>(this, 'IconSets');
+  late final disabledRules = Records<DisabledRule>(this, 'DisabledRules');
   late final iconRecordsDao = IconRecordsDao(this);
 
   Future<T> _serial<T>(Future<T> Function() action) {
@@ -78,27 +78,15 @@ class Database {
 
   Future<String> revision() async => jsonDecode(await _read({'op': 'revision'}));
 
-  Future<dynamic> _write(_Row command, {bool large = false, bool Function()? authorized}) => _serial(() async {
+  Future<dynamic> _write(_Row request, {bool large = false, bool Function()? authorized}) => _serial(() async {
     final store = await _store;
-    final request = {'write': command};
     final encoded = large
         ? await compute(_encodeRequest, request)
         : _encodeRequest(request);
     if (authorized?.call() == false) throw StateError('Session revoked');
     final result = jsonDecode(await store.request(request: encoded));
-    final table = command['table'];
-    _events.add({
-      if (command['op'] == 'restore' || (result is Map && result['profiles'] != null))
-        '*'
-      else if (table is String)
-        table,
-      if (table == 'profiles' && command['op'] != 'save') ...{
-        'rules', 'disabled_rules', 'proxy_groups', 'proxy_dialers',
-      },
-      if (table == 'rules') 'disabled_rules',
-      if (table == 'custom_proxies') 'proxy_dialers',
-    });
-    return result;
+    _events.add(Set<String>.from(result['changes'] as List));
+    return result['result'];
   });
 
   Future<({Profile profile, Object? previous, bool download})> draftSubscription(
@@ -135,21 +123,16 @@ class Database {
     return result['reload'] as bool;
   }
 
-  Future<ProfileChanges> save(
-    String table,
+  Future<ProfileChanges> _save(
+    String operation,
     Iterable<Object> values, {
-    Map<String, dynamic>? rename,
-    bool followReferences = false,
     String? icon,
   }) async {
     final rows = values.toList();
     final result = await _write({
-      'op': 'save',
-      'table': table,
+      'op': operation,
       'rows': rows,
-      'rename': rename,
-      if (followReferences) 'followReferences': true,
-      'icon': icon,
+      if (icon != null) 'icon': icon,
     }, large: rows.length > 100);
     return [
       for (final pair in result['profiles'] ?? const [])
@@ -157,11 +140,14 @@ class Database {
     ];
   }
 
+  Future<void> renameReferences(Map<String, dynamic> edit) =>
+      _write({...edit, 'op': 'renameReferences'});
+
   Future<void> confirmSelection(
     int id, String group, String proxy, bool Function() current,
   ) => _write({
     'op': 'confirmSelection', 'id': id, 'active': current() ? id : null,
-    'group': group, 'proxy': proxy, 'table': 'profiles',
+    'group': group, 'proxy': proxy,
   }, authorized: current);
 
   Future<void> deleteProfile(int id) => profilesDao.delAll([id]);
@@ -201,7 +187,6 @@ class Database {
   ) async {
     await _write({
       'op': 'import',
-      'table': 'profiles',
       'rows': profiles,
       'revision': revision,
       'staging': staging,
@@ -238,15 +223,15 @@ class Database {
       if (staging != null) 'home': await appPath.homeDirPath,
       'revision': expected,
       'overwrite': isOverride,
-      'profiles': profiles,
-      'scripts': scripts,
-      'rules': rules,
-      'disabled_rules': disabledRules,
-      'proxy_groups': proxyGroups,
-      'clash_providers': clashProviders,
-      'custom_proxies': customProxies,
-      'proxy_dialers': proxyDialers,
-      'icon_sets': iconSets,
+      'Profiles': profiles,
+      'Scripts': scripts,
+      'Rules': rules,
+      'DisabledRules': disabledRules,
+      'ProxyGroups': proxyGroups,
+      'RuleProviders': clashProviders,
+      'CustomProxies': customProxies,
+      'ProxyDialers': proxyDialers,
+      'IconSets': iconSets,
     }, large: true);
   }
 }

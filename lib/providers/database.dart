@@ -221,15 +221,7 @@ class Profiles extends _$Profiles {
     }
     _optimistic(
       next,
-      () => _serial(() => _applyChanges(database.save(
-        'profiles',
-        [newProfile],
-        rename: {
-          'kind': 'providers',
-          'old': previousLabel,
-          'new': newProfile.realLabel,
-        },
-      ))),
+      () => _serial(() => _applyChanges(database.profilesDao.edit(newProfile))),
     );
   }
 
@@ -390,7 +382,7 @@ class ClashProviders extends _$ClashProviders
     return optimisticAsync(
       next,
       () => ref.read(profilesProvider.notifier).rewriteCustom(
-        () => database.save('clash_providers', [provider], followReferences: true),
+        () => database.clashProvidersDao.edit(provider),
       ),
     );
   }
@@ -677,11 +669,9 @@ class ProxyGroups extends _$ProxyGroups
       );
       next.add(nextProxyGroup);
     }
-    Future<ProfileChanges> write() => database.save(
-      'proxy_groups',
-      [nextProxyGroup.copyWith(profileId: profileId)],
+    Future<ProfileChanges> write() => database.proxyGroupsDao.edit(
+      nextProxyGroup.copyWith(profileId: profileId),
       icon: icon,
-      followReferences: true,
     );
 
     optimistic(
@@ -795,7 +785,7 @@ class CustomProxies extends _$CustomProxies
     optimistic(
       next,
       () => ref.read(profilesProvider.notifier).rewriteCustom(
-        () => database.save('custom_proxies', [nextProxy], followReferences: true),
+        () => database.customProxiesDao.edit(nextProxy),
       ),
     );
   }

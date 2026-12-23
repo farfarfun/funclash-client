@@ -240,7 +240,7 @@ void main() {
       );
       expect(await database.proxyGroupsDao.count(profile.id).getSingle(), 2);
 
-      await database.save('proxy_groups', [], rename: {
+      await database.renameReferences({
         'kind': 'groups', 'old': 'Primary', 'new': 'Renamed', 'ids': [profile.id],
       });
       final renamed = await database.proxyGroupsDao.query(profile.id).get();
@@ -552,13 +552,13 @@ void main() {
       );
     }
 
-    await database.save('profiles', [], rename: {
+    await database.renameReferences({
       'kind': 'providers', 'old': 'Kept', 'new': newName, 'ids': [],
     });
-    await database.save('profiles', [], rename: {
+    await database.renameReferences({
       'kind': 'providers', 'old': oldName, 'new': newName, 'ids': [1],
     });
-    await database.save('clash_providers', [], rename: {
+    await database.renameReferences({
       'kind': 'sets', 'old': oldName, 'new': newName, 'ids': [1],
     });
 
@@ -603,7 +603,7 @@ void main() {
         isEmpty,
       );
 
-      await database.save('clash_providers', [], rename: {
+      await database.renameReferences({
       'kind': 'sets', 'old': 'Ads', 'new': 'Ad block', 'ids': [1],
     });
 

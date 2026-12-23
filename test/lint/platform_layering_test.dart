@@ -196,7 +196,8 @@ void main() {
       for (final file in _dartFilesIn(root)) {
         final source = file.readAsStringSync();
         final path = p.relative(file.path, from: root);
-        if (RegExp(r'Panel(File|Config|Event)Bridge|PanelFileClient|PanelChannel\.(fs|config)\b|linkedPanelConfig').hasMatch(source) ||
+        if (RegExp(r"""['"](table|followReferences|proxy_groups|proxy_dialers|disabled_rules|custom_proxies|clash_providers|icon_sets|icon_records)['"]""").hasMatch(source) ||
+            RegExp(r'Panel(File|Config|Event)Bridge|PanelFileClient|PanelChannel\.(fs|config)\b|linkedPanelConfig').hasMatch(source) ||
             (path.startsWith('remote/') && RegExp(r'writeConfig\(|configProvider|safeWritePath|safeDeletePath|readPathAs').hasMatch(source)) ||
             (RegExp(r'^(views|pages|widgets)/').hasMatch(path) &&
                 RegExp(r'package:rust_api/|/core/service\.dart|\bCoreMethod\.').hasMatch(source))) {
