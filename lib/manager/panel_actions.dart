@@ -1,6 +1,8 @@
 part of 'app_manager.dart';
 
 Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
+  'supportsAddedRules': true,
+  'supportsDnsOverrides': true,
   'mode': read(patchClashConfigProvider).mode.name,
   'active': read(currentProfileIdProvider)?.toString(),
   'startedAt': read(setupActionProvider.notifier).startTime?.millisecondsSinceEpoch,
@@ -44,6 +46,17 @@ Future<bool> _changeMode(
   return true;
 }
 
+Future<bool> _editPolicy(
+  ProviderReader read, String method, Object? data, bool Function()? authorized,
+) async {
+  final profiles = read(profilesProvider.notifier);
+  await profiles.pendingWrites;
+  final reload = await database.editSubscriptionPolicy(method, data, authorized);
+  await profiles.reload();
+  if (reload) read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+  return true;
+}
+
 Future<Object?> _activity(ProviderReader read, String view) async {
   final rows = switch (view) {
     'live' => (await read(coreHandlerProvider).getConnections()).take(200),
@@ -81,6 +94,10 @@ Future<Object?> handlePanelHostAction(
     ('panel.setMode', final String value)
         when panelDecision('mode', {'mode': value}) != null =>
       await _changeMode(read, value, authorized),
+    ('panel.getDnsOverrides' || 'panel.getAddedRules', final String id) =>
+      await database.readSubscriptionPolicy(method, id),
+    ('panel.setDnsOverrides' || 'panel.setAddedRules', final Map data) =>
+      await _editPolicy(read, method, data, authorized),
     ('panel.activity', final String view) => await _activity(read, view),
     ('panel.delays', {'profileId': final String id, 'nodes': final List names})
         when id == read(currentProfileProvider)?.id.toString() &&

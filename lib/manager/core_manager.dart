@@ -10,7 +10,6 @@ import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/providers/core.dart';
 import 'package:funclash/providers/route_state.dart';
-import 'package:funclash/providers/state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

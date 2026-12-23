@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 538740d0950111a11ccdf9115ae86c4805d39222
+          ref: 105079e53c138365d6ab07a8bcd5b028528b739c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 538740d0950111a11ccdf9115ae86c4805d39222
+          ref: 105079e53c138365d6ab07a8bcd5b028528b739c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -165,7 +165,6 @@ jobs:
           path: client/docs/snapshots/*.png
           if-no-files-found: error
       - name: Exercise Android service intent arbitration
-        if: ${{ !cancelled() }}
         run: |
           install -Dm644 .github/gradle/central.gradle "$HOME/.gradle/init.d/central.gradle"
           flutter build apk --config-only --debug

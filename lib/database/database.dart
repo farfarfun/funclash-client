@@ -170,6 +170,20 @@ class Database {
     await store.request(request: encoded);
   });
 
+  Future<Object?> readSubscriptionPolicy(String method, String id) async =>
+      jsonDecode(await _read({
+        'op': 'readSubscriptionPolicy', 'method': method, 'data': id,
+      }));
+
+  Future<bool> editSubscriptionPolicy(
+    String method, Object? data, bool Function()? authorized,
+  ) async {
+    final result = await _write({
+      'op': 'editSubscriptionPolicy', 'method': method, 'data': data,
+    }, large: true, authorized: authorized);
+    return result['reload'] == true;
+  }
+
   Future<Map<String, dynamic>?> previewCustom(
     int id, Uint8List bytes, Map<String, Object> capabilities,
   ) async => jsonDecode(await _read({

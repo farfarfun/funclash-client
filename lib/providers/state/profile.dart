@@ -52,7 +52,7 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
     'type': profileType.name,
     'extension': extendType.name,
   }) as Map;
-  final overrides = plan['custom'] == true
+  var overrides = plan['custom'] == true
       ? profile?.overrides ?? const ProfileOverrides()
       : ref.watch(
           patchClashConfigProvider.select(
@@ -64,6 +64,12 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
             ),
           ),
         );
+  if (plan['rules'] == true && profile != null &&
+      profile.overrides.dnsOverrideKeys.isNotEmpty) {
+    overrides = ProfileOverrides.fromJson(lifecycleDecision('profileDns', {
+      'global': overrides, 'local': profile.overrides,
+    }) as Map<String, dynamic>);
+  }
   final allProfileProviders = ref.watch(profileProvidersProvider);
   List<ProxyGroup> proxyGroups = [];
   List<Rule> rules = [];

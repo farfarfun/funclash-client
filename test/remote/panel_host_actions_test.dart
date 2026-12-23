@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/core/method.dart';
+import 'package:funclash/database/database.dart';
 import 'package:funclash/manager/app_manager.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
@@ -15,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_profiles.dart';
+import '../helpers/store_fixture.dart';
 
 class _Setup extends SetupAction {
   final listenerCalls = <bool>[];
@@ -118,6 +120,33 @@ void main() {
       expect(container.read(currentProfileIdProvider), id);
     },
   );
+
+  test('an editor cannot overwrite a newer policy or commit after revocation', () async {
+    database = storeFixture();
+    await database.profilesDao.put(Profile.normal(id: 12, url: 'https://example.org'));
+    Future<Object?> policy(String method, Object data, {bool Function()? authorized}) =>
+        handlePanelHostAction(container.read, method, data, authorized: authorized);
+    final before = await policy('panel.getAddedRules', '12') as Map;
+    final edit = {
+      'profileId': '12',
+      'revision': before['revision'],
+      'rules': ['DOMAIN,example.org,DIRECT'],
+    };
+    final ready = Completer<void>();
+    var linked = true;
+    final gate = database.holdWrites(ready.future);
+    final pending = policy('panel.setAddedRules', edit, authorized: () => linked);
+    linked = false;
+    ready.complete();
+    await gate;
+    await expectLater(pending, throwsStateError);
+    expect(await policy('panel.getAddedRules', '12'), before);
+    await policy('panel.setAddedRules', edit);
+    await expectLater(policy('panel.setAddedRules', edit), throwsException);
+    final after = await policy('panel.getAddedRules', '12') as Map;
+    expect(after['rules'], edit['rules']);
+    expect(after['revision'], isNot(before['revision']));
+  });
 
   test('two panels share samples and release demand on disconnect', () async {
     final second = PanelCoreClient();
