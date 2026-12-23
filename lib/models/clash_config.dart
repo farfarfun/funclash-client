@@ -1409,10 +1409,8 @@ Object? _rules(Map<String, Object?> args) => jsonDecode(
   profileDecision(request: jsonEncode({'op': 'rules', ...args})),
 );
 
-final _types = [for (final action in RuleAction.values) action.value];
-
 List<Map<String, dynamic>> _parseRules(List<dynamic> lines) =>
-    (_rules({'action': 'parse', 'types': _types, 'lines': lines}) as List)
+    (_rules({'action': 'parse', 'lines': lines}) as List)
         .cast<Map<String, dynamic>>();
 
 String encodeRuleList(Iterable<Rule> rules) => _rules({
@@ -1428,7 +1426,6 @@ List<({int line, Rule rule})> decodeRuleList(
   final result = _rules({
     'action': 'decode',
     'text': content,
-    'types': _types,
     'previous': previous.toList(),
   }) as Map;
   if (result['error'] case final int line) throw RuleLineException(line);

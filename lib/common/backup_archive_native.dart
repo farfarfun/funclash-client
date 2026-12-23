@@ -8,6 +8,7 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/migration.dart';
 import 'package:funclash/database/database.dart';
+import 'package:funclash/database/executor_native.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
@@ -68,6 +69,7 @@ Future<void> writeBackupArchive({
   required String databaseSnapshotPath,
   required String homeDirPath,
 }) async {
+  await prepareDatabase(databaseSnapshotPath);
   final snapshot = Database(NativeDatabase(File(databaseSnapshotPath)));
   final Map<String, bool> requiredFiles;
   try {
@@ -141,6 +143,7 @@ Future<MigrationData> readBackupArchive({
     if (schemaVersion > database.schemaVersion) {
       throw const BackupException(BackupFailure.newerVersion);
     }
+    await prepareDatabase(databaseFile.path);
     final results = await Future.wait([
       database.profilesDao.query().get(),
       database.scriptsDao.query().get(),

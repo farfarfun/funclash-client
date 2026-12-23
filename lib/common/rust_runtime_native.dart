@@ -4,6 +4,7 @@ import 'package:rust_api/rust_api.dart';
 export 'package:rust_api/rust_api.dart'
     show
         PreparedProfile,
+        LocalStore,
         SubscriptionUpdates,
         ProxyPicks,
         profileDecision,

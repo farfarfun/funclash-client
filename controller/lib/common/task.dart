@@ -28,7 +28,6 @@ Future<List<Rule>> parseRules(List<String> lines, {bool stored = false}) async {
     'op': 'rules',
     'action': 'parse',
     'lines': lines,
-    'types': [for (final action in RuleAction.values) action.value],
   }));
   final items = (jsonDecode(response) as List).cast<Map<String, dynamic>>();
   return [

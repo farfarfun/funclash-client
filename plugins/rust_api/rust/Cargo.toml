@@ -9,6 +9,7 @@ crate-type = ["cdylib", "staticlib"]
 
 [dependencies]
 funclash-profile = { path = "../../../../funclash-api/profile", features = ["script"] }
+funclash-storage = { path = "../../../../funclash-api/storage" }
 flutter_rust_bridge = "=2.13.0"
 ropey = { version = "1.6.1", default-features = false, features = ["simd"] }
 

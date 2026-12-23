@@ -1,3 +1,6 @@
+import 'dart:io' show Directory;
+
+import 'package:funclash/database/executor_native.dart' show prepareDatabase;
 import 'package:drift/native.dart';
 import 'package:funclash/database/database.dart' as fl;
 import 'package:funclash/enum/enum.dart';
@@ -9,10 +12,6 @@ import 'package:sqlite3/sqlite3.dart';
 /// Rebuilds [raw] into the shape schema version 1 left behind: no
 /// `proxy_groups`, no `icon_records`, and a `rules` table that still stores the
 /// whole rule in one `value` column.
-///
-/// Drift creates the current schema outright on a fresh database, so walking a
-/// real database back to v1 and reopening it is the only way to run the real
-/// `onUpgrade` against a real SQLite file.
 void _downgradeToV1(Database raw) {
   _downgradeToV2(raw);
   raw.execute('DROP TABLE IF EXISTS proxy_groups');
@@ -249,9 +248,13 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Database raw;
+  late Directory dir;
+  late String path;
 
   setUp(() async {
-    raw = sqlite3.openInMemory();
+    dir = await Directory.systemTemp.createTemp('funclash-upgrade-');
+    path = '${dir.path}/database.sqlite';
+    raw = sqlite3.open(path);
     final seed = fl.Database(
       NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
     );
@@ -259,9 +262,18 @@ void main() {
     await seed.close();
   });
 
-  tearDown(() => raw.close());
+  tearDown(() async {
+    raw.close();
+    await dir.delete(recursive: true);
+  });
 
   Future<fl.Database> openAndMigrate() async {
+    raw.close();
+    try {
+      await prepareDatabase(path);
+    } finally {
+      raw = sqlite3.open(path);
+    }
     final database = fl.Database(
       NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
     );
