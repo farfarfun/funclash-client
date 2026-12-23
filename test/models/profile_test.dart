@@ -3,7 +3,10 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:test/test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
+  setUpAll(initEditorNative);
   group('SubscriptionInfo', () {
     test('parses subscription-userinfo header values', () {
       final info = SubscriptionInfo.formHString(

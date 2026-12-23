@@ -57,7 +57,7 @@ class _ClashProvidersViewState extends ConsumerState<ClashProvidersView> {
     return uniqueLabelFor(
       name,
       fallback: context.appLocalizations.ruleProviders,
-      taken: (reserved ?? _reservedLabels()).contains,
+      taken: reserved ?? _reservedLabels(),
     );
   }
 

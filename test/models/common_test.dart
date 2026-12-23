@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/reference_selection.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
+  setUpAll(initEditorNative);
   group('readFileInfo', () {
     test('carries what the file system reports for a path', () async {
       final root = Directory.systemTemp.createTempSync('file_info_test');

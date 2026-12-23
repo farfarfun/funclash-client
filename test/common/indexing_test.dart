@@ -1,7 +1,10 @@
 import 'package:funclash/common/indexing.dart';
 import 'package:test/test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
+  setUpAll(initEditorNative);
   final indexing = Indexing();
 
   group('generateKeyBetween', () {

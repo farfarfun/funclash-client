@@ -106,8 +106,7 @@ extension ProfilesExt on List<Profile> {
       label: uniqueLabelFor(
         profile.label,
         fallback: profile.defaultLabel,
-        taken: (label) =>
-            any((item) => item.label == label && item.id != profile.id),
+        taken: [for (final item in this) if (item.id != profile.id) item.label],
       ),
     );
   }

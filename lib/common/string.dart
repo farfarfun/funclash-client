@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 
 import 'dart:math';
@@ -168,28 +169,17 @@ Uri? _parseWithBareAtInUserInfo(String url) {
   );
 }
 
-final _labelCounter = RegExp(r'\((\d{1,9})\)$');
-
 String uniqueLabelFor(
   String name, {
   required String fallback,
-  required bool Function(String label) taken,
-}) {
-  const maxLength = TextInputLimits.name;
-  final label = name.trim().takeFirstValid([fallback]).take(maxLength).trim();
-  if (!taken(label)) {
-    return label;
-  }
-  final counter = _labelCounter.firstMatch(label);
-  final stem = counter == null ? label : label.substring(0, counter.start);
-  for (var index = int.parse(counter?[1] ?? '0') + 1; ; index++) {
-    final suffix = '($index)';
-    final candidate = stem.take(maxLength - suffix.length) + suffix;
-    if (!taken(candidate)) {
-      return candidate;
-    }
-  }
-}
+  required Iterable<String> taken,
+}) => jsonDecode(profileDecision(request: jsonEncode({
+  'op': 'label',
+  'name': name,
+  'fallback': fallback,
+  'limit': TextInputLimits.name,
+  'taken': taken.toList(),
+}))) as String;
 
 extension StringNullExt on String? {
   String takeFirstValid(List<String?> others, {String defaultValue = ''}) {

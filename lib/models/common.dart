@@ -597,7 +597,7 @@ extension ScriptsExt on List<Script> {
     return uniqueLabelFor(
       name,
       fallback: fallback,
-      taken: (label) => hasLabel(label),
+      taken: map((script) => script.label),
     );
   }
 }

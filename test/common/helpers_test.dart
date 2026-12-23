@@ -3,7 +3,10 @@ import 'package:funclash/enum/enum.dart';
 import 'package:flutter/widgets.dart';
 import 'package:test/test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
+  setUpAll(initEditorNative);
   group('getDateStringLast2', () {
     test('pads single digit', () {
       expect(getDateStringLast2(5), '05');
@@ -68,7 +71,7 @@ void main() {
 
   group('uniqueLabelFor', () {
     String unique(String name, Set<String> taken) =>
-        uniqueLabelFor(name, fallback: 'Fallback', taken: taken.contains);
+        uniqueLabelFor(name, fallback: 'Fallback', taken: taken);
 
     test('keeps a free label', () {
       expect(unique('foo', {}), 'foo');
