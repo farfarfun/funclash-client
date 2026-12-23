@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/core/method.dart';
 
-import 'panel_version.dart';
-
 export 'panel_version.dart' show panelProtocolVersion;
 
 const panelHandshakeTimeout = Duration(seconds: 10);

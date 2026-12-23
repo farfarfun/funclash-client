@@ -1,4 +1,3 @@
-import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,6 +6,8 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/remote/panel_config_bridge.dart';
 import 'package:funclash/remote/panel_protocol.dart';
 import 'package:funclash/remote/panel_session.dart';
+
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 const _token = 'EJ4nVwqkqUJb4v0Wn0kcBp2ZptMXAOO8gN1MbcG2Mcc';
 

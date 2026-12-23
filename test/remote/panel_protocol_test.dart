@@ -1,9 +1,10 @@
-import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/core/method.dart';
 import 'package:funclash/remote/panel_protocol.dart';
+
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 const _token = 'EJ4nVwqkqUJb4v0Wn0kcBp2ZptMXAOO8gN1MbcG2Mcc';
 

@@ -149,3 +149,21 @@ impl ProxyPicks {
         self.inner.settle(&group, token, accepted, &displayed)
     }
 }
+
+#[frb(opaque)]
+#[derive(Default)]
+pub struct RunIntents {
+    inner: funclash_profile::lifecycle::Intents,
+}
+
+impl RunIntents {
+    #[frb(sync)]
+    pub fn create() -> Self {
+        Self::default()
+    }
+
+    #[frb(sync)]
+    pub fn step(&mut self, request: String) -> Result<String, String> {
+        self.inner.step(&request)
+    }
+}
