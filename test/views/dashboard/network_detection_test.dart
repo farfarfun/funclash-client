@@ -31,6 +31,7 @@ const _ip = '203.0.113.9';
 const _residential = IpQuality(
   ip: _ip,
   source: IpQualitySource.ipLocate,
+  level: IpQualityLevel.good,
   type: IpType.residential,
   organization: 'Example Broadband',
   asn: 64500,

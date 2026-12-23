@@ -304,6 +304,7 @@ void main() {
   const quality = IpQuality(
     ip: '203.0.113.7',
     source: IpQualitySource.ipApiIs,
+    level: IpQualityLevel.good,
     type: IpType.residential,
     organization: 'Example Broadband',
     asn: 64500,
@@ -467,6 +468,7 @@ void main() {
         ipQuality: const IpQuality(
           ip: '203.0.113.7',
           source: IpQualitySource.ipApiIs,
+          level: IpQualityLevel.risky,
           type: IpType.hosting,
           isAbuser: true,
         ),

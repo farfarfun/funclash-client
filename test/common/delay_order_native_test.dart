@@ -47,7 +47,7 @@ void main() {
       );
       final unsorted = await buildGroups(
         state.copyWith(sortType: ProxiesSortType.none),
-        planGroups,
+        invokeApi,
       );
       expect(unsorted, hasLength(3));
       expect(unsorted[0].all.map((p) => p.name), ['Nested', ...names]);
@@ -62,7 +62,7 @@ void main() {
       final samples = <int>[];
       for (var round = 0; round < 5; round++) {
         final watch = Stopwatch()..start();
-        final native = await buildGroups(state, planGroups);
+        final native = await buildGroups(state, invokeApi);
         samples.add(watch.elapsedMicroseconds);
         expect(native, expected);
       }

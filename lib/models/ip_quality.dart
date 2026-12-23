@@ -2,6 +2,7 @@ import 'package:funclash/enum/enum.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'generated/ip_quality.freezed.dart';
+part 'generated/ip_quality.g.dart';
 
 @freezed
 abstract class IpQuality with _$IpQuality {
@@ -9,6 +10,7 @@ abstract class IpQuality with _$IpQuality {
     required String ip,
     required IpQualitySource source,
     required IpType type,
+    required IpQualityLevel level,
     String? organization,
     int? asn,
     @Default(false) bool isProxy,
@@ -16,18 +18,7 @@ abstract class IpQuality with _$IpQuality {
     @Default(false) bool isTor,
     @Default(false) bool isAbuser,
   }) = _IpQuality;
-}
 
-extension IpQualityExt on IpQuality {
-  IpQualityLevel get level {
-    if (isTor || isAbuser) {
-      return IpQualityLevel.risky;
-    }
-    return switch (type) {
-      IpType.residential ||
-      IpType.mobile ||
-      IpType.business => IpQualityLevel.good,
-      IpType.hosting => IpQualityLevel.normal,
-    };
-  }
+  factory IpQuality.fromJson(Map<String, dynamic> json) =>
+      _$IpQualityFromJson(json);
 }

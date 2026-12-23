@@ -1,4 +1,4 @@
-import 'package:funclash_controller/common/group_worker_native.dart' as controller;
+import 'package:funclash_controller/common/api_worker_native.dart' as controller;
 import 'package:rust_api/rust_api.dart';
 
 export 'package:rust_api/rust_api.dart'
@@ -14,12 +14,12 @@ export 'package:rust_api/rust_api.dart'
 
 Future<void> initRustRuntime() async {
   await RustLib.init();
-  controller.planGroups = planGroups;
+  controller.invokeApi = invokeApi;
 }
 
-Future<String> planGroups(String request) async {
+Future<String> invokeApi(String request) async {
   if (!isRustRuntimeReady) await initRustRuntime();
-  return planProxyGroups(request: request);
+  return processProfileRequest(request: request);
 }
 
 bool get isRustRuntimeReady => isRustLibInitialized;

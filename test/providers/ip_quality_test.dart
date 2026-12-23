@@ -9,6 +9,8 @@ import 'package:funclash/providers/ip_quality.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:riverpod/riverpod.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 const _ip = '203.0.113.9';
 const _cooldown = Duration(milliseconds: 200);
 
@@ -41,6 +43,7 @@ class _Adapter implements HttpClientAdapter {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   late HttpClientAdapter originalAdapter;
 
   setUp(() {

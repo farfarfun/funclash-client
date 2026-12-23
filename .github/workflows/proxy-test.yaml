@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 2f0b16662dcd9150b94f61529f3b1b67db8fa745
+          ref: 252cf00a1e42c77506b9ee0574103f250668b4bd
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 2f0b16662dcd9150b94f61529f3b1b67db8fa745
+          ref: 252cf00a1e42c77506b9ee0574103f250668b4bd
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -135,6 +135,7 @@ jobs:
             test/providers/{state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/features/tracker_speed_ranker_test.dart test/views/connections_test.dart \
             test/common/{compute,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
+            test/{common,models,providers}/ip_quality_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/remote test/l10n test/lint/{dynamic_message_key,superellipse_corners,platform_layering}_test.dart \
             test/common/{delay_order_native,profile_native,path,task_sniffer_override,task_ntp_override,task_tun_override,network,dav_client,webdav,search,task_pool,task,request,backup_task,task_dns_override,delay}_test.dart \

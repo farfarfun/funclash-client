@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-typedef GroupPlanner = Future<String> Function(String request);
+import 'api_call.dart';
 
 Future<List<G>> orderedGroups<G, P>({
-  required GroupPlanner plan,
+  required ApiCall plan,
   required Map<String, dynamic> proxies,
   required List<String> all,
   required String sort,
@@ -15,6 +15,7 @@ Future<List<G>> orderedGroups<G, P>({
 }) async {
   if (proxies.isEmpty) return [];
   final request = jsonEncode({
+    'op': 'groups',
     'all': all,
     'proxies': proxies,
     'sort': sort,

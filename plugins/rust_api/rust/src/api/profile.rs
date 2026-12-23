@@ -58,8 +58,8 @@ pub fn plan_proxy_import(bytes: Vec<u8>, request: String) -> Option<String> {
 }
 
 #[frb]
-pub fn plan_proxy_groups(request: String) -> Result<String, String> {
-    profile::group_order(&request).ok_or_else(|| "invalid group data".to_owned())
+pub fn process_profile_request(request: String) -> Result<String, String> {
+    funclash_profile::process_request(&request).ok_or_else(|| "invalid API request".to_owned())
 }
 
 #[frb(opaque)]

@@ -4,14 +4,15 @@ import 'dart:convert';
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
+import 'package:funclash_controller/common/api_call.dart';
 import 'package:funclash_controller/common/group_order.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
-import 'group_worker_native.dart'
-    if (dart.library.js_interop) 'group_worker_web.dart';
+import 'api_worker_native.dart'
+    if (dart.library.js_interop) 'api_worker_web.dart';
 
 Future<T> decodeJSONTask<T>(String data) async {
   return compute<String, T>(_decodeJSON, data);
@@ -54,10 +55,10 @@ Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
 }
 
 Future<IndexedGroups> indexedGroupsTask(ComputeGroupsState data) =>
-    compute(_indexGroups, (data, planGroups));
+    compute(_indexGroups, (data, invokeApi));
 
 Future<IndexedGroups> _indexGroups(
-  (ComputeGroupsState, GroupPlanner) input,
+  (ComputeGroupsState, ApiCall) input,
 ) async {
   final (state, plan) = input;
   final groups = await buildGroups(state, plan);
@@ -93,7 +94,7 @@ final class IndexedGroups {
 }
 
 @visibleForTesting
-Future<List<Group>> buildGroups(ComputeGroupsState state, GroupPlanner plan) =>
+Future<List<Group>> buildGroups(ComputeGroupsState state, ApiCall plan) =>
     orderedGroups<Group, Proxy>(
       plan: plan,
       all: state.proxiesData.all,

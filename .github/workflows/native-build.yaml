@@ -299,6 +299,7 @@ jobs:
             test/tool/packaging_config_test.dart \
             test/features/tracker_speed_ranker_test.dart test/views/connections_test.dart \
             test/common/{compute,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
+            test/{common,models,providers}/ip_quality_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/{task_dns_override,search,network,task,task_pool}_test.dart test/widgets/proxy_card_focus_test.dart \

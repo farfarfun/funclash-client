@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart' show ZipDecoder;
 import 'package:funclash/common/common.dart';
-import 'package:funclash/common/rust_runtime.dart' show planGroups;
+import 'package:funclash/common/rust_runtime.dart' show invokeApi;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -186,8 +186,8 @@ void main() {
       defaultTestUrl: '',
     );
 
-    await buildGroups(state, planGroups);
-    await buildGroups(state, planGroups);
+    await buildGroups(state, invokeApi);
+    await buildGroups(state, invokeApi);
 
     expect(proxies['Selector']['all'], ['Beta']);
   });

@@ -51,7 +51,7 @@ with ZipFile(BytesIO(package)) as archive:
         assert not vpn.get('exported', False)
     else:
         assert not extensions
-    for file in ('index.html', 'LICENSE', 'main.dart.js', 'canvaskit/canvaskit.wasm', 'funclash-api.wasm', 'groups.js'):
+    for file in ('index.html', 'LICENSE', 'main.dart.js', 'canvaskit/canvaskit.wasm', 'funclash-api.wasm', 'funclash-worker.js'):
         assert archive.getinfo('resources/rawfile/panel/' + file).file_size > 0
     native = {n for n in archive.namelist() if n.endswith('.so')}
     expected = {'libs/arm64-v8a/libfunclash.so', 'libs/arm64-v8a/libfunclash_api.so'}
@@ -64,7 +64,7 @@ with ZipFile(BytesIO(package)) as archive:
     blocked = ('.c', '.h', '.cpp', '.cs', '.java', '.rs', '.py', '.go', '.ets', '.ts', '.dart',
                '.p12', '.p7b', '.key', '.map', '.symbols', '.debug')
     panel = 'resources/rawfile/panel/'
-    scripts = {'groups.js', 'main.dart.js', 'flutter.js', 'flutter_bootstrap.js', 'flutter_service_worker.js',
+    scripts = {'funclash-worker.js', 'main.dart.js', 'flutter.js', 'flutter_bootstrap.js', 'flutter_service_worker.js',
                'canvaskit/canvaskit.js', 'canvaskit/chromium/canvaskit.js',
                'canvaskit/webparagraph/canvaskit.js', 'canvaskit/skwasm.js',
                'canvaskit/skwasm_heavy.js', 'canvaskit/wimp.js'}

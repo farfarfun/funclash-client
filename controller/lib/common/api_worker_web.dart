@@ -23,13 +23,13 @@ void _stop(_Worker worker) {
   _worker = null;
   worker.terminate();
   for (final call in _waiting.values) {
-    call.completeError(StateError('Group worker unavailable'));
+    call.completeError(StateError('API worker unavailable'));
   }
   _waiting.clear();
 }
 
 _Worker _start() {
-  final worker = _Worker('groups.js');
+  final worker = _Worker('funclash-worker.js');
   worker.onmessage = ((JSObject event) {
     final data = _Reply._(event).data.toDart;
     final call = _waiting.remove((data[0] as JSNumber).toDartInt);
@@ -38,14 +38,14 @@ _Worker _start() {
     if (result.isA<JSString>()) {
       call.complete((result as JSString).toDart);
     } else {
-      call.completeError(const FormatException('Invalid group data'));
+      call.completeError(const FormatException('Invalid API response'));
     }
   }).toJS;
   worker.onerror = ((JSAny _) => _stop(worker)).toJS;
   return worker;
 }
 
-Future<String> planGroups(String request) {
+Future<String> invokeApi(String request) {
   final worker = _worker ??= _start();
   final id = ++_sequence;
   final call = Completer<String>();
@@ -57,6 +57,6 @@ Future<String> planGroups(String request) {
   }
   return call.future.timeout(const Duration(seconds: 30), onTimeout: () {
     _stop(worker);
-    throw TimeoutException('Group worker timed out');
+    throw TimeoutException('API worker timed out');
   });
 }

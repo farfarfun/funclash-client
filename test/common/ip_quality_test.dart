@@ -8,6 +8,8 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 const _ip = '203.0.113.9';
 
 const _hosts = {
@@ -92,6 +94,7 @@ class _Adapter implements HttpClientAdapter {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   final samples = <IpQualitySource, (Object, IpQuality)>{
     IpQualitySource.identMe: (
       {
@@ -104,6 +107,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.identMe,
+        level: IpQualityLevel.good,
         type: IpType.residential,
         organization: 'Example Broadband',
         asn: 64500,
@@ -122,6 +126,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.ipApiCom,
+        level: IpQualityLevel.normal,
         type: IpType.hosting,
         organization: 'Example Cloud',
         asn: 64501,
@@ -144,6 +149,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.ipQuery,
+        level: IpQualityLevel.risky,
         type: IpType.mobile,
         organization: 'Example Mobile',
         asn: 64502,
@@ -166,6 +172,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.ipLocate,
+        level: IpQualityLevel.normal,
         type: IpType.hosting,
         organization: 'Example Leasing',
         asn: 64503,
@@ -192,6 +199,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.proxyCheck,
+        level: IpQualityLevel.good,
         type: IpType.business,
         organization: 'Example Business',
         asn: 64504,
@@ -213,6 +221,7 @@ void main() {
       const IpQuality(
         ip: _ip,
         source: IpQualitySource.ipApiIs,
+        level: IpQualityLevel.risky,
         type: IpType.hosting,
         organization: 'VPS ACE',
         asn: 36352,

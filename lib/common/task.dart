@@ -6,6 +6,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash_controller/common/api_call.dart';
 import 'package:funclash_controller/common/group_order.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
 import 'package:flutter/foundation.dart';
@@ -53,10 +54,10 @@ Future<List<Group>> toGroupsTask(ComputeGroupsState data) async {
 }
 
 Future<IndexedGroups> indexedGroupsTask(ComputeGroupsState data) =>
-    compute(_indexGroups, (data, planGroups));
+    compute(_indexGroups, (data, invokeApi));
 
 Future<IndexedGroups> _indexGroups(
-  (ComputeGroupsState, GroupPlanner) input,
+  (ComputeGroupsState, ApiCall) input,
 ) async {
   final (state, plan) = input;
   final groups = await buildGroups(state, plan);
@@ -92,7 +93,7 @@ final class IndexedGroups {
 }
 
 @visibleForTesting
-Future<List<Group>> buildGroups(ComputeGroupsState state, GroupPlanner plan) =>
+Future<List<Group>> buildGroups(ComputeGroupsState state, ApiCall plan) =>
     orderedGroups<Group, Proxy>(
       plan: plan,
       all: state.proxiesData.all,

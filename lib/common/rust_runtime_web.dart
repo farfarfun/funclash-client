@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-export 'package:funclash_controller/common/group_worker_web.dart' show planGroups;
+export 'package:funclash_controller/common/api_worker_web.dart' show invokeApi;
 
 Future<void> initRustRuntime() async {}
 
