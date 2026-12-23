@@ -6,6 +6,21 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+bool desktopPanelAllows({required String method}) =>
+    RustLib.instance.api.crateApiProfileDesktopPanelAllows(method: method);
+
+bool acceptsPanelTarget({
+  required String method,
+  required String id,
+  String? active,
+  required List<String> profiles,
+}) => RustLib.instance.api.crateApiProfileAcceptsPanelTarget(
+  method: method,
+  id: id,
+  active: active,
+  profiles: profiles,
+);
+
 Future<Uint8List?> convertSubscription({required String path}) =>
     RustLib.instance.api.crateApiProfileConvertSubscription(path: path);
 
