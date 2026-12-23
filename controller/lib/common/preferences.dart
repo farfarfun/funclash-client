@@ -37,11 +37,6 @@ class Preferences {
     await preferences?.setInt('version', version);
   }
 
-  Future<void> saveShareState(SharedState shareState) async {
-    final preferences = await sharedPreferencesCompleter.future;
-    await preferences?.setString('sharedState', json.encode(shareState));
-  }
-
   Future<Map<String, Object?>?> getConfigMap() async {
     try {
       final preferences = await sharedPreferencesCompleter.future;

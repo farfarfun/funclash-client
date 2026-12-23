@@ -1,6 +1,5 @@
 import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/common/common.dart';
-import 'package:funclash_controller/core/core.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/models/models.dart';
@@ -73,7 +72,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
 
   List<Widget> _buildActions(bool isEdit) {
     return [
-      if (!isEdit && (coreLib == null || devices.active?.online != true))
+      if (!isEdit && (!system.isAndroid || devices.active?.online != true))
         const CoreStatusButton(),
       if (!isEdit)
         IconButton(

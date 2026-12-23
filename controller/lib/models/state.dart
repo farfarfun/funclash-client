@@ -11,7 +11,6 @@ import 'core.dart';
 import 'profile.dart';
 
 part 'generated/state.freezed.dart';
-part 'generated/state.g.dart';
 
 @freezed
 abstract class SelectValue<T> with _$SelectValue<T> {
@@ -290,29 +289,6 @@ abstract class SelectedProxyState with _$SelectedProxyState {
     @Default(false) bool group,
     String? testUrl,
   }) = _SelectedProxyState;
-}
-
-@freezed
-abstract class SharedState with _$SharedState {
-  const factory SharedState({
-    SetupParams? setupParams,
-    VpnOptions? vpnOptions,
-    required String stopTip,
-    required String startTip,
-    required String localNetworkTip,
-    required String currentProfileName,
-    required String stopText,
-    required bool onlyStatisticsProxy,
-    @Default(true) bool showStopAction,
-    required bool crashlytics,
-  }) = _SharedState;
-
-  factory SharedState.fromJson(Map<String, Object?> json) =>
-      _$SharedStateFromJson(json);
-}
-
-extension SharedStateExt on SharedState {
-  SharedState get needSyncSharedState => copyWith(setupParams: null);
 }
 
 @freezed
