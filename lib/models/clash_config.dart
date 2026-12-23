@@ -767,8 +767,8 @@ extension CustomProfileDataExt on CustomProfileData {
       'proxies': proxies.toList(),
     }))) as Map;
     return _directories[this] = (
-      named: Set<String>.unmodifiable(result['named']),
-      targets: Set<String>.unmodifiable(result['targets']),
+      named: Set<String>.unmodifiable((result['named'] as List).cast<String>()),
+      targets: Set<String>.unmodifiable((result['targets'] as List).cast<String>()),
     );
   }
 
