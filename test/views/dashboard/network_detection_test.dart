@@ -132,7 +132,10 @@ void main() {
 
   testWidgets('shows a risky address in the error color', (tester) async {
     await tester.pumpWidget(
-      _app((_, _) async => _residential.copyWith(isTor: true)),
+      _app((_, _) async => _residential.copyWith(
+        isTor: true,
+        level: IpQualityLevel.risky,
+      )),
     );
     await tester.pump();
 
