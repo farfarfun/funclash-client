@@ -9,6 +9,9 @@ Future<void> initRustRuntime() async {}
 
 bool get isRustRuntimeReady => false;
 
+String routeDecision({required String request}) =>
+    throw UnsupportedError('native route monitoring requires the host');
+
 bool desktopPanelAllows({required String method}) => false;
 
 bool acceptsPanelTarget({

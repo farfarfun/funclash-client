@@ -24,6 +24,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 import '../helpers/test_profiles.dart';
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
@@ -165,6 +167,7 @@ Future<void> _waitForSetupToSettle(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   late Directory profileSwitchTempDir;
 
   setUpAll(() async {

@@ -7,6 +7,7 @@ export 'package:rust_api/rust_api.dart'
         acceptsPanelTarget,
         desktopPanelAllows,
         prepareProfile,
+        routeDecision,
         allocateProxyNames,
         planProxyImport,
         convertSubscription,

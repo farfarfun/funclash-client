@@ -24,6 +24,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../plugins/code_forge/support.dart' show initEditorNative;
+
 import '../../helpers/test_app.dart';
 
 const _ip = '203.0.113.9';
@@ -117,6 +119,7 @@ ColorScheme _scheme(WidgetTester tester) {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   setUpAll(() => registerFallbackValue(const OutboundIpParams(timeout: 0)));
 
   testWidgets('shows a good address in the success color', (tester) async {

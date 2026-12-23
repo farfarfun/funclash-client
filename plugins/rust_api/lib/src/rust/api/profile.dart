@@ -54,6 +54,9 @@ Future<String?> planProxyImport({
 Future<String> processProfileRequest({required String request}) =>
     RustLib.instance.api.crateApiProfileProcessProfileRequest(request: request);
 
+String routeDecision({required String request}) =>
+    RustLib.instance.api.crateApiProfileRouteDecision(request: request);
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<LogSummary>>
 abstract class LogSummary implements RustOpaqueInterface {
   void append({required List<(String, String)> entries});

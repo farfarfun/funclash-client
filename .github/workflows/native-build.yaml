@@ -300,7 +300,7 @@ jobs:
             test/views/connections_test.dart \
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
-            test/providers/{outbound_ip,service_status}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
+            test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/{task_dns_override,search,network,task,task_pool}_test.dart test/widgets/proxy_card_focus_test.dart \

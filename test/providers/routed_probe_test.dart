@@ -13,6 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
 class _Probe extends Notifier<RoutedProbeState<String, String>>
@@ -58,6 +60,7 @@ ProbeAnswer<String> _ok(List<String> chains) =>
     ProbeAnswer(value: 'ok', coreEpoch: 1, picksVersion: 1, chains: chains);
 
 void main() {
+  setUpAll(initEditorNative);
   ProviderContainer build({RouteState route = _route}) {
     final container = ProviderContainer(
       overrides: [routeTrackerProvider.overrideWithBuild((_, _) => route)],

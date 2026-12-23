@@ -28,6 +28,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../../plugins/code_forge/support.dart' show initEditorNative;
+
 import '../../helpers/glyph_finders.dart';
 import '../../helpers/test_app.dart';
 
@@ -58,6 +60,7 @@ OutboundIpResult _address(String ip, String country) => OutboundIpResult(
 );
 
 void main() {
+  setUpAll(initEditorNative);
   setUpAll(() {
     registerFallbackValue(const ServiceCheckParams(timeout: 0));
     registerFallbackValue(const OutboundIpParams(timeout: 0));

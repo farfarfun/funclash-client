@@ -239,27 +239,34 @@ mixin RoutedProbe<K, V>
     final entries = Map<K, ProbeEntry<V>>.of(state.entries);
     final answer = answers[target] ?? const ProbeAnswer();
     final stamp = _stampOf(answer, route);
-    final fresh = current.isFresh(stamp);
-    final behind = !fresh && current.isBehind(stamp);
-    if (!fresh) {
-      // Stale twice under one route: the Core and host disagree, stop asking.
-      if (_staleUnder[target] != current) {
-        _staleUnder[target] = current;
-        _invalidate(target, entries);
-      } else if (_watchers.containsKey(target)) {
-        entries[target] = ProbeEntry(phase: ProbePhase.failed, stamp: stamp);
-      } else {
-        entries.remove(target);
-      }
-    } else {
+    final value = answer.value;
+    final decision = current.assess(
+      stamp,
+      reply: true,
+      watched: _watchers.containsKey(target),
+      repeated: _staleUnder[target] == current,
+      failed: value == null || isFailure(value),
+    );
+    if (decision.fresh) {
       _staleUnder.remove(target);
-      final value = answer.value;
-      final failed = value == null || isFailure(value);
-      entries[target] = ProbeEntry(
-        phase: failed ? ProbePhase.failed : ProbePhase.fresh,
-        value: value,
-        stamp: stamp,
-      );
+    } else {
+      _staleUnder[target] = current;
+    }
+    switch (decision.action) {
+      case 'restart':
+        _restart(target, entries);
+      case 'forget':
+        entries.remove(target);
+        _staleUnder.remove(target);
+      case 'failed':
+      case 'fresh':
+        entries[target] = ProbeEntry(
+          phase: ProbePhase.values.byName(decision.action),
+          value: decision.fresh ? value : null,
+          stamp: stamp,
+        );
+      default:
+        throw StateError('Unexpected route reply');
     }
     for (final MapEntry(key: other, value: answer) in answers.entries) {
       final value = answer.value;
@@ -267,7 +274,7 @@ mixin RoutedProbe<K, V>
         continue;
       }
       final stamp = _stampOf(answer, route);
-      if (!current.isFresh(stamp)) {
+      if (!current.assess(stamp).fresh) {
         continue;
       }
       _inFlight.remove(other);
@@ -279,7 +286,7 @@ mixin RoutedProbe<K, V>
       );
     }
     state = RoutedProbeState(entries);
-    if (behind) {
+    if (!decision.fresh && decision.behind) {
       ref.read(routeTrackerProvider.notifier).resync();
     }
     if (_due.isNotEmpty) {
@@ -298,32 +305,23 @@ mixin RoutedProbe<K, V>
   void _onRoute(RouteState? previous, RouteState next) {
     _route = next;
     final entries = Map<K, ProbeEntry<V>>.of(state.entries);
-    final resumed = previous != null && next.resumes != previous.resumes;
-    // Picks flip whenever any url-test or fallback group re-picks, often
-    // faster than a probe finishes; restarting on them would never let one
-    // land. An answer's chain tells when it went through a group that moved.
-    final moved =
-        previous != null &&
-        (next.coreEpoch != previous.coreEpoch ||
-            next.hostEpoch != previous.hostEpoch ||
-            next.proxied != previous.proxied);
     for (final MapEntry(key: target, value: entry) in state.entries.entries) {
-      if (_inFlight.containsKey(target)) {
-        if (moved) {
-          _invalidate(target, entries);
-        }
-        continue;
-      }
-      final stamp = entry.stamp;
-      if (stamp == null) {
-        continue;
-      }
-      if (!next.isFresh(stamp)) {
-        _invalidate(target, entries);
-      } else if (resumed &&
-          entry.phase == ProbePhase.failed &&
-          _watchers.containsKey(target)) {
-        _due[target] = (keepValue: false, forced: false, supersede: false);
+      final decision = next.assess(
+        entry.stamp,
+        previous: previous,
+        inFlight: _inFlight.containsKey(target),
+        watched: _watchers.containsKey(target),
+        failed: entry.phase == ProbePhase.failed,
+      );
+      switch (decision.action) {
+        case 'restart':
+          _restart(target, entries);
+        case 'forget':
+          _inFlight.remove(target);
+          _staleUnder.remove(target);
+          entries.remove(target);
+        case 'retry':
+          _due[target] = (keepValue: false, forced: false, supersede: false);
       }
     }
     if (!mapEquals(entries, state.entries)) {
@@ -334,15 +332,8 @@ mixin RoutedProbe<K, V>
     }
   }
 
-  /// A stale entry is asked again while someone watches it and forgotten
-  /// otherwise; either way its old value is never shown.
-  void _invalidate(K target, Map<K, ProbeEntry<V>> entries) {
-    if (_watchers.containsKey(target)) {
-      entries[target] = ProbeEntry(phase: ProbePhase.probing);
-      _due[target] = (keepValue: false, forced: false, supersede: true);
-    } else {
-      _inFlight.remove(target);
-      entries.remove(target);
-    }
+  void _restart(K target, Map<K, ProbeEntry<V>> entries) {
+    entries[target] = ProbeEntry(phase: ProbePhase.probing);
+    _due[target] = (keepValue: false, forced: false, supersede: true);
   }
 }

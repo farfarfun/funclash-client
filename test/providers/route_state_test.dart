@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _MockCore extends Mock implements CoreHandlerInterface {}
 
 class _RunStateReader extends ConsumerStatefulWidget {
@@ -65,53 +67,54 @@ RouteStamp _stamp({
 );
 
 void main() {
+  setUpAll(initEditorNative);
   group('isFresh', () {
     test('holds while every group on the chain still picks the hop below', () {
-      expect(_state.isFresh(_stamp()), isTrue);
+      expect(_state.assess(_stamp()).fresh, isTrue);
     });
 
     test('fails once a group on the chain picks another hop', () {
       final moved = _state.copyWith(picks: {..._picks, 'Nested': 'HK-02'});
-      expect(moved.isFresh(_stamp()), isFalse);
+      expect(moved.assess(_stamp()).fresh, isFalse);
     });
 
     test('ignores a group the chain did not go through', () {
       final moved = _state.copyWith(picks: {..._picks, 'Auto': 'JP-03'});
-      expect(moved.isFresh(_stamp()), isTrue);
+      expect(moved.assess(_stamp()).fresh, isTrue);
     });
 
     test('ignores a group the picks do not name', () {
       final balanced = _state.copyWith(picks: {'Proxy': 'Balance'});
       expect(
-        balanced.isFresh(_stamp(chains: ['HK-01', 'Balance', 'Proxy'])),
+        balanced.assess(_stamp(chains: ['HK-01', 'Balance', 'Proxy'])).fresh,
         isTrue,
       );
     });
 
     test('ties an answer without a chain to the selection version', () {
-      expect(_state.isFresh(_stamp(chains: [])), isTrue);
-      expect(_state.isFresh(_stamp(chains: [], picksVersion: 4)), isFalse);
+      expect(_state.assess(_stamp(chains: [])).fresh, isTrue);
+      expect(_state.assess(_stamp(chains: [], picksVersion: 4)).fresh, isFalse);
     });
 
     test('fails on either epoch', () {
-      expect(_state.isFresh(_stamp(coreEpoch: 4)), isFalse);
-      expect(_state.isFresh(_stamp(hostEpoch: 1)), isFalse);
+      expect(_state.assess(_stamp(coreEpoch: 4)).fresh, isFalse);
+      expect(_state.assess(_stamp(hostEpoch: 1)).fresh, isFalse);
     });
 
     test('fails across the proxy switch', () {
-      expect(_state.isFresh(_stamp(proxied: false)), isFalse);
+      expect(_state.assess(_stamp(proxied: false)).fresh, isFalse);
     });
 
     test('holds nothing fresh before the Core has been read', () {
-      expect(_state.copyWith(synced: false).isFresh(_stamp()), isFalse);
+      expect(_state.copyWith(synced: false).assess(_stamp()).fresh, isFalse);
     });
   });
 
   test('isBehind spots counters the state has not seen', () {
-    expect(_state.isBehind(_stamp()), isFalse);
-    expect(_state.isBehind(_stamp(coreEpoch: 2)), isFalse);
-    expect(_state.isBehind(_stamp(coreEpoch: 4)), isTrue);
-    expect(_state.isBehind(_stamp(picksVersion: 6)), isTrue);
+    expect(_state.assess(_stamp()).behind, isFalse);
+    expect(_state.assess(_stamp(coreEpoch: 2)).behind, isFalse);
+    expect(_state.assess(_stamp(coreEpoch: 4)).behind, isTrue);
+    expect(_state.assess(_stamp(picksVersion: 6)).behind, isTrue);
   });
 
   group('RouteTracker', () {

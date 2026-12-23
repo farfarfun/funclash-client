@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart' show routeDecision;
 import 'package:funclash/core/method.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -60,32 +62,50 @@ class RouteState {
     );
   }
 
-  /// A chain stays fresh while every group on it still picks the hop below
-  /// it; groups the picks do not name, load balancers among them, cannot
-  /// contradict it. An answer with no chain is tied to the selection version
-  /// it was made under instead.
-  bool isFresh(RouteStamp stamp) {
-    if (!synced ||
-        stamp.coreEpoch != coreEpoch ||
-        stamp.hostEpoch != hostEpoch ||
-        stamp.proxied != proxied) {
-      return false;
-    }
-    final chains = stamp.chains;
-    if (chains.isEmpty) {
-      return stamp.picksVersion == picksVersion;
-    }
-    for (var i = chains.length - 1; i >= 1; i--) {
-      final next = picks[chains[i]];
-      if (next != null && next != chains[i - 1]) {
-        return false;
-      }
-    }
-    return true;
-  }
+  Map<String, Object> get _counters => {
+    'core': coreEpoch,
+    'version': picksVersion,
+    'host': hostEpoch,
+    'proxied': proxied,
+    'synced': synced,
+    'resumes': resumes,
+  };
 
-  bool isBehind(RouteStamp stamp) =>
-      stamp.coreEpoch > coreEpoch || stamp.picksVersion > picksVersion;
+  ({bool fresh, bool behind, String action}) assess(
+    RouteStamp? stamp, {
+    RouteState? previous,
+    bool watched = false,
+    bool inFlight = false,
+    bool failed = false,
+    bool repeated = false,
+    bool reply = false,
+  }) {
+    final request = jsonEncode({
+      'route': _counters,
+      'previous': previous?._counters,
+      if (stamp != null) ...{
+        'stamp': {
+          'core': stamp.coreEpoch,
+          'version': stamp.picksVersion,
+          'host': stamp.hostEpoch,
+          'proxied': stamp.proxied,
+        },
+        'chains': stamp.chains,
+        'picks': [for (final name in stamp.chains) picks[name]],
+      },
+      'watched': watched,
+      'inFlight': inFlight,
+      'failed': failed,
+      'repeated': repeated,
+      'reply': reply,
+    });
+    final result = jsonDecode(routeDecision(request: request)) as Map<String, dynamic>;
+    return (
+      fresh: result['fresh'] as bool,
+      behind: result['behind'] as bool,
+      action: result['action'] as String,
+    );
+  }
 
   @override
   bool operator ==(Object other) =>
@@ -153,14 +173,6 @@ class RouteStamp {
 
 @Riverpod(keepAlive: true)
 class RouteTracker extends _$RouteTracker {
-  static const _retryDelays = [
-    Duration(seconds: 1),
-    Duration(seconds: 2),
-    Duration(seconds: 5),
-    Duration(seconds: 10),
-    Duration(seconds: 30),
-  ];
-
   int _watchers = 0;
   int _generation = 0;
   bool _syncing = false;
@@ -294,8 +306,9 @@ class RouteTracker extends _$RouteTracker {
   }
 
   void _retryLater() {
-    final delay = _retryDelays[_failures.clamp(0, _retryDelays.length - 1)];
-    _failures++;
+    final delay = Duration(seconds: int.parse(
+      routeDecision(request: jsonEncode({'failures': _failures++})),
+    ));
     _retry = Timer(delay, () => unawaited(_subscribe()));
   }
 
