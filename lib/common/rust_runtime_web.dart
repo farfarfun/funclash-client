@@ -26,9 +26,6 @@ abstract interface class PreparedProfile {
   void dispose();
 }
 
-Future<String?> parseProfile({required List<int> bytes}) =>
-    throw UnsupportedError('profile parsing requires the native host');
-
 Future<(PreparedProfile, String)> prepareProfile({required String request}) =>
     throw UnsupportedError('profile assembly requires the native host');
 
@@ -39,8 +36,10 @@ Future<List<String>> allocateProxyNames({
   'native name allocation belongs to the desktop host',
 );
 
-Future<String?> planProxyImport({required String request}) =>
-    throw UnsupportedError('native proxy import requires the desktop host');
+Future<String?> planProxyImport({
+  required List<int> bytes,
+  required String request,
+}) => throw UnsupportedError('native proxy import requires the desktop host');
 
 Future<Uint32List?> delayOrder({
   required List<int> delays,

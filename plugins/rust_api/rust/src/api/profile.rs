@@ -12,12 +12,6 @@ pub fn convert_share_links(links: Vec<String>, reserved: Vec<String>) -> Option<
 }
 
 #[frb]
-pub fn parse_profile(bytes: Vec<u8>) -> Option<String> {
-    let text = std::str::from_utf8(&bytes).ok()?;
-    Some(funclash_profile::read_mapping(text).ok()?.to_string())
-}
-
-#[frb]
 pub fn prepare_profile(request: String) -> Result<(PreparedProfile, String), String> {
     funclash_profile::prepare_profile(&request)
         .map(|(profile, digest)| (PreparedProfile { inner: profile }, digest))
@@ -44,8 +38,8 @@ pub fn allocate_proxy_names(names: Vec<String>, reserved: Vec<String>) -> Vec<St
 }
 
 #[frb]
-pub fn plan_proxy_import(request: String) -> Option<String> {
-    profile::plan_import(&request)
+pub fn plan_proxy_import(bytes: Vec<u8>, request: String) -> Option<String> {
+    profile::plan_import(&bytes, &request)
 }
 
 #[frb]
