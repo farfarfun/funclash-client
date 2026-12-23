@@ -24,7 +24,6 @@ dependencies:
   path: ^1.9.1
   shared_preferences: ^2.5.6
   shared_preferences_platform_interface: ^2.4.2
-  stream_channel: ^2.1.4
   window:
     path: plugins/window
   dynamic_color: ^2.1.0
