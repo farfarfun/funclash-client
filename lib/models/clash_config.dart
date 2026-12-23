@@ -105,28 +105,18 @@ abstract class ProxyGroup with _$ProxyGroup {
       _$ProxyGroupFromJson(json);
 }
 
-Object? _edit(String action, Map<String, Object?> args) {
-  final result = jsonDecode(profileDecision(request: jsonEncode({
-    'op': 'editor',
-    'action': action,
-    ...args,
-  }))) as Map;
-  if (result['error'] case final String error) throw FormatException(error);
-  return result['data'];
-}
-
 extension ProxyGroupExt on ProxyGroup {
   Map<String, dynamic> get definition =>
-      _edit('group', {'value': this}) as Map<String, dynamic>;
+      editorRequest('group', {'value': this}) as Map<String, dynamic>;
 
   Map<String, int>? get effectiveUsePosition =>
       (definition['use-position'] as Map?)?.cast<String, int>();
 
   String get definitionYaml =>
-      _edit('group', {'value': this, 'yaml': true}) as String;
+      editorRequest('group', {'value': this, 'yaml': true}) as String;
 
   ProxyGroup withDefinitionYaml(String content) => ProxyGroup.fromJson(
-    _edit('group', {'value': this, 'text': content}) as Map<String, dynamic>,
+    editorRequest('group', {'value': this, 'text': content}) as Map<String, dynamic>,
   );
 }
 
@@ -848,7 +838,7 @@ extension SnifferOverrideExt on Sniffer {
       _overrideJson(toJson(), SnifferOverrideKey.values, keys);
 
   String overrideYaml(Set<SnifferOverrideKey> keys) =>
-      _edit('yaml', {'value': overrideJson(keys)}) as String;
+      editorRequest('yaml', {'value': overrideJson(keys)}) as String;
 
   ({Sniffer sniffer, Set<SnifferOverrideKey> keys}) applyOverrideYaml(
     String content,
@@ -1061,7 +1051,7 @@ extension DnsOverrideExt on Dns {
   }) => _overrideJson(toJson(), DnsOverrideKey.values, keys, keepEmpty: keepEmpty);
 
   String overrideYaml(Set<DnsOverrideKey> keys) =>
-      _edit('yaml', {'value': overrideJson(keys)}) as String;
+      editorRequest('yaml', {'value': overrideJson(keys)}) as String;
 
   ({Dns dns, Set<DnsOverrideKey> keys}) applyOverrideYaml(String content) {
     final json = toJson();
@@ -1082,7 +1072,7 @@ Map<String, Object?> _overrideJson<K extends OverrideKey>(
   List<K> values,
   Set<K> keys, {
   bool keepEmpty = false,
-}) => _edit('overrides', {
+}) => editorRequest('overrides', {
   'value': json,
   'order': [for (final key in values) key.path],
   'keys': [for (final key in keys) key.path],
@@ -1094,7 +1084,7 @@ Set<K>? _applyOverrideYaml<K extends OverrideKey>(
   required Map<String, Object?> json,
   required List<K> values,
 }) {
-  final result = _edit('overrides', {
+  final result = editorRequest('overrides', {
     'value': json,
     'order': [for (final key in values) key.path],
     'text': content,
@@ -1135,7 +1125,7 @@ extension NtpOverrideExt on Ntp {
       _overrideJson(toJson(), NtpOverrideKey.values, keys);
 
   String overrideYaml(Set<NtpOverrideKey> keys) =>
-      _edit('yaml', {'value': overrideJson(keys)}) as String;
+      editorRequest('yaml', {'value': overrideJson(keys)}) as String;
 
   ({Ntp ntp, Set<NtpOverrideKey> keys}) applyOverrideYaml(String content) {
     final json = toJson();
