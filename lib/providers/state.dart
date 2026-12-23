@@ -1,6 +1,5 @@
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:collection/collection.dart';

@@ -195,12 +195,18 @@ void main() {
     for (final root in ['lib', 'controller/lib']) {
       for (final file in _dartFilesIn(root)) {
         final source = file.readAsStringSync();
-        final path = p.relative(file.path, from: root);
+        final path = p.relative(file.path, from: root).replaceAll('\\', '/');
         if (RegExp(r"""['"](table|followReferences|proxy_groups|proxy_dialers|disabled_rules|custom_proxies|clash_providers|icon_sets|icon_records)['"]""").hasMatch(source) ||
             RegExp(r'Panel(File|Config|Event)Bridge|PanelFileClient|PanelChannel\.(fs|config)\b|linkedPanelConfig').hasMatch(source) ||
             (path.startsWith('remote/') && RegExp(r'writeConfig\(|configProvider|safeWritePath|safeDeletePath|readPathAs').hasMatch(source)) ||
-            (RegExp(r'^(views|pages|widgets)/').hasMatch(path) &&
-                RegExp(r'package:rust_api/|/core/service\.dart|\bCoreMethod\.').hasMatch(source))) {
+            (!path.startsWith('database/') &&
+                RegExp(r'\bLocalStore\.open\(|\bopenLocalStore\(|\.request\(request:').hasMatch(source)) ||
+            (!path.startsWith('common/') &&
+                RegExp(r'\bsettings(Key)?Path\b|\.setString\(configKey,').hasMatch(source)) ||
+            (!path.startsWith('core/') &&
+                RegExp(r'\bcore(Lib|Service)[!.]').hasMatch(source)) ||
+            (RegExp(r'^(views|pages|widgets|features)/').hasMatch(path) &&
+                RegExp(r'package:rust_api/|/core/service\.dart|\bCoreMethod\.|\bdatabase\.(restore|importProfiles|saveSettings|subscriptionBackup|transitionSubscription|saveSubscription|editSubscriptionPolicy|confirmSelection)\(').hasMatch(source))) {
           failures.add(file.path);
         }
       }

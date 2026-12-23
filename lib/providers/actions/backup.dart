@@ -116,9 +116,13 @@ class BackupAction extends _$BackupAction {
               },
             );
           }
-          await database.importProfiles(
-            profiles, plan.revision, staging, authorized: active,
+          final selected = await database.importProfiles(
+            profiles, plan.revision, staging, fromWebDav: true, authorized: active,
           );
+          if (ref.mounted && selected != null) {
+            await ref.read(profilesProvider.notifier).reload();
+            if (ref.mounted) ref.read(currentProfileIdProvider.notifier).value = selected;
+          }
           return true;
         });
       }

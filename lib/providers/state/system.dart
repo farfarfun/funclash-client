@@ -1,40 +1,6 @@
 part of '../state.dart';
 
 @riverpod
-UpdateParams updateParams(Ref ref) {
-  final bypassPrivateRoute = ref.watch(
-    networkSettingProvider.select((state) => state.bypassPrivateRoute),
-  );
-  final authentication = ref.watch(
-    networkSettingProvider.select((state) => state.authentication),
-  );
-  final checkCertificate = ref.watch(
-    appSettingProvider.select((state) => state.checkCertificate),
-  );
-  return ref.watch(
-    patchClashConfigProvider.select(
-      (state) => state.toUpdateParams(
-        bypassPrivateRoute: bypassPrivateRoute,
-        authentication: authentication.credentials,
-        skipCertVerify: !checkCertificate,
-      ),
-    ),
-  );
-}
-
-@riverpod
-({PatchClashConfig patchConfig, bool appendSystemDns}) setupPatch(Ref ref) {
-  return (
-    patchConfig: ref.watch(
-      patchClashConfigProvider.select((state) => state.setupOnly),
-    ),
-    appendSystemDns: ref.watch(
-      networkSettingProvider.select((state) => state.appendSystemDns),
-    ),
-  );
-}
-
-@riverpod
 TrayState trayState(Ref ref) {
   final isStart = ref.watch(runTimeProvider.select((state) => state != null));
   final systemProxy = ref.watch(

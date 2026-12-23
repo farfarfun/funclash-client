@@ -1,5 +1,6 @@
 import 'package:funclash/common/app_ports.dart';
 import 'package:funclash/common/constant.dart';
+import 'package:funclash/common/rust_runtime.dart' show lifecycleDecision;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
@@ -967,7 +968,7 @@ void main() {
         );
     await container.read(vpnOptionsProvider.future);
     expect(container.read(sharedStateProvider).vpnOptions?.systemProxy, false);
-    expect(container.read(updateParamsProvider).authentication, ['user:pass']);
+    expect(container.read(networkSettingProvider).authentication.credentials, ['user:pass']);
 
     container
         .read(networkSettingProvider.notifier)
@@ -978,12 +979,15 @@ void main() {
         );
     await container.read(vpnOptionsProvider.future);
     expect(container.read(sharedStateProvider).vpnOptions?.systemProxy, true);
-    expect(container.read(updateParamsProvider).authentication, isEmpty);
+    expect(container.read(networkSettingProvider).authentication.credentials, isEmpty);
   });
 
   test('the setup patch changes only with what a re-apply carries', () {
-    container.listen(setupPatchProvider, (_, _) {});
-    final initial = container.read(setupPatchProvider);
+    final initial = container.read(configProvider);
+    Object? change(Config before) => lifecycleDecision('settings', {
+      'before': before.coreSettings,
+      'after': container.read(configProvider).coreSettings,
+    });
 
     container
         .read(patchClashConfigProvider.notifier)
@@ -994,20 +998,20 @@ void main() {
             tun: state.tun.copyWith(enable: true),
           ),
         );
-    expect(container.read(setupPatchProvider), initial);
+    expect(change(initial), 'update');
 
     container
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith(hosts: const {'a.test': '1.1.1.1'}));
-    final withHosts = container.read(setupPatchProvider);
-    expect(withHosts, isNot(initial));
+    final withHosts = container.read(configProvider);
+    expect(change(initial), 'apply');
 
     container
         .read(networkSettingProvider.notifier)
         .update(
           (state) => state.copyWith(appendSystemDns: !state.appendSystemDns),
         );
-    expect(container.read(setupPatchProvider), isNot(withHosts));
+    expect(change(withHosts), 'apply');
   });
 
   test('shared state carries the notification stop action switch', () async {

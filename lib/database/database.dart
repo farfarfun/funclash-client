@@ -331,19 +331,22 @@ class Database {
     );
   }
 
-  Future<void> importProfiles(
+  Future<int?> importProfiles(
     List<Profile> profiles,
     String revision,
     String staging, {
+    bool fromWebDav = false,
     bool Function()? authorized,
   }) async {
-    await _write({
+    final result = await _write({
       'op': 'import',
+      'fromWebDav': fromWebDav,
       'rows': profiles,
       'revision': revision,
       'staging': staging,
       'home': await appPath.homeDirPath,
     }, large: profiles.length > 100, authorized: authorized);
+    return result is Map ? result['active'] as int? : null;
   }
 
   Future<void> restore(

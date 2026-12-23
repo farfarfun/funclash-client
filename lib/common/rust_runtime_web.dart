@@ -53,11 +53,6 @@ Future<List<String>> allocateProxyNames({
   'native name allocation belongs to the desktop host',
 );
 
-Future<String?> planProxyImport({
-  required List<int> bytes,
-  required String request,
-}) => throw UnsupportedError('native proxy import requires the desktop host');
-
 Future<String> summarizeLogRows(Iterable<(String, String)> rows) =>
     invokeApi(jsonEncode({
       'op': 'logSummary',
