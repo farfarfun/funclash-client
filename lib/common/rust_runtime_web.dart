@@ -114,3 +114,10 @@ abstract interface class DavRequest {
   });
   void dispose();
 }
+
+abstract interface class RunIntents {
+  static RunIntents create() =>
+      throw UnsupportedError('Listener requests belong to the native host');
+  String step({required String request});
+  void dispose();
+}

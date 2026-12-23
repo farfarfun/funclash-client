@@ -1,3 +1,4 @@
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -67,36 +68,9 @@ abstract class VpnOptions with _$VpnOptions {
 }
 
 extension VpnOptionsExt on VpnOptions {
-  /// Only what `ServiceController.start` and `VpnService.handleStart` read.
-  VpnOptions get effective {
-    if (!enable) {
-      return const VpnOptions(
-        enable: false,
-        port: 0,
-        ipv6: false,
-        dnsHijacking: false,
-        accessControlProps: AccessControlProps(),
-        allowBypass: false,
-        systemProxy: false,
-        bypassDomain: [],
-        stack: '',
-      );
-    }
-    final accessControl = accessControlProps;
-    final accepts = accessControl.mode == AccessControlMode.acceptSelected;
-    return copyWith(
-      port: systemProxy ? port : 0,
-      bypassDomain: systemProxy ? bypassDomain : const [],
-      accessControlProps: accessControl.enable
-          ? AccessControlProps(
-              enable: true,
-              mode: accessControl.mode,
-              acceptList: accepts ? accessControl.acceptList : const [],
-              rejectList: accepts ? const [] : accessControl.rejectList,
-            )
-          : const AccessControlProps(),
-    );
-  }
+  VpnOptions get effective => VpnOptions.fromJson(
+    lifecycleDecision('vpn', {'options': this}) as Map<String, dynamic>,
+  );
 }
 
 @freezed

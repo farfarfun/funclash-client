@@ -15,7 +15,10 @@ import 'package:riverpod/riverpod.dart';
 
 import '../helpers/test_profiles.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 void main() {
+  setUpAll(initEditorNative);
   late ProviderContainer container;
 
   setUp(() {

@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _RestartRecordingSetupAction extends SetupAction {
   int restarts = 0;
 
@@ -23,6 +25,7 @@ class _RestartRecordingSetupAction extends SetupAction {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   late ProviderContainer container;
   late _RestartRecordingSetupAction setupAction;
 

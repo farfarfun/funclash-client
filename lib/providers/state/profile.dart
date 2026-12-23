@@ -48,7 +48,11 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
   final profileLastUpdateDate = profile?.lastUpdateDate?.millisecondsSinceEpoch;
   final profileType = profile?.type ?? ProfileType.file;
   final extendType = profile?.extendType ?? ExtendType.standard;
-  final overrides = profileType == ProfileType.custom
+  final plan = lifecycleDecision('inputs', {
+    'type': profileType.name,
+    'extension': extendType.name,
+  }) as Map;
+  final overrides = plan['custom'] == true
       ? profile?.overrides ?? const ProfileOverrides()
       : ref.watch(
           patchClashConfigProvider.select(
@@ -70,7 +74,7 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
   Map<int, String> proxyDialers = const {};
   Script? script;
   if (profileId != null) {
-    if (profileType == ProfileType.custom) {
+    if (plan['custom'] == true) {
       rules = await database.rulesDao.queryProfileRules(profileId).get();
       proxyGroups = await database.proxyGroupsDao.query(profileId).get();
       clashProviders = await database.clashProvidersDao.query().get();
@@ -81,9 +85,9 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
             in await database.proxyDialersDao.query(profileId).get())
           dialer.proxyId: dialer.target,
       };
-    } else if (extendType == ExtendType.standard) {
+    } else if (plan['rules'] == true) {
       addedRules = await database.rulesDao.queryAddedRules(profileId).get();
-    } else if (extendType == ExtendType.script) {
+    } else if (plan['script'] == true) {
       script = scriptId == null
           ? null
           : await database.scriptsDao.get(scriptId).getSingleOrNull();
@@ -103,10 +107,7 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
     addedRules: addedRules,
     script: script,
     overrides: overrides,
-    matchTarget:
-        profileType != ProfileType.custom && extendType == ExtendType.standard
-        ? profile?.matchTarget
-        : null,
+    matchTarget: plan['rules'] == true ? profile?.matchTarget : null,
   );
 }
 

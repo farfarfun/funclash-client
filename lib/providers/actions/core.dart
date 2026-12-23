@@ -4,11 +4,13 @@ part of '../action.dart';
 class CoreAction extends _$CoreAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
-  int _requestedRestartRevision = 0;
+  RunIntents? _requests;
   Future<bool>? _restartOperation;
 
   @override
-  void build() {}
+  void build() {
+    ref.onDispose(() => _requests?.dispose());
+  }
 
   Future<void> initCore() async {
     final isInit = await _core.isInit;
@@ -86,7 +88,7 @@ class CoreAction extends _$CoreAction {
         return restarted;
       });
     }
-    _requestedRestartRevision++;
+    (_requests ??= RunIntents.create()).decide('restart');
     final activeOperation = _restartOperation;
     if (activeOperation != null) {
       return activeOperation;
@@ -105,11 +107,13 @@ class CoreAction extends _$CoreAction {
         return false;
       }
 
-      var appliedRevision = 0;
       var applied = true;
-      while (appliedRevision < _requestedRestartRevision) {
-        final revision = _requestedRestartRevision;
-        if (ref.read(isStartProvider)) {
+      while (ref.mounted) {
+        final next = _requests!.decide('next', {
+          'running': ref.read(isStartProvider),
+        });
+        if (next == null) break;
+        if (next == 'start') {
           applied = await ref
               .read(setupActionProvider.notifier)
               .setRunning(true, initialize: true);
@@ -118,7 +122,6 @@ class CoreAction extends _$CoreAction {
               .read(setupActionProvider.notifier)
               .applyProfile(force: true);
         }
-        appliedRevision = revision;
       }
       return applied;
     } catch (_) {

@@ -9,6 +9,7 @@ export 'package:rust_api/rust_api.dart'
         processBackup,
         SubscriptionUpdates,
         ProxyPicks,
+        RunIntents,
         profileDecision,
         acceptsPanelTarget,
         desktopPanelAllows,

@@ -1137,44 +1137,17 @@ extension PatchClashConfigExt on PatchClashConfig {
     required bool bypassPrivateRoute,
     required List<String> authentication,
     required bool skipCertVerify,
-  }) {
-    return UpdateParams(
-      tun: tun.getRealTun(bypassPrivateRoute: bypassPrivateRoute),
-      authentication: authentication,
-      allowLan: allowLan,
-      findProcessMode: findProcessMode,
-      mode: mode,
-      logLevel: logLevel,
-      ipv6: ipv6,
-      tcpConcurrent: tcpConcurrent,
-      externalController: externalController,
-      secret: secret,
-      unifiedDelay: unifiedDelay,
-      mixedPort: mixedPort,
-      geoAutoUpdate: geoAutoUpdate,
-      geoUpdateInterval: geoUpdateInterval,
-      geoXUrl: geoXUrl.raw,
-      skipCertVerify: skipCertVerify,
-    );
-  }
+  }) => UpdateParams.fromJson(
+    lifecycleDecision('live', {
+      'config': this,
+      'tun': tun.getRealTun(bypassPrivateRoute: bypassPrivateRoute),
+      'authentication': authentication,
+      'skip-cert-verify': skipCertVerify,
+    }) as Map<String, dynamic>,
+  );
 
-  /// Resets every field [toUpdateParams] patches live, leaving what only a
-  /// full setup hands the Core.
-  PatchClashConfig get setupOnly => copyWith(
-    tun: defaultClashConfig.tun,
-    mixedPort: defaultClashConfig.mixedPort,
-    allowLan: defaultClashConfig.allowLan,
-    findProcessMode: defaultClashConfig.findProcessMode,
-    mode: defaultClashConfig.mode,
-    logLevel: defaultClashConfig.logLevel,
-    ipv6: defaultClashConfig.ipv6,
-    tcpConcurrent: defaultClashConfig.tcpConcurrent,
-    externalController: defaultClashConfig.externalController,
-    secret: defaultClashConfig.secret,
-    unifiedDelay: defaultClashConfig.unifiedDelay,
-    geoAutoUpdate: defaultClashConfig.geoAutoUpdate,
-    geoUpdateInterval: defaultClashConfig.geoUpdateInterval,
-    geoXUrl: defaultClashConfig.geoXUrl,
+  PatchClashConfig get setupOnly => PatchClashConfig.fromJson(
+    lifecycleDecision('setup', {'config': this}) as Map<String, dynamic>,
   );
 
   PatchClashConfig ensureControllerSecret() {

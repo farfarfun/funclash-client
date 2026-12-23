@@ -528,6 +528,24 @@ void main() {
   });
 
   group('latest-intent arbitration', () {
+    test('an explicit stop supersedes the start half of a VPN restart', () async {
+      markInitialized();
+      final notifier = container.read(setupActionProvider.notifier);
+      await notifier.setRunning(true);
+      action.blockCoreCalls = true;
+      final restart = notifier.restartVpn();
+      await pumpEventQueue();
+      expect(action.pendingCoreCalls, hasLength(1));
+      final stop = notifier.setRunning(false);
+      action.blockCoreCalls = false;
+      action.pendingCoreCalls.single.complete();
+      await restart;
+      await stop;
+      expect(action.coreRunningCalls, [true, false, false]);
+      expect(container.read(isStartProvider), isFalse);
+      expect(container.read(runningVpnOptionsProvider), isNull);
+    });
+
     test('a superseded stop does not run the post-stop cleanup', () async {
       markInitialized();
       final notifier = container.read(setupActionProvider.notifier);

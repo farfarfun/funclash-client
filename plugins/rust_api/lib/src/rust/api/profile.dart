@@ -103,6 +103,17 @@ abstract class ProxyPicks implements RustOpaqueInterface {
   });
 }
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<RunIntents>>
+abstract class RunIntents implements RustOpaqueInterface {
+  static RunIntents create() =>
+      RustLib.instance.api.crateApiProfileRunIntentsCreate();
+
+  static Future<RunIntents> default_() =>
+      RustLib.instance.api.crateApiProfileRunIntentsDefault();
+
+  String step({required String request});
+}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<SubscriptionUpdates>>
 abstract class SubscriptionUpdates implements RustOpaqueInterface {
   Future<void> capture({required int ticket, required String path});

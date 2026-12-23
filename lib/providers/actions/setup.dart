@@ -4,16 +4,9 @@ enum _SetupTaskResult { completed, handoffToCoreRestart, failed }
 
 typedef _SetupInputs = (SetupState, PatchClashConfig, NetworkProps);
 
-class _RunRequest {
-  final bool running;
-  final bool initialize;
-  final DateTime? previousStartTime;
-
-  const _RunRequest({
-    required this.running,
-    required this.initialize,
-    required this.previousStartTime,
-  });
+extension _RunDecisions on RunIntents {
+  dynamic decide(String action, [Map<String, Object?> input = const {}]) =>
+      jsonDecode(step(request: jsonEncode({'action': action, ...input})));
 }
 
 @Riverpod(keepAlive: true)
@@ -25,10 +18,10 @@ class SetupAction extends _$SetupAction {
   StreamSubscription<TrafficSnapshot>? _panelTraffic;
   final _setupScheduler = SerialTaskScheduler();
   final _listenerScheduler = SerialTaskScheduler();
-  _RunRequest? _latestRunRequest;
+  RunIntents? _intents;
+  RunIntents get _runs => _intents ??= RunIntents.create();
   DateTime? _startTime;
   _SetupInputs? _appliedInputs;
-  var _pendingForceApply = false;
 
   bool get _isRunning => _startTime != null && _startTime!.isBeforeNow;
 
@@ -37,6 +30,7 @@ class SetupAction extends _$SetupAction {
   @override
   void build() {
     ref.onDispose(() {
+      _intents?.dispose();
       _stopRuntimeTicker();
       unawaited(_panelTraffic?.cancel());
     });
@@ -95,7 +89,6 @@ class SetupAction extends _$SetupAction {
     if (!running) {
       _startTime = null;
       debouncer.cancel(FunctionTag.applyProfile);
-      _pendingForceApply = false;
       _updateRunTime();
       return;
     }
@@ -173,7 +166,10 @@ class SetupAction extends _$SetupAction {
     if (system.isAndroid) {
       await _updateStartTime();
     }
-    final shouldRun = _isRunning || ref.read(appSettingProvider).autoRun;
+    final shouldRun = lifecycleDecision('initial', {
+      'running': _isRunning,
+      'auto': ref.read(appSettingProvider).autoRun,
+    }) as bool;
     if (shouldRun) {
       await setRunning(true, initialize: true);
     } else {
@@ -185,121 +181,100 @@ class SetupAction extends _$SetupAction {
     if (system.isWeb) {
       return panelCoreClient.setRunning(running);
     }
-    if (running && !initialize && !ref.read(initProvider)) {
-      return Future.value(true);
-    }
-
-    final request = _RunRequest(
-      running: running,
-      initialize: running && initialize,
-      previousStartTime: _startTime,
-    );
-    _latestRunRequest = request;
-    _setLocalRunning(running);
-    if (request.initialize) {
-      globalState.needInitStatus = false;
-    }
-    return running ? _start(request) : _stop(request);
+    return _run(running, initialize: initialize);
   }
 
-  Future<bool> _start(_RunRequest request) async {
-    if (request.initialize) {
+  Future<bool> _run(
+    bool running, {
+    bool initialize = false,
+    bool restart = false,
+  }) async {
+    final request = _runs.decide('request', {
+      'running': running,
+      'initialize': initialize,
+      'ready': ref.read(initProvider),
+    }) as Map?;
+    if (request == null) return true;
+    final ticket = request['ticket'] as int;
+    final previous = _startTime;
+    _setLocalRunning(running);
+    String finish({bool failed = false}) => _runs.decide('finish', {
+      'ticket': ticket,
+      'failed': failed,
+      'initialize': request['initialize'],
+    }) as String;
+
+    if (request['initialize'] == true) {
+      globalState.needInitStatus = false;
       var applied = false;
       try {
         applied = await applyProfile(
           force: true,
-          preloadInvoke: () => _setCoreRunning(request),
+          preloadInvoke: () => _listen(ticket),
         );
       } catch (_) {
         applied = false;
       }
-      if (!applied && _isCurrent(request)) {
+      if (ref.mounted && !applied && finish(failed: true) == 'stop') {
         await globalState.safeRun(() => setRunning(false));
       }
       return applied;
     }
 
     try {
-      await _setCoreRunning(request);
+      await _listen(ticket);
     } catch (_) {
-      _rollbackRunning(request);
+      if (ref.mounted && finish(failed: true) == 'rollback') {
+        _startTime = previous;
+        _setLocalRunning(previous != null);
+      }
       rethrow;
     }
-    if (_isCurrent(request)) {
-      applyProfileDebounce(force: true, silence: true);
+    if (!ref.mounted) return false;
+    switch (finish()) {
+      case 'apply':
+        applyProfileDebounce(force: true, silence: true);
+      case 'reset':
+        resetCoreTraffic();
+        ref.read(trafficsProvider.notifier).clear();
+        ref.read(totalTrafficProvider.notifier).value = const Traffic();
+        if (restart) return setRunning(true);
     }
     return true;
   }
 
-  Future<bool> _stop(_RunRequest request) async {
-    try {
-      await _setCoreRunning(request);
-    } catch (_) {
-      _rollbackRunning(request);
-      rethrow;
-    }
-    if (!_isCurrent(request)) {
-      return true;
-    }
-    resetCoreTraffic();
-    ref.read(trafficsProvider.notifier).clear();
-    ref.read(totalTrafficProvider.notifier).value = const Traffic();
-    return true;
-  }
+  Future<void> _listen(int? ticket) => _listenerScheduler.run(() async {
+    bool? target() => !ref.mounted ? null : _runs.decide('listener', {
+      'ticket': ticket,
+      'sync': ticket == null,
+      'safe': ref.read(safeModeProvider),
+      'suspended': ref.read(suspendProvider),
+      'started': ref.read(isStartProvider),
+    }) as bool?;
 
-  Future<void> _setCoreRunning(_RunRequest request) {
-    return _listenerScheduler.run(() async {
-      if (!_isCurrent(request)) {
-        return;
-      }
-      if (request.running && ref.read(suspendProvider)) {
-        return;
-      }
-      if (ref.read(safeModeProvider)) {
-        return;
-      }
-      await _setListening(request.running);
-    });
-  }
-
-  Future<void> _setListening(bool running) async {
+    if (target() == null) return;
     final vpnOptions = await ref.read(vpnOptionsProvider.future);
+    final running = target();
+    if (running == null) return;
     await setCoreRunning(running);
+    if (!ref.mounted ||
+        ticket != null && _runs.decide('current', {'ticket': ticket}) != true) {
+      return;
+    }
     ref.read(runningVpnOptionsProvider.notifier).value = running
         ? vpnOptions
         : null;
-  }
+  });
 
-  /// An excluded SSID parks the listener without ending the run.
   void syncSuspend() {
     if (system.isWeb) return;
-    debouncer.call(FunctionTag.suspend, () {
-      return _listenerScheduler.run(() async {
-        if (!ref.read(isStartProvider) || ref.read(safeModeProvider)) {
-          return;
-        }
-        await _setListening(!ref.read(suspendProvider));
-      });
-    });
+    debouncer.call(FunctionTag.suspend, () => _listen(null));
   }
 
   Future<void> restartVpn() async {
-    if (!ref.read(isStartProvider)) {
-      return;
-    }
-    await setRunning(false);
-    await setRunning(true);
+    if (!ref.read(isStartProvider) || system.isWeb) return;
+    await _run(false, restart: true);
   }
-
-  void _rollbackRunning(_RunRequest request) {
-    if (!_isCurrent(request)) {
-      return;
-    }
-    _startTime = request.previousStartTime;
-    _setLocalRunning(!request.running);
-  }
-
-  bool _isCurrent(_RunRequest request) => identical(_latestRunRequest, request);
 
   Future<void> updateConfigDebounce() async {
     debouncer.call(FunctionTag.updateConfig, updateConfig);
@@ -338,10 +313,14 @@ class SetupAction extends _$SetupAction {
   }
 
   void applyProfileDebounce({bool silence = false, bool force = false}) {
-    _pendingForceApply |= force;
+    if (system.isWeb) {
+      debouncer.call(FunctionTag.applyProfile, () => panelCoreClient.applyProfile());
+      return;
+    }
+    _runs.decide('debounce', {'force': force});
     debouncer.call(FunctionTag.applyProfile, (silence) {
-      final force = _pendingForceApply;
-      _pendingForceApply = false;
+      if (!ref.mounted) return;
+      final force = _runs.decide('consume') as bool;
       applyProfile(silence: silence, force: force);
     }, args: [silence]);
   }
@@ -581,22 +560,18 @@ class SetupAction extends _$SetupAction {
   }
 
   PatchClashConfig _effectivePatchConfig(PatchClashConfig patchConfig) {
-    if (ref.read(safeModeProvider)) {
-      return patchConfig.copyWith(
-        tun: patchConfig.tun.copyWith(enable: false),
-        externalController: ExternalControllerStatus.close,
-      );
-    }
-    final authorized =
-        ref.read(authorizedTunEnableProvider) ==
-        TunAuthorizationState.authorized;
+    final effective = lifecycleDecision('effective', {
+      'safe': ref.read(safeModeProvider),
+      'tun': patchConfig.tun.enable,
+      'authorized': ref.read(authorizedTunEnableProvider) ==
+          TunAuthorizationState.authorized,
+      'hasSecret': patchConfig.secret.isNotEmpty,
+    }) as Map;
     return patchConfig.copyWith(
-      tun: patchConfig.tun.copyWith(
-        enable: patchConfig.tun.enable && authorized,
-      ),
-      externalController: patchConfig.secret.isEmpty
-          ? ExternalControllerStatus.close
-          : patchConfig.externalController,
+      tun: patchConfig.tun.copyWith(enable: effective['tun'] as bool),
+      externalController: effective['controller'] == true
+          ? patchConfig.externalController
+          : ExternalControllerStatus.close,
     );
   }
 
@@ -607,11 +582,11 @@ class SetupAction extends _$SetupAction {
 
   @visibleForTesting
   Future<bool> requestAdmin(bool enableTun) async {
-    if (!enableTun || ref.read(safeModeProvider)) {
-      return true;
-    }
-    final authorizationState = ref.read(authorizedTunEnableProvider);
-    if (authorizationState != TunAuthorizationState.none) {
+    if (lifecycleDecision('authorize', {
+      'tun': enableTun,
+      'safe': ref.read(safeModeProvider),
+      'state': ref.read(authorizedTunEnableProvider).name,
+    }) != true) {
       return true;
     }
 
@@ -710,9 +685,17 @@ class SetupAction extends _$SetupAction {
     }, title: 'build profile');
     final profileFailed = realProfile == null;
     final profileId = profile?.id;
-    final staged =
-        profileId != null && _appliedInputs?.$1.profileId == profileId;
-    if (profileFailed && staged) return _SetupTaskResult.failed;
+    final yamlMd5 = realProfile?.md5 ?? '';
+    final plan = lifecycleDecision('apply', {
+      'failed': profileFailed,
+      'profile': profileId,
+      'applied': _appliedInputs?.$1.profileId,
+      'digest': yamlMd5,
+      'previous': globalState.lastConfigMd5,
+      'force': force,
+    });
+    final staged = plan == 'stage';
+    if (plan == 'reject') return _SetupTaskResult.failed;
     final inputs = switch (setupState) {
       final state? when !profileFailed => (
         state,
@@ -722,8 +705,7 @@ class SetupAction extends _$SetupAction {
       _ => null,
     };
     try {
-      final yamlMd5 = realProfile?.md5 ?? '';
-      if (!profileFailed && yamlMd5 == globalState.lastConfigMd5 && !force) {
+      if (plan == 'skip') {
         _appliedInputs = inputs;
         return _SetupTaskResult.completed;
       }

@@ -15,3 +15,10 @@ Object? editorRequest(String action, Map<String, Object?> args) {
   if (result['error'] case final String error) throw FormatException(error);
   return result['data'];
 }
+
+dynamic lifecycleDecision(String action, Map<String, Object?> data) =>
+    jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'lifecycle',
+      'action': action,
+      ...data,
+    })));
