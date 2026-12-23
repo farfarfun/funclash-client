@@ -4,5 +4,5 @@ use flutter_rust_bridge::frb;
 /// script produced. `config` is the profile as JSON; the result replaces it.
 #[frb]
 pub fn evaluate_script(script: String, config: String) -> Result<String, String> {
-    crate::script::evaluate(&script, &config)
+    funclash_profile::script::evaluate(&script, &config)
 }

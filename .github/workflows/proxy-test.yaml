@@ -10,7 +10,7 @@ on:
       - 'test/**'
       - '.github/gradle/**'
       - 'plugins/proxy/**'
-      - 'plugins/rust_api/rust/src/profile/**'
+      - 'plugins/rust_api/**'
       - 'lib/manager/*manager.dart'
       - 'lib/common/system_dns*'
       - 'lib/core/desktop/**'
@@ -24,8 +24,13 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: farfarfun/funclash-api
+          ref: f22632a8291afd6f4cc177462187568d6d729c04
+          path: funclash-api
+          sparse-checkout: /profile/
+          sparse-checkout-cone-mode: false
           persist-credentials: false
-      - run: cargo test --locked --manifest-path plugins/rust_api/rust/Cargo.toml 'profile::'
+      - run: cargo test --locked --manifest-path funclash-api/profile/Cargo.toml --features script
   test:
     runs-on: ubuntu-24.04
     defaults:
@@ -51,9 +56,21 @@ jobs:
   lifecycle:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: client
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          repository: farfarfun/funclash-api
+          ref: f22632a8291afd6f4cc177462187568d6d729c04
+          path: funclash-api
+          sparse-checkout: /profile/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: client
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
@@ -98,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: native-ui
-          path: docs/snapshots/*.png
+          path: client/docs/snapshots/*.png
           if-no-files-found: error
       - name: Exercise Android service intent arbitration
         if: always()
