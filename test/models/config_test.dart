@@ -5,6 +5,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:material_ui/material_ui.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:test/test.dart';
 
 T roundTrip<T>(
@@ -17,6 +18,7 @@ T roundTrip<T>(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('GeoResource JSON', () {
     test('exposes raw profile keys', () {
       expect(GeoResource.MMDB.configKey, 'mmdb');

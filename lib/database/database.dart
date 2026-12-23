@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/database/executor.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
@@ -209,6 +210,7 @@ class Database extends _$Database {
   Future<void> _migrateV1Rules() async {
     final columns = await _columnsOf('rules');
     if (columns.contains('value')) {
+      if (!isRustRuntimeReady) await initRustRuntime();
       await customStatement(
         'ALTER TABLE rules ADD COLUMN rule_action TEXT NOT NULL DEFAULT ""',
       );

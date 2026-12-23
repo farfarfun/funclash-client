@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show compute;
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/models/clash_config.dart';
 import 'package:funclash_controller/remote/panel_core_client.dart';
@@ -7,10 +6,6 @@ import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'rule_list.dart';
-
-List<Rule> _parseRules(List<String> rules) => [
-  for (final (index, line) in rules.indexed) Rule.parse(line, id: -index - 1),
-];
 
 class AddedRulesView extends StatefulWidget {
   const AddedRulesView({
@@ -40,9 +35,7 @@ class _AddedRulesViewState extends State<AddedRulesView> {
   Future<void> _load() async {
     final data = await globalState.safeRun(() async {
       final remote = await widget.client.addedRules(widget.profileId);
-      final rules = remote.rules.length < 64
-          ? _parseRules(remote.rules)
-          : await compute(_parseRules, remote.rules);
+      final rules = await parseRules(remote.rules, stored: true);
       return (revision: remote.revision, rules: rules);
     });
     if (!mounted) return;
@@ -58,9 +51,11 @@ class _AddedRulesViewState extends State<AddedRulesView> {
     if (_busy || revision == null) return;
     setState(() => _busy = true);
     final saved = await globalState.safeRun(() async {
-      await widget.client.setAddedRules(widget.profileId, revision, [
-        for (final rule in next) rule.rawValue,
-      ]);
+      await widget.client.setAddedRules(
+        widget.profileId,
+        revision,
+        await renderRules(next),
+      );
       return true;
     });
     if (!mounted) return;

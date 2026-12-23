@@ -11,6 +11,29 @@ import 'package:flutter/foundation.dart';
 import 'api_worker_native.dart'
     if (dart.library.js_interop) 'api_worker_web.dart';
 
+Future<List<Rule>> parseRules(List<String> lines, {bool stored = false}) async {
+  final response = await invokeApi(jsonEncode({
+    'op': 'rules',
+    'action': 'parse',
+    'lines': lines,
+    'types': [for (final action in RuleAction.values) action.value],
+  }));
+  final items = (jsonDecode(response) as List).cast<Map<String, dynamic>>();
+  return [
+    for (final (index, item) in items.indexed)
+      Rule.fromJson(item..['id'] = stored ? -index - 1 : snowflake.id),
+  ];
+}
+
+Future<List<String>> renderRules(List<Rule> rules) async {
+  final response = await invokeApi(jsonEncode({
+    'op': 'rules',
+    'action': 'render',
+    'rules': rules,
+  }));
+  return (jsonDecode(response) as List).cast<String>();
+}
+
 Future<T> decodeJSONTask<T>(String data) async {
   return compute<String, T>(_decodeJSON, data);
 }

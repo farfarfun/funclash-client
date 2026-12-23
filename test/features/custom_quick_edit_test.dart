@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../helpers/test_app.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_profiles.dart';
 
 class _RecordingRules extends ProfileRules {
@@ -103,6 +104,7 @@ Future<({EditorPage editor, BuildContext context})> _openListEditor(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   setUpAll(() {
     registerFallbackValue(<Map<String, dynamic>>[]);
     registerFallbackValue(<String>[]);

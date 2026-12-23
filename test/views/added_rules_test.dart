@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_database_providers.dart';
 
 class _RecordingGlobalRules extends TestGlobalRules {
@@ -43,6 +44,7 @@ Future<void> _tapBarAction(WidgetTester tester, String tooltip) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;

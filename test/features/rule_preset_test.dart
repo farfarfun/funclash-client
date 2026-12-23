@@ -5,9 +5,11 @@ import 'package:funclash/providers/app.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_app.dart';
 
 void main() {
+  setUpAll(initEditorNative);
   group('RulePreset', () {
     test('every raw rule round-trips through Rule.parse', () {
       for (final preset in RulePreset.values) {

@@ -648,20 +648,12 @@ String? _handleSaveRule(BuildContext context, WidgetRef ref) {
 
 String? _ruleSaveError(BuildContext context, Rule rule) {
   final appLocalizations = context.appLocalizations;
-  final payloadError = rule.payloadError;
-  if (payloadError != null) {
-    return payloadError.getMessage(context);
-  }
-  if (rule.ruleAction != RuleAction.MATCH &&
-      rule.realContent?.isNotEmpty != true) {
-    return rule.ruleAction == RuleAction.RULE_SET
-        ? appLocalizations.proxyProvidersNotEmpty
-        : appLocalizations.contentNotEmpty;
-  }
-  if (rule.realTarget?.isNotEmpty != true) {
-    return rule.ruleAction == RuleAction.SUB_RULE
-        ? appLocalizations.subRuleNotEmpty
-        : appLocalizations.splitStrategyNotEmpty;
-  }
-  return null;
+  return switch (rule.saveError) {
+    null => null,
+    'provider' => appLocalizations.proxyProvidersNotEmpty,
+    'content' => appLocalizations.contentNotEmpty,
+    'subRule' => appLocalizations.subRuleNotEmpty,
+    'target' => appLocalizations.splitStrategyNotEmpty,
+    final error => RulePayloadError.values.byName(error).getMessage(context),
+  };
 }

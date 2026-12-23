@@ -10,6 +10,7 @@ import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -32,6 +33,7 @@ class _FakePathProvider extends PathProviderPlatform {
 /// functions the isolate calls. Those take every path as an argument, so each
 /// test runs against its own temporary tree.
 void main() {
+  setUpAll(initEditorNative);
   late Directory root;
 
   setUpAll(() async {

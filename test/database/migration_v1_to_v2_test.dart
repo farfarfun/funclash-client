@@ -3,6 +3,7 @@ import 'package:funclash/database/database.dart' as fl;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import 'package:sqlite3/sqlite3.dart';
 
 /// Rebuilds [raw] into the shape schema version 1 left behind: no
@@ -244,6 +245,7 @@ int _userVersion(Database raw) =>
     raw.select('PRAGMA user_version').single['user_version'] as int;
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Database raw;

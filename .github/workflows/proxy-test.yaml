@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: db1e2d62a3e2257b026bd00a8f3b72169ca74bd3
+          ref: bee5febc7c86e71b17c35a62bb8b75616f7e4ed7
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: db1e2d62a3e2257b026bd00a8f3b72169ca74bd3
+          ref: bee5febc7c86e71b17c35a62bb8b75616f7e4ed7
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -136,7 +136,8 @@ jobs:
             test/views/connections_test.dart \
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,references,dns_override}_test.dart \
             test/providers/{clash_providers_action,custom_state,setup_state,database,resources_action}_test.dart \
-            test/database/{dao_coverage,rules}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
+            test/features/{custom_quick_edit,custom_rule_form,rule_preset}_test.dart test/views/added_rules_test.dart test/models/config_test.dart \
+            test/database/{dao_coverage,migration_v1_to_v2,rules}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \

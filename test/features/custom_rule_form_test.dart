@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/glyph_finders.dart';
 import '../helpers/test_app.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 import '../helpers/test_profiles.dart';
 
 class _RecordingProfileRules extends ProfileRules {
@@ -151,6 +152,7 @@ class _Harness {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   testWidgets('the add sheet opens with the basic info form', (tester) async {
     final harness = _Harness();
     await harness.pump(tester);

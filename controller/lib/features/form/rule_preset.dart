@@ -1,5 +1,5 @@
 import 'package:funclash_controller/common/common.dart';
-import 'package:funclash_controller/enum/enum.dart';
+import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/l10n/l10n.dart';
 import 'package:funclash_controller/models/clash_config.dart';
@@ -52,8 +52,6 @@ enum RulePreset {
       appLocalizations.rulePresetSystemServicesDirect,
     RulePreset.bittorrentDirect => appLocalizations.rulePresetBittorrentDirect,
   };
-
-  List<Rule> get rules => rawRules.map(Rule.parse).toList();
 }
 
 class RulePresetSheet extends StatefulWidget {
@@ -74,11 +72,20 @@ class _RulePresetSheetState extends State<RulePresetSheet> {
     });
   }
 
-  void _handleConfirm() {
-    final rules = [
+  bool _saving = false;
+
+  Future<void> _handleConfirm() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final rules = await globalState.safeRun(() => parseRules([
       for (final preset in RulePreset.values)
-        if (_selected.contains(preset)) ...preset.rules,
-    ];
+        if (_selected.contains(preset)) ...preset.rawRules,
+    ]));
+    if (!mounted) return;
+    if (rules == null) {
+      setState(() => _saving = false);
+      return;
+    }
     Navigator.of(context).pop();
     widget.onAdd(rules);
   }
@@ -90,7 +97,7 @@ class _RulePresetSheetState extends State<RulePresetSheet> {
     return CommonScaffold(
       title: appLocalizations.quickActions,
       iconActions: [
-        if (_selected.isNotEmpty)
+        if (_selected.isNotEmpty && !_saving)
           IconButtonData(
             glyph: AppGlyphs.check,
             onPressed: _handleConfirm,
@@ -113,7 +120,9 @@ class _RulePresetSheetState extends State<RulePresetSheet> {
               subtitle: _PresetSubtitle(preset),
               isSelected: isSelected,
               trailing: isSelected ? const GlyphIcon(AppGlyphs.check) : null,
-              onPressed: () => _handleToggle(preset),
+              onPressed: () {
+                if (!_saving) _handleToggle(preset);
+              },
             ),
           );
         },

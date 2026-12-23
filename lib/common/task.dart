@@ -107,7 +107,10 @@ Future<List<Group>> buildGroups(ComputeGroupsState state, ApiCall plan) =>
     );
 
 Future<ClashConfig> clashConfigTask(Map<String, dynamic> data) async {
-  return compute<Map<String, dynamic>, ClashConfig>(buildClashConfig, data);
+  return compute((input) async {
+    if (!isRustRuntimeReady) await initRustRuntime();
+    return buildClashConfig(input);
+  }, data);
 }
 
 @visibleForTesting
@@ -147,8 +150,8 @@ String _profileRequest(MakeRealProfileState data) => jsonEncode({
   'keepEmptyDns': data.keepEmptyDnsOverrides,
   'appendSystemDns': data.appendSystemDns,
   'proxyGroups': [for (final group in data.proxyGroups) group.definition],
-  'rules': [for (final rule in data.rules) rule.rawValue],
-  'addedRules': [for (final rule in data.addedRules) rule.rawValue],
+  'rules': data.rules,
+  'addedRules': data.addedRules,
   'defaultUa': data.defaultUA,
   'authentication': data.authentication,
   'proxyProviders': data.injectedProxyProviders,
@@ -303,6 +306,7 @@ Future<MigrationData> migrateLegacyConfig({
   required String sourcePath,
   required String targetPath,
 }) async {
+  if (!isRustRuntimeReady) await initRustRuntime();
   configMap = Map.of(configMap);
   for (final key in ['vpnProps', 'accessControl', 'appSetting']) {
     if (configMap[key] case final Map value) {
