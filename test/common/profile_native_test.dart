@@ -70,7 +70,7 @@ void main() {
     final names = ['DIRECT', 'JP', 'JP-01', 'JP', '香港', '香港', 'GLOBAL'];
     final taken = {...reservedCustomProxyNames};
     expect(await allocateProxyNames(names: names, reserved: taken.toList()), [
-      for (final name in names) freeProxyName(name, taken),
+      'DIRECT-01', 'JP', 'JP-01', 'JP-02', '香港', '香港-01', 'GLOBAL-01',
     ]);
     final result = await makeRealProfileTask(profile);
     expect(result.yaml, writeYaml(loadYaml(result.yaml)));

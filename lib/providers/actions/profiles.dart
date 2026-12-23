@@ -619,16 +619,16 @@ class ProfilesAction extends _$ProfilesAction {
       }
       definitions.addAll(batch);
     }
-    final names = definitions.map(linkProxyName).toList();
-    final allocated = isRustRuntimeReady
-        ? await allocateProxyNames(names: names, reserved: taken.toList())
-        : [for (final name in names) freeProxyName(name, taken)];
-    final proxies = [
-      for (final (i, definition) in definitions.indexed)
-        {...definition, 'name': allocated[i]},
-    ];
+    final proxies = await decodeJSONTask<List<dynamic>>(
+      await invokeApi(await encodeJSONTask({
+        'op': 'links',
+        'action': 'import',
+        'definitions': definitions,
+        'reserved': taken.toList(),
+      })),
+    );
     final config = await encodeYamlTask({'proxies': proxies});
-    return (allocated.first, proxies.length, utf8.encode(config));
+    return (proxies.first['name'] as String, proxies.length, utf8.encode(config));
   }
 
   void setProfileAndAutoApply(Profile profile) {

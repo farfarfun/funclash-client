@@ -167,253 +167,128 @@ Map<int, List<CustomIssue>> customProxyListIssues(Ref ref) {
       ref.watch(customProxyCoreErrorsProvider).value ?? const <int, String>{};
   final groupNames =
       ref.watch(customGroupNamesProvider).value ?? const <String>{};
-  final byName = <String, List<CustomProxy>>{};
-  for (final proxy in proxies) {
-    byName.putIfAbsent(proxy.name, () => []).add(proxy);
-  }
-  return {
-    for (final proxy in proxies)
-      if (customProxyIssues(
-            proxy,
-            proxies: byName[proxy.name]!,
-            groupNames: groupNames,
-            coreError: coreErrors[proxy.id],
-          )
-          case final issues when issues.isNotEmpty)
-        proxy.id: issues,
-  };
+  if (proxies.isEmpty) return const {};
+  return _proxyIssues(proxies, groupNames, coreErrors);
 }
 
-/// [groupNames] are every custom profile's: a proxy and a group of one name
-/// would stand for each other in the profiles naming the proxy.
+Object? _links(String action, Map<String, Object?> input) =>
+    jsonDecode(profileDecision(request: jsonEncode({
+      'op': 'links',
+      'action': action,
+      ...input,
+    })));
+
+Map<int, List<CustomIssue>> _proxyIssues(
+  Iterable<CustomProxy> proxies,
+  Set<String> groups,
+  Map<int, String> errors,
+) => _indexedIssues(_links('issues', {
+  'proxies': [for (final p in proxies) [p.id, p.name, errors[p.id]]],
+  'reserved': reservedCustomProxyNames.toList(),
+  'groups': groups.toList(),
+}) as Map<String, dynamic>);
+
 List<CustomIssue> customProxyIssues(
   CustomProxy proxy, {
   required Iterable<CustomProxy> proxies,
   required Set<String> groupNames,
   String? coreError,
-}) {
-  final name = proxy.name;
-  return [
-    if (name.isEmpty)
-      const CustomIssue.emptyName()
-    else if (reservedCustomProxyNames.contains(name))
-      CustomIssue.reservedName(name)
-    else if (groupNames.contains(name) ||
-        proxies.any((item) => item.id != proxy.id && item.name == name))
-      CustomIssue.duplicateName(name),
-    if (coreError != null) CustomIssue.coreRejected(coreError),
-  ];
-}
+}) => _proxyIssues(
+  [for (final item in proxies) if (item.id != proxy.id) item, proxy],
+  groupNames,
+  {proxy.id: ?coreError},
+)[proxy.id] ?? const [];
 
 List<CustomProxy> importedCustomProxies(
   List<Map<String, dynamic>> definitions, {
   required Iterable<CustomProxy> existing,
   required Set<String> groupNames,
 }) {
-  final taken = {
-    ...reservedCustomProxyNames,
-    ...groupNames,
-    ...existing.map((proxy) => proxy.name),
-  };
-  return [
-    for (final definition in definitions)
-      CustomProxy.fromDefinition({
-        ...definition,
-        'name': freeProxyName(linkProxyName(definition), taken),
-      }),
-  ];
+  final rows = _links('import', {
+    'definitions': definitions,
+    'reserved': [
+      ...reservedCustomProxyNames,
+      ...groupNames,
+      for (final proxy in existing) proxy.name,
+    ],
+  }) as List;
+  return [for (final row in rows) CustomProxy.fromDefinition(row)];
 }
 
-typedef ShareLinkLine = ({int line, String link, CustomProxy? kept});
+typedef ShareLinkLine = ({int line, String link});
 
-/// [next], read from an edited link, plus what [previous] holds that its own
-/// link, read back as [linked], cannot carry, which the user could not remove.
 Map<String, dynamic> withUnlinkedFields(
   Map<String, dynamic> next, {
   required Map<String, dynamic> previous,
   required Map<String, dynamic>? linked,
-}) {
-  if (linked == null || next['type'] != previous['type']) {
-    return next;
-  }
-  return _withUnlinked(next, previous, linked);
-}
+}) => _links('preserve', {
+  'next': next, 'previous': previous, 'linked': linked,
+}) as Map<String, dynamic>;
 
-Map<String, dynamic> _withUnlinked(
-  Map<String, dynamic> next,
-  Map<dynamic, dynamic> previous,
-  Map<dynamic, dynamic> linked,
-) {
-  final result = {...next};
-  for (final MapEntry(:key, :value) in previous.entries) {
-    final carried = linked[key];
-    final edited = result[key];
-    if (!linked.containsKey(key)) {
-      result.putIfAbsent(key.toString(), () => value);
-    } else if (value is Map && carried is Map && edited is Map) {
-      result[key.toString()] = _withUnlinked(
-        Map<String, dynamic>.from(edited),
-        value,
-        carried,
-      );
-    }
-  }
-  return result;
-}
-
-/// A line that repeats a proxy's own link keeps that proxy as it is, since a
-/// link carries fewer fields than the mapping.
 class ShareLinkEdit {
   final List<CustomProxy> previous;
   final List<String> links;
-  final List<ShareLinkLine> lines;
+  final List<dynamic> _lines;
+  final Map<int, String> droppedLinks;
 
-  const ShareLinkEdit._(this.previous, this.links, this.lines);
+  const ShareLinkEdit._(this.previous, this.links, this._lines, this.droppedLinks);
 
   factory ShareLinkEdit.read(
     String text, {
     required List<CustomProxy> previous,
     required List<String> links,
   }) {
-    final unused = <String, List<CustomProxy>>{};
-    for (final (index, proxy) in previous.indexed) {
-      if (links[index].isNotEmpty) {
-        unused.putIfAbsent(links[index], () => []).add(proxy);
-      }
-    }
-    final lines = <ShareLinkLine>[];
-    for (final (index, line) in text.split('\n').indexed) {
-      final link = line.trim();
-      if (link.isEmpty) {
-        continue;
-      }
-      final matches = unused[link];
-      lines.add((
-        line: index + 1,
-        link: link,
-        kept: matches == null || matches.isEmpty ? null : matches.removeAt(0),
-      ));
-    }
-    return ShareLinkEdit._(previous, links, lines);
+    final plan = _links('read', {'text': text, 'links': links}) as Map;
+    return ShareLinkEdit._(previous, links, plan['lines'], {
+      for (final i in plan['dropped']) previous[i].id: links[i],
+    });
   }
 
   static String textOf(List<String> links) =>
       links.where((link) => link.isNotEmpty).join('\n');
 
-  List<ShareLinkLine> get pending =>
-      lines.where((line) => line.kept == null).toList();
+  List<ShareLinkLine> get pending => [
+    for (final row in _lines)
+      if (row[2] == null) (line: row[0] as int, link: row[1] as String),
+  ];
 
-  Map<int, String> get droppedLinks {
-    final keptIds = {for (final line in lines) ?line.kept?.id};
-    return {
-      for (final (index, proxy) in previous.indexed)
-        if (links[index].isNotEmpty && !keptIds.contains(proxy.id))
-          proxy.id: links[index],
-    };
-  }
-
-  /// A proxy named after one the edit dropped takes over its id, so each
-  /// profile's dialer for it stays, and the options it listed without a
-  /// value, which no link carries.
   List<CustomProxy> apply(
     Map<int, List<Map<String, dynamic>>> decoded, {
     required Set<String> groupNames,
     Map<int, Map<String, dynamic>> linked = const {},
   }) {
-    final keptIds = {for (final line in lines) ?line.kept?.id};
-    final dropped = <String, CustomProxy>{
-      for (final (index, proxy) in previous.indexed)
-        if (links[index].isNotEmpty && !keptIds.contains(proxy.id))
-          proxy.name: proxy,
-    };
-    final taken = {
-      ...reservedCustomProxyNames,
-      ...groupNames,
-      for (final (index, proxy) in previous.indexed)
-        if (links[index].isEmpty) proxy.name,
-      for (final line in lines) ?line.kept?.name,
-    };
-    final edited = <CustomProxy>[];
-    for (final line in lines) {
-      final kept = line.kept;
-      if (kept != null) {
-        edited.add(kept);
-        continue;
-      }
-      for (final definition in decoded[line.line] ?? const []) {
-        final base = linkProxyName(definition);
-        final replaced = taken.contains(base) ? null : dropped.remove(base);
-        final name = freeProxyName(base, taken);
-        final named = <String, dynamic>{...definition, 'name': name};
-        final proxy = CustomProxy.fromDefinition(
-          replaced == null
-              ? named
-              : withUnlinkedFields(
-                  named,
-                  previous: replaced.definition,
-                  linked: linked[replaced.id],
-                ),
-          id: replaced?.id,
-        );
-        edited.add(
-          replaced == null
-              ? proxy
-              : proxy.copyWith(
-                  emptyOptions: {
-                    for (final field in replaced.emptyOptions)
-                      if (replaced.valueOf(field) == null) field,
-                  },
-                ),
-        );
-      }
-    }
-    final following = <int?, List<CustomProxy>>{};
-    int? anchor;
-    for (final (index, proxy) in previous.indexed) {
-      if (links[index].isEmpty) {
-        following.putIfAbsent(anchor, () => []).add(proxy);
-      } else if (keptIds.contains(proxy.id)) {
-        anchor = proxy.id;
-      }
-    }
+    final rows = _links('apply', {
+      'previous': [for (final p in previous) p.definition],
+      'links': links,
+      'lines': _lines,
+      'reserved': [...reservedCustomProxyNames, ...groupNames],
+      'decoded': {for (final e in decoded.entries) e.key.toString(): e.value},
+      'linked': {
+        for (final (i, p) in previous.indexed) i.toString(): ?linked[p.id],
+      },
+    }) as List;
     return [
-      ...?following[null],
-      for (final proxy in edited) ...[proxy, ...?following[proxy.id]],
+      for (final row in rows)
+        if (row is int) previous[row] else _edited(row),
     ];
   }
-}
 
-// Duplicate empty link fragments receive numeric suffixes such as -01.
-final _unnamedLinkPattern = RegExp(r'^(-\d+)?$');
-
-String linkProxyName(Map<String, dynamic> definition) {
-  final name = definition['name']?.toString().trim() ?? '';
-  if (!_unnamedLinkPattern.hasMatch(name)) {
-    return name;
+  CustomProxy _edited(Map<String, dynamic> row) {
+    final index = row['index'] as int?;
+    final kept = index == null ? null : previous[index];
+    final proxy = CustomProxy.fromDefinition(row['definition'], id: kept?.id);
+    if (kept == null) return proxy;
+    return proxy.copyWith(emptyOptions: {
+      for (final field in kept.emptyOptions)
+        if (kept.valueOf(field) == null) field,
+    });
   }
-  return definition['server']?.toString() ?? definition['type'].toString();
 }
-
-String _numberedName(String base, int index) =>
-    '$base-${index.toString().padLeft(2, '0')}';
-
-String freeProxyName(String base, Set<String> taken) {
-  var name = base;
-  for (var index = 1; !taken.add(name); index++) {
-    name = _numberedName(base, index);
-  }
-  return name;
-}
-
-final _numberSuffix = RegExp(r'-\d{2,}$');
 
 String copiedProxyName(String name, Set<String> taken) {
-  final base = name.replaceFirst(_numberSuffix, '');
-  var index = 1;
-  while (!taken.add(_numberedName(base, index))) {
-    index++;
-  }
-  return _numberedName(base, index);
+  final copy = _links('copy', {'name': name, 'reserved': taken.toList()}) as String;
+  taken.add(copy);
+  return copy;
 }
 
 Object? _graph(Map<String, Object?> input) => jsonDecode(
@@ -465,6 +340,7 @@ List<Map<String, dynamic>> appProxiesPayload(
 List<CustomIssue> _issues(Object? rows) => [
   for (final row in rows as List? ?? const [])
     switch (row[0]) {
+      'coreRejected' => CustomIssue.coreRejected(row[1]),
       'emptyName' => const CustomIssue.emptyName(),
       'reservedName' => CustomIssue.reservedName(row[1]),
       'duplicateName' => CustomIssue.duplicateName(row[1]),
