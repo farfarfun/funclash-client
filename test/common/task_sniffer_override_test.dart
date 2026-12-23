@@ -6,6 +6,8 @@ import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 Map<String, dynamic> _profileSniffer() => jsonDecode('''
 {
   "enable": false,
@@ -53,6 +55,7 @@ Future<YamlMap?> _snifferOf({
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test('overrides only the selected sniffer keys of a profile', () async {
     final sniffer = await _snifferOf(rawConfig: {'sniffer': _profileSniffer()});
 

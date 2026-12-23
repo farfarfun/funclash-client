@@ -4,6 +4,8 @@ import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 const _profileNtp = <String, dynamic>{
   'enable': true,
   'server': 'ntp.aliyun.com',
@@ -39,6 +41,7 @@ Future<YamlMap?> _ntpOf({
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test('overrides only the selected NTP keys of a profile', () async {
     final ntp = await _ntpOf(rawConfig: {'ntp': _profileNtp});
 

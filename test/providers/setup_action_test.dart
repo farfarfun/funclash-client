@@ -25,6 +25,8 @@ import 'package:yaml/yaml.dart';
 
 import '../helpers/test_profiles.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -123,6 +125,7 @@ class TestSetupAction extends SetupAction {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() {
     registerFallbackValue(const SetupParams(selectedMap: {}, testUrl: ''));
@@ -1560,29 +1563,5 @@ void main() {
         verify(() => core.setupConfig(any())).called(1);
       },
     );
-  });
-
-  group('excludePanelPortInTun', () {
-    test('adds panel port to src and dst exclusions without duplicates', () {
-      final raw = <String, dynamic>{
-        'tun': {
-          'exclude-src-port': [22, '8818'],
-          'exclude-dst-port': [53],
-        },
-      };
-
-      final updated = excludePanelPortInTun(raw, 8818);
-      final tun = updated['tun'] as Map<String, dynamic>;
-
-      expect(tun['exclude-src-port'], [22, 8818]);
-      expect(tun['exclude-dst-port'], [53, 8818]);
-    });
-
-    test('ignores ports outside the valid TCP range', () {
-      final raw = <String, dynamic>{'mode': 'rule'};
-
-      expect(excludePanelPortInTun(raw, 0), raw);
-      expect(excludePanelPortInTun(raw, 70000), raw);
-    });
   });
 }

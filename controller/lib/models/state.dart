@@ -327,30 +327,6 @@ abstract class ComputeGroupsState with _$ComputeGroupsState {
 }
 
 @freezed
-abstract class MakeRealProfileState with _$MakeRealProfileState {
-  const factory MakeRealProfileState({
-    required String profilesPath,
-    required int profileId,
-    required Map<String, dynamic> rawConfig,
-    required PatchClashConfig realPatchConfig,
-    @Default(ProfileOverrides()) ProfileOverrides overrides,
-
-    /// Set for a subscription, whose own DNS values an emptied entry replaces.
-    @Default(false) bool keepEmptyDnsOverrides,
-    required bool appendSystemDns,
-    required List<ProxyGroup> proxyGroups,
-    required List<Rule> rules,
-    required List<Rule> addedRules,
-    required String defaultUA,
-    @Default([]) List<String> authentication,
-    @Default({}) Map<String, dynamic> injectedProxyProviders,
-    @Default({}) Map<String, dynamic> injectedRuleProviders,
-    String? matchTarget,
-    @Default(false) bool safeMode,
-  }) = _MakeRealProfileState;
-}
-
-@freezed
 abstract class MigrationData with _$MigrationData {
   const factory MigrationData({
     List<IconSet>? iconSets,

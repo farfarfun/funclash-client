@@ -11,7 +11,7 @@ import 'package:yaml/yaml.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
-  test('native profile output matches the panel preview and digest', () async {
+  test('native preview, stored bytes and digest agree', () async {
     const profile = MakeRealProfileState(
       profilesPath: '/profiles',
       profileId: 42,
@@ -64,7 +64,6 @@ void main() {
       safeMode: true,
     );
     expect(isRustRuntimeReady, isFalse);
-    final preview = await makeRealProfileTask(profile);
     await initEditorNative();
     expect(isRustRuntimeReady, isTrue);
     final names = ['DIRECT', 'JP', 'JP-01', 'JP', '香港', '香港', 'GLOBAL'];
@@ -73,8 +72,8 @@ void main() {
       for (final name in names) freeProxyName(name, taken),
     ]);
     final result = await makeRealProfileTask(profile);
-    expect(loadYaml(result.yaml), loadYaml(preview.yaml));
-    expect(result, preview);
+    expect(result.yaml, yaml.encode(loadPlainYaml(result.yaml)));
+    expect(result.md5, result.yaml.toMd5());
     final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
     expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');
     expect(rules[1], 'DOMAIN,MATCH,DIRECT');
@@ -122,9 +121,14 @@ void main() {
         'rules': ['DOMAIN,one\nline,DIRECT', 'MATCH,Proxy'],
       },
     );
-    final fallback = await prepareProfileFileTask(multiline);
-    expect(fallback.dispose, isNull);
-    await fallback.write(file.path);
+    final output = await prepareProfileFileTask(multiline);
+    addTearDown(output.dispose!);
+    await output.write(file.path);
+    expect(output.md5, file.readAsStringSync().toMd5());
+    expect(
+      (loadYaml(file.readAsStringSync()) as YamlMap)['rules'],
+      multiline.rawConfig['rules'],
+    );
     expect(
       file.readAsStringSync(),
       (await makeRealProfileTask(multiline)).yaml,

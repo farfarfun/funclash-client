@@ -26,15 +26,11 @@ abstract interface class PreparedProfile {
   void dispose();
 }
 
-Future<(PreparedProfile, String)?> assembleProfile({
-  required List<int> before,
-  required List<int> rules,
-  required int ruleCount,
-  required List<int> after,
-  required List<(String, bool)> added,
-  String? matchTarget,
-}) =>
-    throw UnsupportedError('native profile assembly requires the desktop host');
+Future<String?> parseProfile({required List<int> bytes}) =>
+    throw UnsupportedError('profile parsing requires the native host');
+
+Future<(PreparedProfile, String)> prepareProfile({required String request}) =>
+    throw UnsupportedError('profile assembly requires the native host');
 
 Future<List<String>> allocateProxyNames({
   required List<String> names,

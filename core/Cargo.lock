@@ -1660,7 +1660,7 @@ name = "funclash-common"
 version = "3.0.18"
 dependencies = [
  "anyhow",
- "serde-saphyr",
+ "funclash-profile",
  "serde_json",
  "sha2 0.10.9",
  "time",
@@ -1698,6 +1698,17 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "funclash-profile"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "md-5 0.10.6",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
 ]
 
 [[package]]

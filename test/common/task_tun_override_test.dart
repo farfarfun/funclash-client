@@ -4,6 +4,8 @@ import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 const _overrides = ProfileOverrides(
   tun: ProfileTun(disableIcmpForwarding: true, excludeInterface: ['docker0']),
   tunOverrideKeys: {
@@ -35,6 +37,7 @@ Future<YamlMap> _tunOf({
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test('writes the selected keys beside the network settings', () async {
     final tun = await _tunOf(rawConfig: {});
 

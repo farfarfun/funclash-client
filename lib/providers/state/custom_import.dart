@@ -73,14 +73,11 @@ const _importedSections = [
 ];
 
 Future<CustomProfileImport> readCustomProfileImport(
-  ({Uint8List bytes, CustomImportApp app, bool native}) input,
+  ({Uint8List bytes, CustomImportApp app}) input,
 ) async {
-  final Object? document;
-  try {
-    document = loadPlainYaml(utf8.decode(input.bytes));
-  } on FormatException {
-    throw const CustomImportException(CustomImportIssue.unreadable);
-  }
+  if (!isRustRuntimeReady) await initRustRuntime();
+  final parsed = await parseProfile(bytes: input.bytes);
+  final document = parsed == null ? null : jsonDecode(parsed);
   if (document is! Map<String, Object?> ||
       !_importedSections.any(document.containsKey)) {
     throw const CustomImportException(CustomImportIssue.unreadable);
@@ -114,7 +111,6 @@ Future<CustomProfileImport> readCustomProfileImport(
       for (final item in _listOf(document['proxies']))
         if (item is Map) Map<String, dynamic>.from(item),
     ],
-    native: input.native,
     groups: groups,
     rules: rules,
     existing: app.proxies,
@@ -332,150 +328,47 @@ _importProxies(
   required List<Rule> rules,
   required List<Map<String, dynamic>> existing,
   required Set<String> groupNames,
-  required bool native,
 }) async {
-  if (native) {
-    if (!isRustRuntimeReady) await initRustRuntime();
-    List<Object?> entry(Map<String, dynamic> proxy) => [
-      _nameOf(proxy),
-      _comparable(proxy),
-      _identityOf(proxy),
-      proxy['dialer-proxy']?.toString() ?? '',
-    ];
-    final response = await planProxyImport(
-      request: jsonEncode([
-        existing.map(entry).toList(),
-        proxies.map(entry).toList(),
-        groups.map(_nameOf).toList(),
-        groupNames.toList(),
-        reservedCustomProxyNames.toList(),
-        [
-          for (final group in groups)
-            [for (final item in _listOf(group['proxies'])) item.toString()],
-        ],
-        [for (final rule in rules) rule.ruleTarget],
-      ]),
-    );
-    if (response != null) {
-      final result = jsonDecode(response) as Map<String, dynamic>;
-      return (
-        names: Map<String, String>.from(result['names'] as Map),
-        importedGroupNames: List<String>.from(result['groups'] as List),
-        members: [
-          for (final group in result['members'] as List)
-            List<String>.from(group as List),
-        ],
-        targets: List<String?>.from(result['targets'] as List),
-        added: [
-          for (final item in result['added'] as List)
-            {
-              ..._withoutDialer(proxies[item[0] as int]),
-              'name': item[1] as String,
-            },
-        ],
-        dialers: Map<String, String>.from(result['dialers'] as Map),
-      );
-    }
-  }
-  const equality = DeepCollectionEquality();
-  final held = LinkedHashMap<Object?, String>(
-    equals: equality.equals,
-    hashCode: equality.hash,
+  List<Object?> entry(Map<String, dynamic> proxy) => [
+    _nameOf(proxy),
+    _comparable(proxy),
+    _identityOf(proxy),
+    proxy['dialer-proxy']?.toString() ?? '',
+  ];
+  final response = await planProxyImport(
+    request: jsonEncode([
+      existing.map(entry).toList(),
+      proxies.map(entry).toList(),
+      groups.map(_nameOf).toList(),
+      groupNames.toList(),
+      reservedCustomProxyNames.toList(),
+      [
+        for (final group in groups)
+          [for (final item in _listOf(group['proxies'])) item.toString()],
+      ],
+      [for (final rule in rules) rule.ruleTarget],
+    ]),
   );
-  final identities = HashSet<List<Object?>>(
-    equals: equality.equals,
-    hashCode: equality.hash,
-  );
-  for (final definition in existing) {
-    final name = _nameOf(definition);
-    if (name.isNotEmpty) {
-      held.putIfAbsent(_comparable(definition), () => name);
-      if (_identityOf(definition) case final identity?) {
-        identities.add(identity);
-      }
-    }
+  if (response == null) {
+    throw const CustomImportException(CustomImportIssue.unreadable);
   }
-  final existingNames = {for (final item in existing) _nameOf(item)};
-  final kept = {
-    for (final proxy in proxies)
-      if (!existingNames.contains(_nameOf(proxy)) &&
-          !groupNames.contains(_nameOf(proxy)))
-        _nameOf(proxy),
-    for (final group in groups)
-      if (!existingNames.contains(_nameOf(group))) _nameOf(group),
-  };
-  final taken = {
-    ...reservedCustomProxyNames,
-    ...existingNames,
-    ...groupNames,
-    ...kept,
-  };
-  final used = <String>{};
-  final pending = <String>[];
-  String? reserve(String name, {bool proxy = false}) {
-    if ((!proxy || !reservedCustomProxyNames.contains(name)) &&
-        kept.contains(name) &&
-        used.add(name)) {
-      return name;
-    }
-    pending.add(name);
-    return null;
-  }
-
-  final assigned = <String?>[];
-  final additions = <int>[];
-  for (final (index, proxy) in proxies.indexed) {
-    final name = _nameOf(proxy);
-    if (held[_comparable(proxy)] case final same?) {
-      assigned.add(same);
-    } else if (identities.contains(_identityOf(proxy))) {
-      assigned.add(name);
-    } else {
-      assigned.add(reserve(name, proxy: true));
-      additions.add(index);
-    }
-  }
-  final groupSlots = [for (final group in groups) reserve(_nameOf(group))];
-  final replacements = [
-    for (final name in pending) freeProxyName(name, taken),
-  ];
-  var next = 0;
-  final names = <String, String>{};
-  String resolve(String original, String? slot) {
-    final name = slot ?? replacements[next++];
-    names.putIfAbsent(original, () => name);
-    return name;
-  }
-
-  final proxyNames = [
-    for (final (index, proxy) in proxies.indexed)
-      resolve(_nameOf(proxy), assigned[index]),
-  ];
-  final added = [
-    for (final index in additions)
-      {..._withoutDialer(proxies[index]), 'name': proxyNames[index]},
-  ];
-  final importedGroupNames = [
-    for (final (index, group) in groups.indexed)
-      resolve(_nameOf(group), groupSlots[index]),
-  ];
-  final dialers = {
-    for (final (index, proxy) in proxies.indexed)
-      if (proxy['dialer-proxy']?.toString() case final dialer?
-          when dialer.isNotEmpty)
-        proxyNames[index]: names[dialer] ?? dialer,
-  };
+  final result = jsonDecode(response) as Map<String, dynamic>;
   return (
-    names: names,
-    importedGroupNames: importedGroupNames,
+    names: Map<String, String>.from(result['names'] as Map),
+    importedGroupNames: List<String>.from(result['groups'] as List),
     members: [
-      for (final group in groups) _renamedList(group['proxies'], names),
+      for (final group in result['members'] as List)
+        List<String>.from(group as List),
     ],
-    targets: [
-      for (final rule in rules) names[rule.ruleTarget] ?? rule.ruleTarget,
+    targets: List<String?>.from(result['targets'] as List),
+    added: [
+      for (final item in result['added'] as List)
+        {
+          ..._withoutDialer(proxies[item[0] as int]),
+          'name': item[1] as String,
+        },
     ],
-    added: added,
-    dialers: dialers,
+    dialers: Map<String, String>.from(result['dialers'] as Map),
   );
 }
 

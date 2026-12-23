@@ -8,7 +8,6 @@ import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart' show SelectionIndex;
-import 'package:funclash_controller/common/rule_target.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
@@ -193,9 +192,7 @@ ClashConfig buildClashConfig(Map<String, dynamic> configMap) {
 Future<({String yaml, String md5})> makeRealProfileTask(
   MakeRealProfileState data,
 ) async {
-  final result = await _nativeProfile(data);
-  if (result == null) return compute(_dartProfile, data);
-  final (file, md5) = result;
+  final (file, md5) = await _nativeProfile(data);
   try {
     return (yaml: await file.preview(), md5: md5);
   } finally {
@@ -203,20 +200,29 @@ Future<({String yaml, String md5})> makeRealProfileTask(
   }
 }
 
-Future<(PreparedProfile, String)?> _nativeProfile(
+Future<(PreparedProfile, String)> _nativeProfile(
   MakeRealProfileState data,
-) async {
-  if (!isRustRuntimeReady) return null;
-  final parts = await compute(_profileParts, data);
-  return assembleProfile(
-    before: parts.before,
-    rules: parts.rules,
-    ruleCount: parts.ruleCount,
-    after: parts.after,
-    added: parts.added,
-    matchTarget: data.matchTarget,
-  );
-}
+) async => prepareProfile(request: await compute(_profileRequest, data));
+
+String _profileRequest(MakeRealProfileState data) => jsonEncode({
+  'profilesPath': data.profilesPath,
+  'profileId': data.profileId,
+  'raw': data.rawConfig,
+  'patch': data.realPatchConfig,
+  'overrides': data.overrides,
+  'keepEmptyDns': data.keepEmptyDnsOverrides,
+  'appendSystemDns': data.appendSystemDns,
+  'proxyGroups': [for (final group in data.proxyGroups) group.definition],
+  'rules': [for (final rule in data.rules) rule.rawValue],
+  'addedRules': [for (final rule in data.addedRules) rule.rawValue],
+  'defaultUa': data.defaultUA,
+  'authentication': data.authentication,
+  'proxyProviders': data.injectedProxyProviders,
+  'ruleProviders': data.injectedRuleProviders,
+  'matchTarget': data.matchTarget,
+  'panelPort': data.panelPort,
+  'safeMode': data.safeMode,
+});
 
 typedef ProfileFile = ({
   String md5,
@@ -225,298 +231,21 @@ typedef ProfileFile = ({
 });
 
 Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState? data) async {
-  if (data != null) {
-    final result = await _nativeProfile(data);
-    if (result != null) {
-      final (file, md5) = result;
-      return (
-        md5: md5,
-        write: (path) =>
-            writePathAtomically(path, (temp) => file.writeTo(path: temp)),
-        dispose: file.dispose,
-      );
-    }
+  if (data == null) {
+    return (
+      md5: '',
+      write: (path) => writePathAsStringAtomically(path, ''),
+      dispose: null,
+    );
   }
-  final profile = data == null
-      ? (yaml: '', md5: '')
-      : await compute(_dartProfile, data);
+  final (file, md5) = await _nativeProfile(data);
   return (
-    md5: profile.md5,
-    write: (path) => writePathAsStringAtomically(path, profile.yaml),
-    dispose: null,
+    md5: md5,
+    write: (path) =>
+        writePathAtomically(path, (temp) => file.writeTo(path: temp)),
+    dispose: file.dispose,
   );
 }
-
-typedef _ProfileParts = ({
-  Uint8List before,
-  Uint8List rules,
-  int ruleCount,
-  Uint8List after,
-  List<(String, bool)> added,
-});
-
-_ProfileParts _profileParts(MakeRealProfileState data) {
-  final custom = data.rules.isNotEmpty;
-  final rules = custom
-      ? [for (final rule in data.rules) rule.rawValue]
-      : List<String>.from(data.rawConfig['rules'] ?? const []);
-  final before = <String, dynamic>{};
-  final after = <String, dynamic>{};
-  var section = before;
-  for (final entry in _profileConfig(data).entries) {
-    if (entry.key == 'rules') {
-      section = after;
-    } else {
-      section[entry.key] = entry.value;
-    }
-  }
-  Uint8List encode(Map<String, dynamic> map) =>
-      map.isEmpty ? Uint8List(0) : utf8.encode(yaml.encode(map));
-  return (
-    before: encode(before),
-    rules: utf8.encode(rules.join('\n')),
-    ruleCount: rules.length,
-    after: encode(after),
-    added: [
-      if (!custom)
-        for (final rule in data.addedRules)
-          (rule.rawValue, _placeholder(rule)),
-    ],
-  );
-}
-
-({String yaml, String md5}) _dartProfile(MakeRealProfileState data) {
-  final text = _profileYaml(data);
-  return (yaml: text, md5: text.toMd5());
-}
-
-String _profileYaml(MakeRealProfileState data) {
-  final config = _profileConfig(data);
-  config['rules'] = _profileRules(data);
-  return yaml.encode(config);
-}
-
-Map<String, dynamic> _profileConfig(MakeRealProfileState data) {
-  final rawConfig = Map<String, dynamic>.from(data.rawConfig);
-  final realPatchConfig = data.realPatchConfig;
-  final profilesPath = data.profilesPath;
-  final profileId = data.profileId;
-  final overrides = data.overrides;
-  final appendSystemDns = data.appendSystemDns;
-  final defaultUA = data.defaultUA;
-  String getProvidersFilePathInner(String type, String key) {
-    return join(
-      profilesPath,
-      providersDirectoryName,
-      profileId.toString(),
-      type,
-      key.toMd5(),
-    );
-  }
-
-  void confineProviders(String section, String type) {
-    final providers = rawConfig[section];
-    if (providers is! Map) {
-      return;
-    }
-    for (final name in providers.keys) {
-      final provider = providers[name];
-      if (provider is! Map || provider['type'] == 'inline') {
-        continue;
-      }
-      // Two providers may share a URL and differ only by header.
-      final url = provider['url'];
-      final hasUrl = url is String && url.isNotEmpty;
-      final path = getProvidersFilePathInner(
-        type,
-        hasUrl ? '$name@$url' : '$section/$name',
-      );
-      if (hasUrl) {
-        _migrateLegacyProviderFile(
-          legacyPath: getProvidersFilePathInner(type, url),
-          newPath: path,
-        );
-      }
-      provider['path'] = path;
-    }
-  }
-
-  rawConfig['external-controller'] =
-      data.safeMode || realPatchConfig.secret.isEmpty
-      ? ''
-      : realPatchConfig.externalController.value;
-  rawConfig['secret'] = realPatchConfig.secret;
-  // Local controllers accept connections without the TCP secret.
-  rawConfig['external-controller-tls'] = '';
-  rawConfig['external-controller-unix'] = '';
-  rawConfig['external-controller-pipe'] = '';
-  final iptables = rawConfig['iptables'];
-  if (iptables is Map) {
-    final inboundInterface = iptables['inbound-interface'];
-    if (inboundInterface is String && inboundInterface.contains(' ')) {
-      rawConfig['iptables'] = {'enable': false};
-    }
-  }
-  rawConfig['external-ui'] = '';
-  switch (realPatchConfig.interfaceNameMode) {
-    case InterfaceNameMode.clear:
-      rawConfig['interface-name'] = '';
-    case InterfaceNameMode.follow:
-      break;
-    case InterfaceNameMode.custom:
-      rawConfig['interface-name'] = realPatchConfig.interfaceName;
-  }
-  rawConfig['external-ui-url'] = '';
-  rawConfig['tcp-concurrent'] = realPatchConfig.tcpConcurrent;
-  rawConfig['unified-delay'] = realPatchConfig.unifiedDelay;
-  rawConfig['ipv6'] = realPatchConfig.ipv6;
-  rawConfig['log-level'] = realPatchConfig.logLevel.name;
-  rawConfig['port'] = 0;
-  rawConfig['socks-port'] = 0;
-  rawConfig['keep-alive-interval'] = realPatchConfig.keepAliveInterval;
-  rawConfig['keep-alive-idle'] = realPatchConfig.keepAliveIdle;
-  rawConfig['disable-keep-alive'] = realPatchConfig.disableKeepAlive;
-  rawConfig['routing-mark'] = realPatchConfig.routingMark;
-  rawConfig['mixed-port'] = realPatchConfig.mixedPort;
-  rawConfig['port'] = realPatchConfig.port;
-  rawConfig['socks-port'] = realPatchConfig.socksPort;
-  rawConfig['redir-port'] = realPatchConfig.redirPort;
-  rawConfig['tproxy-port'] = realPatchConfig.tproxyPort;
-  rawConfig['find-process-mode'] = realPatchConfig.findProcessMode.name;
-  rawConfig['allow-lan'] = realPatchConfig.allowLan;
-  // The app owns local inbound authentication; a profile-provided
-  // skip-auth-prefixes could silently exempt loopback and defeat it.
-  rawConfig['authentication'] = data.authentication;
-  rawConfig['skip-auth-prefixes'] = [];
-  rawConfig['mode'] = realPatchConfig.mode.name;
-  rawConfig['tun'] = {
-    if (rawConfig['tun'] is Map) ...rawConfig['tun'] as Map,
-    ...overrides.tun.overrideJson(overrides.tunOverrideKeys),
-    ...realPatchConfig.tun.toJson(),
-  };
-  rawConfig['geodata-loader'] = realPatchConfig.geodataLoader.name;
-  rawConfig['geo-auto-update'] = realPatchConfig.geoAutoUpdate;
-  rawConfig['geo-update-interval'] = realPatchConfig.geoUpdateInterval;
-  final snifferOverride = overrides.sniffer.overrideJson(
-    overrides.snifferOverrideKeys,
-  );
-  if (snifferOverride.isNotEmpty) {
-    rawConfig['sniffer'] = mergeSnifferOverride(
-      rawConfig['sniffer'] is Map
-          ? Map<String, dynamic>.from(rawConfig['sniffer'] as Map)
-          : <String, dynamic>{},
-      snifferOverride,
-    );
-  }
-  if (rawConfig['sniffer']?['sniff'] != null) {
-    for (final value in (rawConfig['sniffer']?['sniff'] as Map).values) {
-      if (value['ports'] != null && value['ports'] is List) {
-        value['ports'] =
-            value['ports']?.map((item) => item.toString()).toList() ?? [];
-      }
-    }
-  }
-  if (rawConfig['profile'] == null) {
-    rawConfig['profile'] = {};
-  }
-  void injectUnconfinedProviders(
-    String section,
-    Map<String, dynamic> injected,
-  ) {
-    if (injected.isEmpty) {
-      return;
-    }
-    final providers = rawConfig[section];
-    rawConfig[section] = {
-      ...injected,
-      if (providers is Map) ...providers.cast<String, dynamic>(),
-    };
-  }
-
-  confineProviders('proxy-providers', proxiesProviderDirectoryName);
-  confineProviders('rule-providers', rulesProviderDirectoryName);
-  injectUnconfinedProviders('proxy-providers', data.injectedProxyProviders);
-  injectUnconfinedProviders('rule-providers', data.injectedRuleProviders);
-  rawConfig['profile']['store-selected'] = false;
-  rawConfig['geox-url'] = realPatchConfig.geoXUrl.raw;
-  rawConfig['global-ua'] = realPatchConfig.globalUa ?? defaultUA;
-  if (rawConfig['hosts'] == null) {
-    rawConfig['hosts'] = {};
-  }
-  for (final host in realPatchConfig.hosts.entries) {
-    rawConfig['hosts'][host.key] = host.value.splitByMultipleSeparators;
-  }
-  var rawDns = rawConfig['dns'] is Map
-      ? Map<String, dynamic>.from(rawConfig['dns'] as Map)
-      : <String, dynamic>{};
-  final isEnableDns = rawDns['enable'] == true;
-  const systemDns = 'system://';
-  if (!isEnableDns) {
-    rawDns = mergeDnsOverride(
-      rawDns,
-      baselineDns.overrideJson(baselineDnsOverrideKeys),
-    );
-  }
-  rawDns = mergeDnsOverride(
-    rawDns,
-    overrides.dns.overrideJson(
-      overrides.dnsOverrideKeys,
-      keepEmpty: data.keepEmptyDnsOverrides,
-    ),
-  );
-  rawConfig['dns'] = rawDns;
-  final ntpOverride = overrides.ntp.overrideJson(overrides.ntpOverrideKeys);
-  if (ntpOverride.isNotEmpty) {
-    final rawNtp = rawConfig['ntp'] is Map
-        ? Map<String, dynamic>.from(rawConfig['ntp'] as Map)
-        : <String, dynamic>{};
-    rawConfig['ntp'] = {...rawNtp, ...ntpOverride};
-  }
-  if (appendSystemDns) {
-    final List<String> nameserver = List<String>.from(
-      rawConfig['dns']['nameserver'] ?? [],
-    );
-    if (!nameserver.contains(systemDns)) {
-      rawConfig['dns']['nameserver'] = [...nameserver, systemDns];
-    }
-  }
-  if (data.safeMode) {
-    rawConfig['listeners'] = [];
-    rawConfig['tunnels'] = [];
-    rawConfig['ss-config'] = '';
-    rawConfig['vmess-config'] = '';
-    rawConfig['tuic-server'] = {'enable': false};
-    rawConfig['iptables'] = {'enable': false};
-    rawConfig['dns']['listen'] = '';
-    final rawNtp = rawConfig['ntp'];
-    if (rawNtp is Map) {
-      rawConfig['ntp'] = {
-        ...Map<String, dynamic>.from(rawNtp),
-        NtpOverrideKey.writeToSystem.path: false,
-      };
-    }
-  }
-  if (data.proxyGroups.isNotEmpty) {
-    rawConfig['proxy-groups'] = data.proxyGroups
-        .map((item) => item.definition)
-        .toList();
-  }
-  return rawConfig;
-}
-
-bool _placeholder(Rule rule) =>
-    rule.ruleAction != RuleAction.SUB_RULE &&
-    rule.ruleTarget?.trim().toUpperCase() == 'MATCH';
-
-List<String> _profileRules(MakeRealProfileState data) => mergeProfileRules<Rule>(
-  custom: data.rules,
-  original: data.rawConfig['rules'],
-  added: data.addedRules,
-  override: data.matchTarget,
-  placeholder: _placeholder,
-  render: (rule, target) =>
-      target == null ? rule.rawValue : rule.copyWith(ruleTarget: target).rawValue,
-);
 
 typedef ShakingStoreArgs = ({
   Iterable<int> profileIds,
@@ -588,17 +317,6 @@ List<String> shakeOrphanFiles({
   );
   scanDirectory(scriptsDirPath, (name) => scripts.contains(int.tryParse(name)));
   return targets;
-}
-
-// Best-effort: a legacy url shared by two providers, or any rename failure,
-// just leaves the file to be re-downloaded under the new path.
-void _migrateLegacyProviderFile({
-  required String legacyPath,
-  required String newPath,
-}) {
-  try {
-    movePathSync(legacyPath, newPath);
-  } catch (_) {}
 }
 
 Future<Uint8List> logSummaryArchive(List<Log> logs) => compute(_logSummary, (

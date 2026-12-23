@@ -12,20 +12,14 @@ pub fn convert_share_links(links: Vec<String>, reserved: Vec<String>) -> Option<
 }
 
 #[frb]
-pub fn profile_digest(yaml: Vec<u8>) -> String {
-    funclash_profile::digest(&yaml)
+pub fn parse_profile(bytes: Vec<u8>) -> Option<String> {
+    let text = std::str::from_utf8(&bytes).ok()?;
+    Some(funclash_profile::read_mapping(text).ok()?.to_string())
 }
 
 #[frb]
-pub fn assemble_profile(
-    before: Vec<u8>,
-    rules: Vec<u8>,
-    rule_count: u32,
-    after: Vec<u8>,
-    added: Vec<(String, bool)>,
-    match_target: Option<String>,
-) -> Option<(PreparedProfile, String)> {
-    funclash_profile::assemble_profile(before, rules, rule_count, after, added, match_target)
+pub fn prepare_profile(request: String) -> Result<(PreparedProfile, String), String> {
+    funclash_profile::prepare_profile(&request)
         .map(|(profile, digest)| (PreparedProfile { inner: profile }, digest))
 }
 

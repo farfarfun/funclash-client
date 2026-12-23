@@ -346,6 +346,7 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     @Default({}) Map<String, dynamic> injectedProxyProviders,
     @Default({}) Map<String, dynamic> injectedRuleProviders,
     String? matchTarget,
+    int? panelPort,
     @Default(false) bool safeMode,
   }) = _MakeRealProfileState;
 }

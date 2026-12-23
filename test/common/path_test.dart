@@ -7,6 +7,8 @@ import 'package:path/path.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 class _FakePathProvider extends PathProviderPlatform {
   _FakePathProvider(this.root);
 
@@ -23,6 +25,7 @@ class _FakePathProvider extends PathProviderPlatform {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory root;

@@ -8,9 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 int _double(int value) => value * 2;
 
 void main() {
+  setUpAll(initEditorNative);
   test('encoding helpers round-trip structured data', () async {
     final encoded = await encodeJSONTask({
       'name': 'FunClash',

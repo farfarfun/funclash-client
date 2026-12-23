@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: f22632a8291afd6f4cc177462187568d6d729c04
+          ref: 852cf9c8fd1fc5b212ac40d9e1e26bfcd3552164
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: f22632a8291afd6f4cc177462187568d6d729c04
+          ref: 852cf9c8fd1fc5b212ac40d9e1e26bfcd3552164
           path: funclash-api
           sparse-checkout: /profile/
           sparse-checkout-cone-mode: false
@@ -71,11 +71,42 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           path: client
+          fetch-depth: 2
           persist-credentials: false
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
           flutter-version: '3.50.3'
           cache: true
+      - name: Check for changed Rust bridge declarations
+        id: bridge
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || ! git diff --quiet HEAD^ HEAD -- plugins/rust_api/rust/src/api plugins/rust_api/flutter_rust_bridge.yaml; then
+            echo "generate=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Generate Flutter Rust Bridge bindings
+        if: steps.bridge.outputs.generate == 'true'
+        working-directory: client/plugins/rust_api
+        env:
+          RUSTUP_TOOLCHAIN: stable
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 https://github.com/cargo-bins/cargo-quickinstall/releases/download/cargo-expand-1.0.130/cargo-expand-1.0.130-x86_64-unknown-linux-gnu.tar.gz -o "$RUNNER_TEMP/expand.tgz"
+          curl -fsSL --retry 3 https://github.com/fzyzcjy/flutter_rust_bridge/releases/download/v2.13.0/flutter_rust_bridge_codegen-x86_64-unknown-linux-gnu-v2.13.0.tgz -o "$RUNNER_TEMP/frb.tgz"
+          (cd "$RUNNER_TEMP" && echo 'dae96b065391b880b26c3b9c0302d19fa0139225d7aae8277a4b4394b57e244c  expand.tgz
+          1bb088e6ea42782848ea6507ab745371dbde58c83abef137d3e1e68ce510d45b  frb.tgz' | sha256sum --check)
+          tar xzf "$RUNNER_TEMP/expand.tgz" -C "$HOME/.cargo/bin"
+          tar xzf "$RUNNER_TEMP/frb.tgz" -C "$HOME/.cargo/bin"
+          flutter pub get
+          flutter_rust_bridge_codegen generate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.bridge.outputs.generate == 'true'
+        with:
+          name: rust-bindings
+          path: |
+            client/plugins/rust_api/lib/src/rust/
+            client/plugins/rust_api/rust/src/frb_generated.rs
+          if-no-files-found: error
+          retention-days: 2
       - name: Generate both applications
         run: |
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
@@ -100,12 +131,12 @@ jobs:
             test/common/{boot_record,color,desktop_startup,fixed,font,iterable,log_payload,shape,yaml_writer}_test.dart \
             test/widgets/{animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
-            test/providers/{state_derived,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
+            test/providers/{state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/features/tracker_speed_ranker_test.dart test/views/connections_test.dart \
             test/common/{compute,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule}_test.dart \
             test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
             test/remote test/l10n test/lint/{dynamic_message_key,superellipse_corners,platform_layering}_test.dart \
-            test/common/{delay_order_native,profile_native,network,dav_client,webdav,search,task_pool,task,request,backup_task,task_dns_override,delay}_test.dart \
+            test/common/{delay_order_native,profile_native,path,task_sniffer_override,task_ntp_override,task_tun_override,network,dav_client,webdav,search,task_pool,task,request,backup_task,task_dns_override,delay}_test.dart \
             test/views/{network_review,dns_view,logs_view,proxies_list,add_profile_view,theme,backup_and_restore}_test.dart \
             test/widgets/{scaffold_back,navigation_dock,proxy_card_focus}_test.dart \
             test/manager/{connectivity,core,proxy,vpn,android}_manager_test.dart

@@ -29,11 +29,7 @@ Future<CustomProfileImport> _nativeImport(
   ({Uint8List bytes, CustomImportApp app}) input,
 ) async {
   await initEditorNative();
-  return readCustomProfileImport((
-    bytes: input.bytes,
-    app: input.app,
-    native: true,
-  ));
+  return readCustomProfileImport(input);
 }
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
@@ -70,7 +66,6 @@ Future<CustomProfileImport> _read(String config, [CustomImportApp? app]) =>
     readCustomProfileImport((
       bytes: utf8.encode(config),
       app: app ?? _app(),
-      native: false,
     ));
 
 Matcher _issue(CustomImportIssue issue, {String? item}) =>
@@ -79,6 +74,7 @@ Matcher _issue(CustomImportIssue issue, {String? item}) =>
         .having((error) => error.item, 'item', item ?? anything);
 
 void main() {
+  setUpAll(initEditorNative);
   group('proxy providers', () {
     test('uses a provider the app already has under its label', () async {
       final config = await _read('''
@@ -491,7 +487,7 @@ rules:
       expect(config.proxyGroups.single.proxies, ['Auto-01']);
     });
 
-    test('native import matches the fallback across linked sections', () async {
+    test('worker and main isolate agree on linked sections', () async {
       const source = '''
 proxies:
   - {name: B, type: trojan, server: a.test, port: '443', password: first}

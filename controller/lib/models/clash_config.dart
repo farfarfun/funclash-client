@@ -950,46 +950,6 @@ extension SnifferOverrideExt on Sniffer {
   }
 }
 
-/// Protocol overrides replace entries regardless of casing.
-Map<String, dynamic> mergeSnifferOverride(
-  Map<String, dynamic> raw,
-  Map<String, Object?> override,
-) {
-  final merged = Map<String, dynamic>.from(raw);
-  for (final entry in override.entries) {
-    final value = entry.value;
-    if (entry.key != SnifferOverrideKey.sniffSection || value is! Map) {
-      merged[entry.key] = value;
-      continue;
-    }
-    final overridden = {for (final name in value.keys) '$name'.toUpperCase()};
-    merged[entry.key] = {
-      for (final current in _rawSniff(raw).entries)
-        if (!overridden.contains('${current.key}'.toUpperCase()))
-          '${current.key}': current.value,
-      ...value,
-    };
-  }
-  return merged;
-}
-
-/// Preserve legacy `sniffing` protocols before adding the first `sniff` entry.
-Map<Object?, Object?> _rawSniff(Map<String, dynamic> raw) {
-  final sniff = raw[SnifferOverrideKey.sniffSection];
-  if (sniff is Map && sniff.isNotEmpty) {
-    return sniff;
-  }
-  final sniffing = raw['sniffing'];
-  if (sniffing is! List) {
-    return const {};
-  }
-  final ports = raw['port-whitelist'];
-  return {
-    for (final name in sniffing)
-      '$name'.toUpperCase(): {if (ports is List) 'ports': ports},
-  };
-}
-
 @freezed
 abstract class Tun with _$Tun {
   const factory Tun({
@@ -1348,24 +1308,6 @@ Object? _joinPolicyServers(Object? value) => switch (value) {
   },
   _ => value,
 };
-
-Map<String, dynamic> mergeDnsOverride(
-  Map<String, dynamic> raw,
-  Map<String, Object?> override,
-) {
-  final merged = Map<String, dynamic>.from(raw);
-  for (final entry in override.entries) {
-    final current = merged[entry.key];
-    final value = entry.value;
-    merged[entry.key] =
-        entry.key == DnsOverrideKey.fallbackFilterSection &&
-            current is Map &&
-            value is Map
-        ? {...Map<String, dynamic>.from(current), ...value}
-        : value;
-  }
-  return merged;
-}
 
 @freezed
 abstract class Ntp with _$Ntp {

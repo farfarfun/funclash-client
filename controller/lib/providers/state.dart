@@ -1,7 +1,5 @@
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:funclash_controller/remote/device.dart' show panelCoreClient;
@@ -26,4 +24,3 @@ part 'state/system.dart';
 part 'state/theme.dart';
 part 'state/profile.dart';
 part 'state/custom.dart';
-part 'state/custom_import.dart';

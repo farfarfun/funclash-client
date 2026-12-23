@@ -4,6 +4,8 @@ import 'package:funclash/models/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yaml/yaml.dart';
 
+import '../plugins/code_forge/support.dart' show initEditorNative;
+
 const _profileDns = <String, dynamic>{
   'enable': true,
   'listen': '0.0.0.0:53',
@@ -53,6 +55,7 @@ Future<YamlMap> _dnsOf({
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test('overrides only the selected DNS keys of an enabled profile', () async {
     final dns = await _dnsOf(rawConfig: {'dns': _profileDns});
 

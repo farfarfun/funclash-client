@@ -145,7 +145,7 @@ class RustBuilder {
       excludedDirectories: const {'target', '.git', '.idea'},
     )..addAll(harnessInputs);
     if (p.basename(crate) == 'core') {
-      for (final module in ['common', 'native']) {
+      for (final module in ['common', 'native', 'profile']) {
         inputs.addAll(collectFiles(
           p.join(rootDir, '..', 'funclash-api', module),
           include: (file) => file.endsWith('.rs') || file.endsWith('.toml'),

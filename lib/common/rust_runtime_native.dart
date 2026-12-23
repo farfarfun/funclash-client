@@ -3,7 +3,8 @@ import 'package:rust_api/rust_api.dart';
 export 'package:rust_api/rust_api.dart'
     show
         PreparedProfile,
-        assembleProfile,
+        prepareProfile,
+        parseProfile,
         allocateProxyNames,
         planProxyImport,
         delayOrder,

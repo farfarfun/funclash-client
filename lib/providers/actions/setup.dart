@@ -484,9 +484,6 @@ class SetupAction extends _$SetupAction {
       rawConfig = await handleEvaluate(scriptContent!, rawConfig);
     }
     final panel = ref.read(panelSettingProvider);
-    if (panel.isUsable) {
-      rawConfig = excludePanelPortInTun(rawConfig, panel.port);
-    }
     final realPatchConfig = patchConfig.copyWith(
       tun: patchConfig.tun.getRealTun(
         bypassPrivateRoute: networkSetting.bypassPrivateRoute,
@@ -514,6 +511,7 @@ class SetupAction extends _$SetupAction {
       defaultUA: defaultUA,
       authentication: networkSetting.authentication.credentials,
       matchTarget: setupState.matchTarget,
+      panelPort: panel.isUsable ? panel.port : null,
       safeMode: ref.read(safeModeProvider),
     );
   }
@@ -790,38 +788,4 @@ class SetupAction extends _$SetupAction {
       realProfile?.dispose?.call();
     }
   }
-}
-
-@visibleForTesting
-Map<String, dynamic> excludePanelPortInTun(
-  Map<String, dynamic> rawConfig,
-  int port,
-) {
-  if (port < 1 || port > 65535) {
-    return rawConfig;
-  }
-  final existingTun = rawConfig['tun'];
-  final tun = existingTun is Map
-      ? Map<String, dynamic>.from(existingTun)
-      : <String, dynamic>{};
-  tun['exclude-src-port'] = _appendTunPort(tun['exclude-src-port'], port);
-  tun['exclude-dst-port'] = _appendTunPort(tun['exclude-dst-port'], port);
-  return {...rawConfig, 'tun': tun};
-}
-
-List<int> _appendTunPort(Object? raw, int port) {
-  final ports = <int>[
-    if (raw is List)
-      for (final item in raw)
-        if (item is int)
-          item
-        else if (item is num)
-          item.toInt()
-        else if (item is String && int.tryParse(item) != null)
-          int.parse(item),
-  ];
-  if (!ports.contains(port)) {
-    ports.add(port);
-  }
-  return ports;
 }
