@@ -1,14 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:archive/archive_io.dart';
-import 'package:funclash/enum/enum.dart';
+import 'package:funclash/common/rust_runtime.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/migration.dart';
 import 'package:funclash/database/database.dart';
 import 'package:funclash/models/models.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path/path.dart';
 
 Future<void> uploadBackupFile(
   DAVTransport transport,
@@ -66,34 +64,16 @@ Future<void> writeBackupArchive({
   required String databaseSnapshotPath,
   required String homeDirPath,
 }) async {
-  final snapshot = Database(databaseSnapshotPath);
-  final Map<String, bool> requiredFiles;
-  try {
-    requiredFiles = {
-      for (final row in await snapshot.profilesDao.query().get())
-        BackupEntries.profile(row.id): row.type == ProfileType.file,
-      for (final id in await snapshot.scriptsDao.ids().get())
-        BackupEntries.script(id): true,
-      for (final provider in await snapshot.clashProvidersDao.query().get())
-        if (!provider.isRemote) BackupEntries.provider(provider): true,
-    };
-  } finally {
-    await snapshot.close();
-  }
-  final encoder = ZipFileEncoder()..create(archivePath);
-  try {
-    encoder.addArchiveFile(
-      ArchiveFile.string(configJsonName, json.encode(configMap)),
-    );
-    await encoder.addFile(File(databaseSnapshotPath), backupDatabaseName);
-    for (final MapEntry(key: entry, value: required) in requiredFiles.entries) {
-      final file = File(BackupEntries.resolve(homeDirPath, entry));
-      if (required || await file.exists()) {
-        await encoder.addFile(file, entry);
-      }
-    }
-  } finally {
-    await encoder.close();
+  if (!isRustRuntimeReady) await initRustRuntime();
+  final result = await processBackup(request: jsonEncode({
+    'op': 'write',
+    'archive': archivePath,
+    'home': homeDirPath,
+    'config': configMap,
+    'snapshot': databaseSnapshotPath,
+  }));
+  if (jsonDecode(result) != null) {
+    throw const FileSystemException('Cannot write backup');
   }
 }
 
@@ -104,36 +84,31 @@ Future<MigrationData> readBackupArchive({
   required String archivePath,
   required String stagingDirPath,
 }) async {
-  await _extract(archivePath, stagingDirPath);
-  final configFile = File(join(stagingDirPath, configJsonName));
-  if (!await configFile.exists()) {
-    throw const BackupException(BackupFailure.invalid);
-  }
-  final configMap = _decodeConfig(await configFile.readAsString());
-  final version = configMap['version'] ?? 0;
-  if (version is! int) {
-    throw const BackupException(BackupFailure.invalid);
-  }
-  if (version > Migration.currentVersion) {
+  if (!isRustRuntimeReady) await initRustRuntime();
+  final result = jsonDecode(await processBackup(request: jsonEncode({
+    'op': 'read',
+    'archive': archivePath,
+    'staging': stagingDirPath,
+    'current': Migration.currentVersion,
+  }))) as Map<String, dynamic>;
+  if (result['error'] == 'newerVersion') {
     throw const BackupException(BackupFailure.newerVersion);
   }
-  if (version == 0) {
+  if (result.containsKey('error')) {
+    throw const BackupException(BackupFailure.invalid);
+  }
+  final configMap = result['config'] as Map<String, dynamic>;
+  if (result['legacy'] == true) {
     return migrateLegacyConfig(
       configMap: configMap,
       sourcePath: stagingDirPath,
       targetPath: stagingDirPath,
     );
   }
-  final databaseFile = File(join(stagingDirPath, backupDatabaseName));
-  if (!await databaseFile.exists()) {
-    return MigrationData(configMap: configMap);
-  }
-  final schemaVersion = await _readSchemaVersion(databaseFile);
-  final database = Database(databaseFile.path);
+  final path = result['database'] as String?;
+  if (path == null) return MigrationData(configMap: configMap);
+  final database = Database(path);
   try {
-    if (schemaVersion > 21) {
-      throw const BackupException(BackupFailure.newerVersion);
-    }
     final results = await Future.wait([
       database.profilesDao.query().get(),
       database.scriptsDao.query().get(),
@@ -155,89 +130,13 @@ Future<MigrationData> readBackupArchive({
       clashProviders: results[5].cast<ClashProvider>(),
       customProxies: results[6].cast<CustomProxy>(),
       proxyDialers: results[7].cast<ProxyDialer>(),
-      iconSets: schemaVersion >= 17 || results[8].isNotEmpty
+      iconSets: result['hasIcons'] == true || results[8].isNotEmpty
           ? results[8].cast<IconSet>()
           : null,
     );
+  } catch (_) {
+    throw const BackupException(BackupFailure.invalid);
   } finally {
     await database.close();
-  }
-}
-
-Future<void> _extract(String archivePath, String stagingDirPath) async {
-  await Directory(stagingDirPath).create(recursive: true);
-  final input = InputFileStream(archivePath);
-  try {
-    final Archive archive;
-    try {
-      archive = ZipDecoder().decodeStream(input);
-    } on Exception {
-      throw const BackupException(BackupFailure.invalid);
-    }
-    for (final file in archive.files) {
-      if (!file.isFile) {
-        continue;
-      }
-      final outPath = _stagedEntryPath(stagingDirPath, file.name);
-      if (outPath == null) {
-        continue;
-      }
-      await Directory(dirname(outPath)).create(recursive: true);
-      final output = OutputFileStream(outPath);
-      try {
-        file.writeContent(output);
-      } finally {
-        await output.close();
-      }
-    }
-  } finally {
-    await input.close();
-  }
-}
-
-/// `posix.normalize` collapses `a/../b`, but a name that starts with `../`
-/// normalizes to itself and an absolute one stays absolute, so either would
-/// write wherever the archive asks. A backup file is untrusted input.
-String? _stagedEntryPath(String stagingDirPath, String name) {
-  final normalized = posix.normalize(name.replaceAll('\\', '/'));
-  if (normalized.isEmpty ||
-      posix.isAbsolute(normalized) ||
-      normalized == '..' ||
-      normalized.startsWith('../')) {
-    return null;
-  }
-  final outPath = normalize(BackupEntries.resolve(stagingDirPath, normalized));
-  if (!isWithin(stagingDirPath, outPath)) {
-    return null;
-  }
-  return outPath;
-}
-
-Map<String, Object?> _decodeConfig(String source) {
-  final Object? decoded;
-  try {
-    decoded = json.decode(source);
-  } on FormatException {
-    throw const BackupException(BackupFailure.invalid);
-  }
-  if (decoded is! Map<String, Object?>) {
-    throw const BackupException(BackupFailure.invalid);
-  }
-  return decoded;
-}
-
-/// Opening the database through drift would already run its migrations, so the
-/// version is read from the file header: SQLite keeps `user_version` as a
-/// big-endian integer at byte 60.
-Future<int> _readSchemaVersion(File databaseFile) async {
-  final handle = await databaseFile.open();
-  try {
-    final header = await handle.read(64);
-    if (header.length < 64) {
-      throw const BackupException(BackupFailure.invalid);
-    }
-    return ByteData.sublistView(header).getInt32(60);
-  } finally {
-    await handle.close();
   }
 }

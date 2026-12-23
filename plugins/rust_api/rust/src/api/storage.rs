@@ -18,3 +18,7 @@ impl LocalStore {
         self.inner.snapshot(&path)
     }
 }
+
+pub fn process_backup(request: String) -> String {
+    funclash_storage::archive(&request)
+}
