@@ -87,12 +87,13 @@ class ProxiesAction extends _$ProxiesAction {
 
   void changeProxyDebounce(String groupName, String proxyName) {
     final host = panelCoreClient;
+    final current = host.sessionGuard();
     final profileId = ref.read(currentProfileIdProvider);
     debouncer.call((FunctionTag.changeProxy, groupName), (
       String groupName,
       String proxyName,
     ) async {
-      if (host != panelCoreClient ||
+      if (!ref.mounted || !current() || host != panelCoreClient ||
           profileId != ref.read(currentProfileIdProvider)) {
         return;
       }
@@ -105,9 +106,13 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void> updateGroups() async {
     final revision = ++_revision;
-    final service = panelCoreClient.service;
+    final host = panelCoreClient;
+    final service = host.service;
     final profile = ref.read(currentProfileProvider);
-    if (profile == null || !panelCoreClient.isLinked) return;
+    if (profile == null || !host.isLinked) return;
+    bool current() => ref.mounted && revision == _revision &&
+        identical(host, panelCoreClient) && identical(host.service, service) &&
+        host.isLinked;
     try {
       final groups = await _core.getProxiesGroups(
         selectedMap: profile.selectedMap,
@@ -115,13 +120,11 @@ class ProxiesAction extends _$ProxiesAction {
         delayMap: ref.read(delayDataSourceProvider),
         defaultTestUrl: ref.read(appSettingProvider).testUrl,
       );
-      if (ref.mounted &&
-          revision == _revision &&
-          identical(panelCoreClient.service, service)) {
+      if (current()) {
         ref.read(groupsProvider.notifier).value = groups;
       }
     } catch (error) {
-      if (ref.mounted && revision == _revision && panelCoreClient.isLinked) {
+      if (current()) {
         dialogs.showNotifier(
           currentAppLocalizations.error,
           level: MessageLevel.error,

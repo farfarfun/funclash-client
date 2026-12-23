@@ -28,13 +28,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late ProviderContainer container;
+  late String choice;
 
   setUp(() {
+    choice = 'proxy 0';
     _RecordingProxiesAction.tested.clear();
     container = ProviderContainer(
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
-        selectedProxyNameProvider('group').overrideWithValue('proxy 0'),
+        selectedProxyNameProvider('group').overrideWith((ref) => choice),
         proxiesActionProvider.overrideWith(_RecordingProxiesAction.new),
         delayDataSourceProvider.overrideWithBuild(
           (_, _) => {
@@ -49,7 +51,7 @@ void main() {
 
   tearDown(() => container.dispose());
 
-  Future<void> pumpCards(WidgetTester tester, ProxyCardType type) async {
+  Future<void> pumpCards(WidgetTester tester, ProxyCardType type, {int count = 2}) async {
     tester.view.physicalSize = const Size(900, 600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -62,7 +64,7 @@ void main() {
           homeBuilder: (child) => Scaffold(body: child),
           child: Column(
             children: [
-              for (var index = 0; index < 2; index++)
+              for (var index = 0; index < count; index++)
                 SizedBox(
                   height: 120,
                   child: ProxyCard(
@@ -81,6 +83,24 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('only the previous and next selected cards rebuild', (tester) async {
+    await pumpCards(tester, ProxyCardType.min, count: 4);
+    List<CommonCard> cards() => tester.widgetList<CommonCard>(
+      find.descendant(of: find.byType(ProxyCard), matching: find.byType(CommonCard)),
+    ).toList();
+    var previous = cards();
+    expect(previous, hasLength(4));
+    for (final selected in [1, 2, 0]) {
+      choice = 'proxy $selected';
+      container.invalidate(selectedProxyNameProvider('group'));
+      await tester.pump();
+      final current = cards();
+      expect(current.where((card) => card.isSelected).single, current[selected]);
+      expect(current.where((card) => !previous.contains(card)), hasLength(2));
+      previous = current;
+    }
+  });
 
   Future<void> focusCard(WidgetTester tester, int index) async {
     for (var attempt = 0; attempt < 10; attempt++) {

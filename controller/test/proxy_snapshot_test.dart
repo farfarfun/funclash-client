@@ -2,6 +2,60 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash_controller/common/proxy_snapshot.dart';
 
 void main() {
+  test('delay order rebuilds once per batch and nested picks patch only parents', () async {
+    final cache = GroupCache<int>();
+    var builds = 0;
+    final data = Object();
+    final delays = Object();
+    Future<int> read(Object batch) => cache.resolve(
+      data: data,
+      sort: 'delay',
+      delays: batch,
+      url: 'test',
+      selected: const {},
+      build: () async => ++builds,
+    );
+    expect(await Future.wait([read(delays), read(delays)]), [1, 1]);
+    expect(await read(Object()), 2);
+
+    final nodes = List.generate(20000, (i) => 'node-$i');
+    final groups = [
+      (name: 'Pick', members: nodes, now: nodes.first),
+      (name: 'Parent', members: ['Pick'], now: 'Pick'),
+      (name: 'Other', members: nodes, now: nodes.last),
+    ];
+    final index = SelectionIndex([
+      for (final group in groups) (name: group.name, members: group.members),
+    ]);
+    var patches = 0;
+    var members = 0;
+    final changed = index.select(
+      groups: groups,
+      nodes: {
+        'Pick': {'now': nodes.last},
+        'Parent': {'now': 'Pick'},
+        'Other': {'now': nodes.last},
+      },
+      name: (group) => group.name,
+      selected: (group) => group.now,
+      members: (group) => group.members,
+      memberName: (String member) => member,
+      updateMember: (member, now) {
+        members++;
+        expect(now, nodes.last);
+        return member;
+      },
+      updateGroup: (group, now, updated) {
+        patches++;
+        return (name: group.name, members: updated ?? group.members, now: now!);
+      },
+    );
+    expect(changed.first.now, nodes.last);
+    expect(changed.last.members, same(nodes));
+    expect(changed[1].members, isNot(same(groups[1].members)));
+    expect([patches, members], [2, 1]);
+  });
+
   test('reuse only matching snapshots and sort inputs', () async {
     final cache = GroupCache<int>();
     var count = 0;

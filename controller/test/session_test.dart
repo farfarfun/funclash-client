@@ -428,7 +428,11 @@ void main() {
       expect(batch.remaining, [addresses.last]);
       await runBatch();
       expect(attempts, ['first', 'second', 'second']);
+      final pending = hosts.last.client.restoreSubscriptions();
+      final rejected = expectLater(pending, throwsA(anything));
       directory.forget(hosts.last);
+      await rejected;
+      expect(hosts.last.client.pendingCount, 0);
       await runBatch();
       expect(batch.remaining, isEmpty);
       expect(results[addresses.last], 'skipped');
