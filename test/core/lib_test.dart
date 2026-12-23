@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _FakeService implements Service {
   _FakeService();
@@ -72,6 +73,7 @@ class _FakeService implements Service {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initEditorNative);
 
   late ProviderContainer container;
   late _FakeService service;

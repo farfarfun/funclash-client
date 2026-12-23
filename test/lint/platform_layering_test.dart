@@ -190,6 +190,26 @@ Iterable<File> _dartFilesIn(String root) sync* {
 }
 
 void main() {
+  test('business storage and YAML parsing stay behind the API', () {
+    const packages = {'drift', 'drift_flutter', 'sqlite3', 'sqflite', 'yaml'};
+    final violations = <String>[];
+    for (final root in ['lib', 'controller/lib']) {
+      for (final file in _dartFilesIn(root)) {
+        for (final directive in _directive.allMatches(file.readAsStringSync())) {
+          for (final uri in _anyUri.allMatches(directive[1]!)) {
+            final target = Uri.tryParse(uri[1]!);
+            if (target != null &&
+                target.scheme == 'package' &&
+                packages.contains(target.pathSegments.firstOrNull)) {
+              violations.add('${file.path} imports $target');
+            }
+          }
+        }
+      }
+    }
+    expect(violations, isEmpty);
+  });
+
   test('the common barrel never re-exports a platform module', () {
     final exports = File('lib/common/common.dart').readAsLinesSync();
     final leaked = <String>[];

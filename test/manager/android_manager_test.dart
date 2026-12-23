@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _RecordingSetupAction extends SetupAction {
   static final requests = <bool>[];
@@ -29,6 +30,7 @@ class _RecordingSetupAction extends SetupAction {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(initEditorNative);
   SharedPreferences.setMockInitialValues({});
 
   late ProviderContainer container;
@@ -42,8 +44,7 @@ void main() {
       overrides: [
         profilesProvider.overrideWith(TestProfiles.new),
         setupActionProvider.overrideWith(_RecordingSetupAction.new),
-        // Bypassing private addresses computes the routes in Isolate.run, which
-        // the fake clock never lets finish.
+        // Native route calculation finishes outside the widget clock.
         networkSettingProvider.overrideWithBuild(
           (_, _) => const NetworkProps(bypassPrivateRoute: false),
         ),

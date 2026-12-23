@@ -147,7 +147,7 @@ jobs:
             test/database test/common/app_data_test.dart test/providers/{icon_sets_action,store_action}_test.dart test/views/custom_providers_view_test.dart test/features/custom_profile_views_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
-            test/core/{protocol_contract,funroute_config,subscription_native}_test.dart \
+            test/core/{lib,protocol_contract,funroute_config,subscription_native}_test.dart \
             test/remote test/l10n test/lint/{dynamic_message_key,superellipse_corners,platform_layering}_test.dart \
             test/common/{delay_order_native,profile_native,path,task_sniffer_override,task_ntp_override,task_tun_override,network,dav_client,webdav,search,task_pool,task,request,backup_task,task_dns_override,delay}_test.dart \
             test/views/{network_review,dns_view,sniffer_view,ntp_view,custom_profile_edit,logs_view,proxies_list,add_profile_view,theme,backup_and_restore}_test.dart \
