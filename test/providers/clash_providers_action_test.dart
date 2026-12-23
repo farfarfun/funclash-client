@@ -17,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
 
-import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
@@ -127,14 +126,12 @@ void main() {
     });
     container = ProviderContainer(
       overrides: [
-        profilesProvider.overrideWith(
-          () => TestProfiles([profile, standardProfile, otherCustom]),
-        ),
         setupActionProvider.overrideWith(() => setup),
         coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
       ],
     );
     container.listen(currentProfileProvider, (_, _) {});
+    await container.read(profilesStreamProvider.future);
     container.read(currentProfileIdProvider.notifier).value = profileId;
     container.listen(clashProvidersProvider, (_, _) {});
     await pumpEventQueue();
@@ -518,7 +515,7 @@ void main() {
     });
 
     test('keeps its new name', () async {
-      container
+      await container
           .read(clashProvidersProvider.notifier)
           .put(saved.copyWith(label: 'Renamed'));
       await pumpEventQueue();
@@ -531,7 +528,7 @@ void main() {
 
     test('drops the download of the url it no longer has', () async {
       final moved = saved.copyWith(url: 'https://example.com/moved.list');
-      container.read(clashProvidersProvider.notifier).put(moved);
+      await container.read(clashProvidersProvider.notifier).put(moved);
       await pumpEventQueue();
 
       await download();

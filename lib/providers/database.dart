@@ -177,6 +177,8 @@ class Profiles extends _$Profiles {
 
   var _queue = Future<void>.value();
 
+  Future<void> get pendingWrites => _queue;
+
   /// Writes run in turn and each writes the rows as the state holds them then,
   /// so a put issued before a rewrite landed writes it along, not over it.
   Future<void> _serial(Future<void> Function() write) {
@@ -360,7 +362,7 @@ class ClashProviders extends _$ClashProviders
   @override
   List<ClashProvider> get value => state.value ?? [];
 
-  void put(ClashProvider provider) {
+  Future<void> put(ClashProvider provider) {
     final next = List<ClashProvider>.from(value);
     final index = next.indexWhere((item) => item.id == provider.id);
     final renamedFrom = index != -1 && next[index].label != provider.label
@@ -372,13 +374,12 @@ class ClashProviders extends _$ClashProviders
       next.add(provider);
     }
     if (renamedFrom == null) {
-      optimistic(
+      return optimisticAsync(
         next,
         () => database.clashProvidersDao.put(provider),
       );
-      return;
     }
-    optimistic(
+    return optimisticAsync(
       next,
       () => ref.read(profilesProvider.notifier).rewriteCustom(
         () => database.save('clash_providers', [provider], rename: {

@@ -197,7 +197,7 @@ List<CustomIssue> customProxyIssues(
   [for (final item in proxies) if (item.id != proxy.id) item, proxy],
   groupNames,
   {proxy.id: ?coreError},
-)[proxy.id] ?? const [];
+)[proxy.id] ?? [];
 
 List<CustomProxy> importedCustomProxies(
   List<Map<String, dynamic>> definitions, {

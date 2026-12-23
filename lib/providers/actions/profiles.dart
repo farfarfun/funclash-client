@@ -452,7 +452,7 @@ class ProfilesAction extends _$ProfilesAction {
     for (final (:label, :url, ageSecretKey: _, :content)
         in config.ruleProviders) {
       final provider = ClashProvider.create(label: label, url: url);
-      clashProviders.put(provider);
+      await clashProviders.put(provider);
       loads.add((
         label: label,
         load: url.isNotEmpty

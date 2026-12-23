@@ -33,9 +33,25 @@ class Database {
   late final iconRecordsDao = IconRecordsDao(this);
 
   Future<T> _serial<T>(Future<T> Function() action) {
-    final next = _tail.then((_) => action());
+    final next = _tail.then((_) async {
+      try {
+        return await action();
+      } on String catch (message, stack) {
+        Error.throwWithStackTrace(Exception(message), stack);
+      }
+    });
     _tail = next.then<void>((_) {}, onError: (Object _) {});
     return next;
+  }
+
+  @visibleForTesting
+  Future<void> waitForIdle() async {
+    Future<void> pending;
+    do {
+      pending = _tail;
+      await pending;
+      await Future<void>.delayed(Duration.zero);
+    } while (!identical(pending, _tail));
   }
 
   Future<LocalStore> get _store {
@@ -167,6 +183,7 @@ class Database {
     if (profiles.isEmpty && scripts.isEmpty && rules.isEmpty &&
         disabledRules.isEmpty && proxyGroups.isEmpty && clashProviders.isEmpty &&
         customProxies.isEmpty && proxyDialers.isEmpty && iconSets == null) {
+      await beforeWrite?.call();
       return;
     }
     final expected = expectedRevision ?? await revision();

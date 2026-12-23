@@ -128,6 +128,7 @@ class BackupAction extends _$BackupAction {
 
   Future<String> _createArchive(String workDir) async {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
+    await ref.read(profilesProvider.notifier).pendingWrites;
     await database.snapshot(databaseSnapshotPath);
     final configMap = ref.read(configProvider).copyWith(davProps: null).toJson();
     configMap['version'] = await preferences.getVersion();

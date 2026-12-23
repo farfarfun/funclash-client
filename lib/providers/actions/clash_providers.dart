@@ -71,7 +71,7 @@ class ClashProvidersAction extends _$ClashProvidersAction {
       previous: previous,
     );
     if (next == null) return await _stored(provider.id) ?? compiled;
-    ref.read(clashProvidersProvider.notifier).put(next);
+    await ref.read(clashProvidersProvider.notifier).put(next);
     if (evict) unawaited(_clearCache(previous!));
     unawaited(
       applyIfReferenced(ProviderKind.rule, {
