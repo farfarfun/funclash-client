@@ -123,6 +123,8 @@ class ScriptsDao extends Records<Script> {
 class ClashProvidersDao extends Records<ClashProvider> {
   ClashProvidersDao(Database db) : super(db, 'clash_providers');
 
+  Future<ClashProvider?> get(int id) => _rows('id', id).getSingleOrNull();
+
   StoreQuery<String> fileNames() => _values('providerFiles');
 }
 

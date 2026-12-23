@@ -87,7 +87,7 @@ class Database {
     final result = await store.request(request: encoded);
     final table = command['table'];
     _events.add({
-      if (command['op'] == 'restore' || command['rename'] != null)
+      if (command['op'] == 'restore' || (result is Map && result['profiles'] != null))
         '*'
       else if (table is String)
         table,
@@ -104,6 +104,7 @@ class Database {
     String table,
     Iterable<Object> values, {
     Map<String, dynamic>? rename,
+    bool followReferences = false,
     String? icon,
   }) async {
     final rows = values.toList();
@@ -112,6 +113,7 @@ class Database {
       'table': table,
       'rows': rows,
       'rename': rename,
+      if (followReferences) 'followReferences': true,
       'icon': icon,
     }, large: rows.length > 100);
     return [

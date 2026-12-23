@@ -365,26 +365,15 @@ class ClashProviders extends _$ClashProviders
   Future<void> put(ClashProvider provider) {
     final next = List<ClashProvider>.from(value);
     final index = next.indexWhere((item) => item.id == provider.id);
-    final renamedFrom = index != -1 && next[index].label != provider.label
-        ? next[index].label
-        : null;
     if (index != -1) {
       next[index] = provider;
     } else {
       next.add(provider);
     }
-    if (renamedFrom == null) {
-      return optimisticAsync(
-        next,
-        () => database.clashProvidersDao.put(provider),
-      );
-    }
     return optimisticAsync(
       next,
       () => ref.read(profilesProvider.notifier).rewriteCustom(
-        () => database.save('clash_providers', [provider], rename: {
-          'kind': 'sets', 'old': renamedFrom, 'new': provider.label,
-        }),
+        () => database.save('clash_providers', [provider], followReferences: true),
       ),
     );
   }
@@ -675,19 +664,12 @@ class ProxyGroups extends _$ProxyGroups
       'proxy_groups',
       [nextProxyGroup.copyWith(profileId: profileId)],
       icon: icon,
-      rename: renamedFrom == null ? null : {
-        'kind': 'groups',
-        'old': renamedFrom,
-        'new': nextProxyGroup.name,
-        'ids': [profileId],
-      },
+      followReferences: true,
     );
 
     optimistic(
       next,
-      renamedFrom == null
-          ? write
-          : () => ref.read(profilesProvider.notifier).rewriteCustom(write),
+      () => ref.read(profilesProvider.notifier).rewriteCustom(write),
     );
     return true;
   }
@@ -781,9 +763,6 @@ class CustomProxies extends _$CustomProxies
   void put(CustomProxy proxy) {
     final previous = value;
     final index = previous.indexWhere((item) => item.id == proxy.id);
-    final renamedFrom = index != -1 && previous[index].name != proxy.name
-        ? previous[index].name
-        : null;
     final next = List<CustomProxy>.from(previous);
     final CustomProxy nextProxy;
     if (index != -1) {
@@ -798,13 +777,9 @@ class CustomProxies extends _$CustomProxies
     }
     optimistic(
       next,
-      renamedFrom == null
-          ? () => database.customProxiesDao.put(nextProxy)
-          : () => ref.read(profilesProvider.notifier).rewriteCustom(
-              () => database.save('custom_proxies', [nextProxy], rename: {
-                'kind': 'proxies', 'old': renamedFrom, 'new': nextProxy.name,
-              }),
-            ),
+      () => ref.read(profilesProvider.notifier).rewriteCustom(
+        () => database.save('custom_proxies', [nextProxy], followReferences: true),
+      ),
     );
   }
 

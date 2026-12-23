@@ -266,7 +266,6 @@ void main() {
           ),
         );
     await testDatabase.clashProvidersDao.putAll([rules]);
-    await pumpEventQueue();
 
     await action().putProvider(
       rules.copyWith(label: 'Renamed'),

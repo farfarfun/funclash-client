@@ -81,12 +81,7 @@ class ClashProvidersAction extends _$ClashProvidersAction {
   }
 
   /// Downloads outlast edits, so a result lands on the set as it is by then.
-  Future<ClashProvider?> _stored(int id) async {
-    final rows =
-        ref.read(clashProvidersProvider).value ??
-        await database.clashProvidersDao.query().get();
-    return rows.where((item) => item.id == id).firstOrNull;
-  }
+  Future<ClashProvider?> _stored(int id) => database.clashProvidersDao.get(id);
 
   Future<ClashProvider> _compile(
     ClashProvider provider, {
