@@ -8,23 +8,17 @@ publish = false
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-funclash-common = { path = "../../funclash-api/common" }
-funroute = { path = "../../funroute" }
+funclash-native = { path = "../../funclash-api/native" }
 anyhow = "1"
-base64 = "0.22"
-fancy-regex = "0.21"
-futures-util = "0.3"
-ipnet = "2"
-http = "1"
-memory-stats = "1"
-serde_json = { version = "1", features = ["preserve_order"] }
-serde-saphyr = { version = "3", default-features = false, features = ["deserialize", "serialize"] }
-tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "sync", "time", "signal"] }
-url = "2"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
+serde_json = "1"
 
 # Cargo only applies the root manifest's patch, so DNS and proxy transports share Quinn's protocol code.
 [patch.crates-io]

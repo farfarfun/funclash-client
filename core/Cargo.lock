@@ -1673,6 +1673,18 @@ name = "funclash-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "funclash-native",
+ "jni 0.21.1",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "funclash-native"
+version = "3.0.18"
+dependencies = [
+ "anyhow",
  "base64 0.22.1",
  "fancy-regex",
  "funclash-common",
@@ -1680,7 +1692,6 @@ dependencies = [
  "futures-util",
  "http",
  "ipnet",
- "jni 0.21.1",
  "memory-stats",
  "serde-saphyr",
  "serde_json",

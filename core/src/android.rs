@@ -1,4 +1,4 @@
-use super::*;
+use super::Core;
 use jni::{
     JNIEnv,
     objects::{JByteArray, JObject},
@@ -9,6 +9,7 @@ use std::{
     sync::LazyLock,
 };
 use tokio::runtime::Runtime;
+use tokio::sync::{Mutex, mpsc};
 
 struct Bridge {
     runtime: Runtime,
@@ -24,15 +25,6 @@ static BRIDGE: LazyLock<Bridge> = LazyLock::new(|| {
         events: Mutex::new(events),
     }
 });
-
-pub struct Vpn {
-    pub(super) fd: OwnedFd,
-    config: Value,
-}
-
-pub fn configure(config: &mut Value, vpn: Option<&Vpn>) {
-    config["tun"] = vpn.map_or_else(|| json!({"enable":false}), |v| v.config.clone());
-}
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_farfarfun_funclash_core_Core_invoke(
@@ -85,33 +77,9 @@ extern "system" fn Java_com_farfarfun_funclash_core_Core_startTun(
     // ParcelFileDescriptor.detachFd transfers ownership even when setup fails.
     let fd = unsafe { OwnedFd::from_raw_fd(fd) };
     std::panic::catch_unwind(move || {
-        BRIDGE.runtime.block_on(async move {
-            let mut dns = if hijack != 0 {
-                vec!["any:53"]
-            } else {
-                vec!["198.18.0.2:53"]
-            };
-            if ipv6 != 0 && hijack == 0 {
-                dns.push("[fdfe:dcba:9876::2]:53");
-            }
-            let config = json!({"enable":true,"mtu":mtu,"dns-hijack":dns,"auto-route":false});
-            let core = &BRIDGE.core;
-            let mut state = core.state.lock().await;
-            if state.engine.is_none() {
-                return 0;
-            }
-            let raw = state.config.clone();
-            let picks = state.picks.clone();
-            state.running = None;
-            state.start_pending = true;
-            state.vpn = Some(Vpn { fd, config });
-            if core.apply(&mut state, raw, &picks, false).await.is_err() {
-                state.vpn = None;
-                state.start_pending = false;
-                return 0;
-            }
-            1
-        })
+        BRIDGE
+            .runtime
+            .block_on(BRIDGE.core.start_tun(fd, mtu, ipv6 != 0, hijack != 0)) as jboolean
     })
     .unwrap_or(0)
 }
@@ -119,15 +87,6 @@ extern "system" fn Java_com_farfarfun_funclash_core_Core_startTun(
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_farfarfun_funclash_core_Core_stopTun(_env: JNIEnv, _this: JObject) {
     let _ = std::panic::catch_unwind(|| {
-        BRIDGE.runtime.block_on(async {
-            let mut state = BRIDGE.core.state.lock().await;
-            if state.vpn.take().is_some() {
-                state.running = None;
-                state.start_pending = false;
-                if let Some(engine) = &state.engine {
-                    engine.close_connections();
-                }
-            }
-        })
+        BRIDGE.runtime.block_on(BRIDGE.core.stop_tun());
     });
 }
