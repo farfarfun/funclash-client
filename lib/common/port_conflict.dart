@@ -1,7 +1,13 @@
 import 'package:funclash/models/clash_config.dart';
 
-const minProxyPort = 1024;
-const maxProxyPort = 49151;
+import 'rust_runtime.dart';
+
+String? proxyPortError(int port, bool allowDisabled, Iterable<int> others) =>
+    lifecycleDecision('port', {
+      'port': port,
+      'disabled': allowDisabled,
+      'others': others.toList(),
+    }) as String?;
 
 final _occupied = RegExp(
   r'^Address already in use \((TCP|UDP) (\[[0-9a-fA-F:%.]+\]|[0-9.]+):([0-9]{1,5})\)$',
@@ -35,16 +41,14 @@ final class PortConflict {
       config.redirPort,
       config.tproxyPort,
     ];
-    if (port < minProxyPort ||
-        next > maxProxyPort ||
-        ports.contains(next) ||
-        ports.where((value) => value == port).length != 1) {
-      return null;
-    }
-    if (config.mixedPort == port) return config.copyWith(mixedPort: next);
-    if (config.port == port) return config.copyWith(port: next);
-    if (config.socksPort == port) return config.copyWith(socksPort: next);
-    if (config.redirPort == port) return config.copyWith(redirPort: next);
-    return config.copyWith(tproxyPort: next);
+    final index = lifecycleDecision('switchPort', {'port': port, 'ports': ports});
+    return switch (index) {
+      0 => config.copyWith(mixedPort: next),
+      1 => config.copyWith(port: next),
+      2 => config.copyWith(socksPort: next),
+      3 => config.copyWith(redirPort: next),
+      4 => config.copyWith(tproxyPort: next),
+      _ => null,
+    };
   }
 }

@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: a1f8aea5455bcfc2e583de6276df6ef1c44e00e0
+          ref: 9183ef193b490c1045b4fd20ef6b10632a21951c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: a1f8aea5455bcfc2e583de6276df6ef1c44e00e0
+          ref: 9183ef193b490c1045b4fd20ef6b10632a21951c
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -136,8 +136,8 @@ jobs:
           if grep -R -E "^(import|export) 'package:funclash/" controller/lib --include='*.dart'; then exit 1; fi
           export FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$PWD/build/native_assets/linux"
           flutter test --no-pub --reporter expanded \
-            test/common/{boot_record,color,desktop_startup,fixed,font,iterable,log_payload,shape,yaml_writer}_test.dart \
-            test/widgets/{animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \
+            test/common/{boot_record,boot_guard,color,desktop_startup,fixed,font,iterable,log_payload,shape,yaml_writer}_test.dart \
+            test/widgets/{port_dialog,animated_visibility,caret_popup,deferred_push,drag_back,keyed_animated_list,remote_focus_adapter,super_reorderable_list,wave}_test.dart \
             test/core/desktop/lifecycle_test.dart test/common/system_dns_test.dart \
             test/providers/{action,state_derived,setup_action,custom_import,system_action,proxies_action,profile_update,backup_action}_test.dart \
             test/views/connections_test.dart \

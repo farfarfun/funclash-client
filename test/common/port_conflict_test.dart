@@ -4,8 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funclash/common/network.dart';
 import 'package:funclash/common/port_conflict.dart';
 import 'package:funclash/models/clash_config.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
+  setUpAll(initEditorNative);
   test('only changes the port identified by the local listener', () {
     final conflict = PortConflict.parse(
       'Address already in use (TCP 127.0.0.1:7890)',

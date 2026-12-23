@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:funclash_controller/common/boot_record.dart';
 import 'package:funclash_controller/common/common.dart';
-import 'package:funclash_controller/common/system_dns.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/remote/panel_settings.dart';
@@ -93,58 +91,6 @@ class Preferences {
   Future<bool> saveConfig(Config config) async {
     final preferences = await sharedPreferencesCompleter.future;
     return preferences?.setString(configKey, json.encode(config)) ?? false;
-  }
-
-  Future<SystemDnsRecord?> getSystemDnsRecord() async {
-    try {
-      final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-      final raw = sharedPreferencesIns?.getString(systemDnsRecordKey);
-      if (raw == null) {
-        return null;
-      }
-      return SystemDnsRecord.fromJson(json.decode(raw));
-    } catch (e) {
-      commonPrint.log(
-        'getSystemDnsRecord error ${e.toString()}',
-        logLevel: LogLevel.warning,
-      );
-      return null;
-    }
-  }
-
-  Future<void> saveSystemDnsRecord(SystemDnsRecord record) async {
-    final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-    await sharedPreferencesIns?.setString(
-      systemDnsRecordKey,
-      json.encode(record),
-    );
-  }
-
-  Future<void> clearSystemDnsRecord() async {
-    final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-    await sharedPreferencesIns?.remove(systemDnsRecordKey);
-  }
-
-  Future<BootRecord?> getBootRecord() async {
-    try {
-      final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-      final raw = sharedPreferencesIns?.getString(bootRecordKey);
-      if (raw == null) {
-        return null;
-      }
-      return BootRecord.fromJson(json.decode(raw));
-    } catch (e) {
-      commonPrint.log(
-        'getBootRecord error ${e.toString()}',
-        logLevel: LogLevel.warning,
-      );
-      return null;
-    }
-  }
-
-  Future<void> saveBootRecord(BootRecord record) async {
-    final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-    await sharedPreferencesIns?.setString(bootRecordKey, json.encode(record));
   }
 
   Future<PanelSettings?> getPanelSettings() async {

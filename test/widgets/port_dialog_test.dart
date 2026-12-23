@@ -6,6 +6,7 @@ import 'package:funclash/views/config/general.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 import '../helpers/test_app.dart';
 import '../helpers/test_profiles.dart';
@@ -46,6 +47,7 @@ Future<void> _expandMore(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   testWidgets('opens with the mixed port and hides the rest until expanded', (
     tester,
   ) async {

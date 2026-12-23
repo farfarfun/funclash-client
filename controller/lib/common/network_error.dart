@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:funclash_controller/common/network.dart';
-import 'package:funclash_controller/common/webdav.dart';
 import 'package:funclash_controller/core/method.dart';
 import 'package:funclash_controller/l10n/l10n.dart';
 
@@ -39,8 +38,6 @@ String? networkErrorMessage(Object error, AppLocalizations appLocalizations) {
 _Failure? _failureOf(Object error) {
   return switch (error) {
     DioException() => _fromDio(error),
-    DAVException(:final statusCode?) => _Failure.httpStatus(statusCode),
-    DAVException() => const _Failure(_Kind.connection),
     CoreMethodException() => _fromCore(error),
     _ => null,
   };

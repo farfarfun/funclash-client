@@ -155,19 +155,15 @@ class _PortDialogState extends ConsumerState<_PortDialog> {
     if (port == null) {
       return appLocalizations.numberTip(label);
     }
-    if (field.allowDisabled && port == 0) {
-      return null;
-    }
-    if (port < minProxyPort || port > maxProxyPort) {
-      return appLocalizations.portTip(label);
-    }
     final others = _fields
         .where((item) => item != field)
-        .map((item) => item.controller.text.trim());
-    if (others.contains(value.trim())) {
-      return appLocalizations.portConflictTip;
-    }
-    return null;
+        .map((item) => int.tryParse(item.controller.text))
+        .nonNulls;
+    return switch (proxyPortError(port, field.allowDisabled, others)) {
+      null => null,
+      'conflict' => appLocalizations.portConflictTip,
+      _ => appLocalizations.portTip(label),
+    };
   }
 
   Widget _buildField(_PortField field, AppLocalizations appLocalizations) {

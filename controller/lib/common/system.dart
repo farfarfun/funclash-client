@@ -1,5 +1,4 @@
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:funclash_controller/common/boot_record.dart';
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/plugins/app.dart';
 import 'package:flutter/services.dart';
@@ -46,16 +45,6 @@ class System {
       'windows' => (deviceInfo as WindowsDeviceInfo).majorVersion,
       String() => 0,
     };
-  }
-
-  Future<bool> didCrashOnPreviousExecution() async {
-    if (!isAndroid) return false;
-    return await app?.didCrashOnPreviousExecution() ?? false;
-  }
-
-  Future<AppExitInfo?> lastExitInfo() async {
-    if (!isAndroid) return null;
-    return app?.getLastExitInfo();
   }
 
   Future<void> back() async {

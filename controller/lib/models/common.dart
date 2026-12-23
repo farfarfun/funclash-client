@@ -564,18 +564,6 @@ extension ScriptsExt on List<Script> {
     }
     return null;
   }
-
-  bool hasLabel(String label, {Script? except}) {
-    return any((script) => script.id != except?.id && script.label == label);
-  }
-
-  String uniqueLabel(String name, {required String fallback}) {
-    return uniqueLabelFor(
-      name,
-      fallback: fallback,
-      taken: (label) => hasLabel(label),
-    );
-  }
 }
 
 extension ScriptExt on Script {

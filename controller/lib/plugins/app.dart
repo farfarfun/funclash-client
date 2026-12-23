@@ -1,13 +1,9 @@
 import 'dart:async';
 
-import 'package:funclash_controller/common/boot_record.dart';
 import 'package:funclash_controller/common/common.dart';
-import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-
-const _platformProbeTimeout = Duration(seconds: 2);
 
 class App {
   static App? _instance;
@@ -154,37 +150,6 @@ class App {
   Future<bool?> openAppSettings() async {
     if (!system.isAndroid) return false;
     return methodChannel.invokeMethod<bool>('openAppSettings');
-  }
-
-  Future<bool> didCrashOnPreviousExecution() async {
-    try {
-      final value = await methodChannel
-          .invokeMethod<bool>('didCrashOnPreviousExecution')
-          .timeout(_platformProbeTimeout);
-      return value ?? false;
-    } catch (error) {
-      commonPrint.log(
-        'Failed to read the previous-execution crash flag: '
-        '${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      return false;
-    }
-  }
-
-  Future<AppExitInfo?> getLastExitInfo() async {
-    try {
-      final raw = await methodChannel
-          .invokeMapMethod<String, Object?>('getLastExitInfo')
-          .timeout(_platformProbeTimeout);
-      return AppExitInfo.fromJson(raw);
-    } catch (error) {
-      commonPrint.log(
-        'Failed to read the last process exit info: ${compactError(error)}',
-        logLevel: LogLevel.warning,
-      );
-      return null;
-    }
   }
 }
 

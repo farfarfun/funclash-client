@@ -1,4 +1,3 @@
-import 'package:funclash_controller/common/system_dns.dart';
 import 'package:funclash_controller/enum/enum.dart';
 
 Never _noHostShell(String what) =>
@@ -21,18 +20,3 @@ class Windows {
 }
 
 const Windows? windows = null;
-
-class MacOS implements SystemDnsPort {
-  @override
-  Future<String?> resolveDefaultService() async => _noHostShell('route');
-
-  @override
-  Future<List<String>?> readDnsServers(String service) async =>
-      _noHostShell('networksetup');
-
-  @override
-  Future<bool> writeDnsServers(String service, List<String> servers) async =>
-      _noHostShell('networksetup');
-}
-
-const MacOS? macOS = null;

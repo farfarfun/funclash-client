@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:funclash/common/boot_record.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 const _startedAt = 1000;
 
@@ -24,6 +25,7 @@ AppExitInfo _exit(AppExitReason reason, {int timestamp = _startedAt + 500}) {
 }
 
 void main() {
+  setUpAll(initEditorNative);
   group('AppExitReason', () {
     test('maps the ApplicationExitInfo codes it is given', () {
       expect(AppExitReason.fromCode(4), AppExitReason.crash);

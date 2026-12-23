@@ -1,6 +1,7 @@
 import 'package:funclash/common/boot_guard.dart';
 import 'package:funclash/common/boot_record.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 class _RecordStore {
   BootRecord? record;
@@ -36,6 +37,7 @@ BootGuard _guard(
 }
 
 void main() {
+  setUpAll(initEditorNative);
   test(
     'a first launch records a starting stage and recovers nothing',
     () async {
