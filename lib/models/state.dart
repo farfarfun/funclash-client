@@ -332,6 +332,8 @@ abstract class MakeRealProfileState with _$MakeRealProfileState {
     required String profilesPath,
     required int profileId,
     required Map<String, dynamic> rawConfig,
+    String? scriptSource,
+    @Default(false) bool subscription,
     required PatchClashConfig realPatchConfig,
     @Default(ProfileOverrides()) ProfileOverrides overrides,
 

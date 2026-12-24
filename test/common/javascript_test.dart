@@ -1,80 +1,66 @@
-import 'dart:convert';
-
-import 'package:funclash/common/exception.dart';
-import 'package:funclash/common/javascript.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funclash/common/common.dart';
+import 'package:funclash/models/models.dart';
+import 'package:yaml/yaml.dart';
+
+import '../plugins/code_forge/support.dart' show initEditorNative;
 
 void main() {
-  late List<({String script, String config})> calls;
-  final engine = scriptEvaluator;
+  setUpAll(initEditorNative);
 
-  setUp(() {
-    calls = [];
-  });
-
-  tearDown(() {
-    scriptEvaluator = engine;
-  });
-
-  void answerWith(String result) {
-    scriptEvaluator = ({required String script, required String config}) async {
-      calls.add((script: script, config: config));
-      return result;
-    };
-  }
-
-  test(
-    'passes the profile as JSON and returns what the script produced',
-    () async {
-      answerWith(json.encode({'mode': 'global'}));
-
-      final result = await handleEvaluate('main', {'mode': 'rule'});
-
-      expect(result, {'mode': 'global'});
-      expect(json.decode(calls.single.config)['mode'], 'rule');
-      expect(calls.single.script, 'main');
+  const input = MakeRealProfileState(
+    profilesPath: '/profiles',
+    profileId: 9,
+    subscription: true,
+    rawConfig: {
+      'rules': false,
+      'listeners': [{'port': 9001}],
+      'dns': {'listen': '0.0.0.0:53'},
     },
+    realPatchConfig: PatchClashConfig(),
+    defaultUA: 'test',
+    appendSystemDns: false,
+    proxyGroups: [],
+    rules: [],
+    addedRules: [],
   );
 
-  test('gives the script an empty proxy-providers map to work with', () async {
-    answerWith(json.encode({'mode': 'rule'}));
-
-    await handleEvaluate('main', {'mode': 'rule'});
-
-    expect(json.decode(calls.single.config)['proxy-providers'], isEmpty);
+  test('script runs before inbound filtering and rules are previewed last', () async {
+    final profile = await makeRealProfileTask(input.copyWith(
+      scriptSource: '''
+        function main(c) {
+          if (c.listeners[0].port !== 9001 || !c['proxy-providers']) throw Error();
+          c.listeners.push({port: 9002});
+          c.rules = ['MATCH,DIRECT'];
+          return c;
+        }
+      ''',
+    ));
+    final parsed = loadYaml(profile.yaml) as YamlMap;
+    expect(parsed['listeners'], isEmpty);
+    expect(parsed['dns']['listen'], '');
+    expect(parsed.keys.last, 'rules');
+    expect(parsed['rules'], ['MATCH,DIRECT']);
   });
 
-  test('round-trips a large script result with Unicode node names', () async {
-    final names = List.generate(6000, (i) => '节点-$i');
-    scriptEvaluator =
-        ({required String script, required String config}) async => config;
-    final result = await handleEvaluate('main', {'proxies': names});
-    expect(result['proxies'], names);
+  test('large script results retain Unicode node names', () async {
+    final profile = await makeRealProfileTask(input.copyWith(
+      scriptSource: '''
+        function main(c) {
+          return {proxies: Array.from({length:6000}, (_, i) => ({name:'节点-'+i}))};
+        }
+      ''',
+    ));
+    expect(profile.yaml, contains('节点-5999'));
   });
 
-  test('reports what the engine threw', () async {
-    scriptEvaluator = ({required String script, required String config}) async {
-      throw Exception('ReferenceError: proxies is not defined');
-    };
-
-    await expectLater(
-      handleEvaluate('main', {}),
-      throwsA(
-        isA<MessageException>().having(
-          (error) => error.message,
-          'message',
-          contains('ReferenceError'),
-        ),
-      ),
-    );
-  });
-
-  test('rejects a result that is not a configuration object', () async {
-    answerWith(json.encode([1, 2, 3]));
-
-    await expectLater(
-      handleEvaluate('main', {}),
-      throwsA(isA<MessageException>()),
-    );
+  test('failed scripts and non-object results are rejected without secrets', () async {
+    for (final body in ["throw Error('private')", 'return [1, 2]']) {
+      await expectLater(
+        makeRealProfileTask(input.copyWith(scriptSource: 'function main(c){$body}')),
+        throwsA(predicate<Object>((e) =>
+            e.toString().contains('script') && !e.toString().contains('private'))),
+      );
+    }
   });
 }

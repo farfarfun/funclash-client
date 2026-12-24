@@ -446,7 +446,7 @@ class SetupAction extends _$SetupAction {
     );
     final appendSystemDns = networkSetting.appendSystemDns;
     final isCustom = setupState.profileType == ProfileType.custom;
-    Map<String, dynamic> rawConfig = isCustom
+    final rawConfig = isCustom
         ? {
             'proxies': await compute(_appProxies, (
               setupState.appProxies,
@@ -461,9 +461,6 @@ class SetupAction extends _$SetupAction {
         !isCustom && setupState.extendType == ExtendType.script
         ? await setupState.script?.content
         : null;
-    if (scriptContent?.isNotEmpty == true) {
-      rawConfig = await handleEvaluate(scriptContent!, rawConfig);
-    }
     final panel = ref.read(panelSettingProvider);
     final realPatchConfig = patchConfig.copyWith(
       tun: patchConfig.tun.getRealTun(
@@ -484,6 +481,8 @@ class SetupAction extends _$SetupAction {
       profilesPath: directory,
       profileId: profileId,
       rawConfig: rawConfig,
+      scriptSource: scriptContent,
+      subscription: setupState.profileType == ProfileType.url,
       realPatchConfig: realPatchConfig,
       overrides: setupState.overrides,
       keepEmptyDnsOverrides: setupState.profileType != ProfileType.custom,
@@ -552,7 +551,7 @@ class SetupAction extends _$SetupAction {
       final patchClashConfig = ref.read(patchClashConfigProvider);
       final res = await getProfile(
         setupState: setupState,
-        patchConfig: patchClashConfig,
+        patchConfig: _effectivePatchConfig(patchClashConfig),
       );
       return res.yaml;
     } catch (e) {
@@ -685,11 +684,10 @@ class SetupAction extends _$SetupAction {
         await _profileInputs(state, realPatchConfig),
       );
     }, title: 'build profile');
-    final profileFailed = realProfile == null;
     final profileId = profile?.id;
     final yamlMd5 = realProfile?.md5 ?? '';
     final plan = lifecycleDecision('apply', {
-      'failed': profileFailed,
+      'failed': realProfile == null || profileId != setupState?.profileId,
       'profile': profileId,
       'applied': _appliedInputs?.$1.profileId,
       'digest': yamlMd5,
@@ -697,9 +695,12 @@ class SetupAction extends _$SetupAction {
       'force': force,
     });
     final staged = plan == 'stage';
-    if (plan == 'reject') return _SetupTaskResult.failed;
+    if (realProfile == null || plan == 'reject') {
+      realProfile?.dispose?.call();
+      return _SetupTaskResult.failed;
+    }
     final inputs = switch (setupState) {
-      final state? when !profileFailed => (
+      final state? => (
         state,
         realPatchConfig,
         networkSetting,
@@ -729,11 +730,7 @@ class SetupAction extends _$SetupAction {
             }
             final configPath = await appPath.configFilePath;
             final target = staged ? '$configPath.pending' : configPath;
-            if (realProfile == null) {
-              await writePathAsStringAtomically(target, '');
-            } else {
-              await realProfile.write(target);
-            }
+            await realProfile.write(target);
             if (staged) pending = target;
             final message = await _core.setupConfig(
               params: _setupParams(staged: staged, profileId: profileId),
@@ -763,7 +760,7 @@ class SetupAction extends _$SetupAction {
       if (handoffFailure != null) {
         Error.throwWithStackTrace(handoffFailure!.$1, handoffFailure!.$2);
       }
-      if (setupFailed || profileFailed) {
+      if (setupFailed) {
         return _SetupTaskResult.failed;
       }
       return _SetupTaskResult.completed;

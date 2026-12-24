@@ -153,6 +153,8 @@ String _profileRequest(MakeRealProfileState data) => jsonEncode({
   'profilesPath': data.profilesPath,
   'profileId': data.profileId,
   'raw': data.rawConfig,
+  'script': data.scriptSource,
+  'subscription': data.subscription,
   'patch': data.realPatchConfig,
   'overrides': data.overrides,
   'keepEmptyDns': data.keepEmptyDnsOverrides,

@@ -32,11 +32,6 @@ Future<Uint8List?> convertSubscription({required String path}) =>
       'subscription conversion belongs to the desktop host',
     );
 
-Future<String> evaluateScriptSource({
-  required String script,
-  required String config,
-}) => throw UnsupportedError('script evaluation belongs to the desktop host');
-
 abstract interface class PreparedProfile {
   Future<String> preview();
   Future<void> writeTo({required String path});

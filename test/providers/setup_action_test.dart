@@ -1019,18 +1019,14 @@ void main() {
     );
 
     test(
-      'a profile that fails to build still pushes the empty config to core',
+      'a failed profile never replaces the saved configuration or reaches core',
       () async {
         final profile = Profile.normal(label: 'p');
         final core = _MockCoreHandlerInterface();
         when(() => core.getConfig(any())).thenThrow(Exception('broken yaml'));
-        String? pushedConfig;
-        when(() => core.setupConfig(any())).thenAnswer((_) async {
-          pushedConfig = await File(
-            await appPath.configFilePath,
-          ).readAsString();
-          return '';
-        });
+        final saved = File(await appPath.configFilePath);
+        await saved.parent.create(recursive: true);
+        await saved.writeAsString('previous');
         final scoped = ProviderContainer(
           overrides: [
             profilesProvider.overrideWith(() => TestProfiles([profile])),
@@ -1050,7 +1046,8 @@ void main() {
             .applyProfile(force: true);
 
         expect(succeeded, isFalse);
-        expect(pushedConfig, isEmpty);
+        verifyNever(() => core.setupConfig(any()));
+        expect(await saved.readAsString(), 'previous');
         expect(scoped.read(currentProfileIdProvider), profile.id);
       },
     );
@@ -1099,9 +1096,10 @@ void main() {
         when(() => core.getConfig(any())).thenAnswer((_) async => {});
         String? pushedConfig;
         when(() => core.setupConfig(any())).thenAnswer((_) async {
-          pushedConfig = await File(
-            await appPath.configFilePath,
-          ).readAsString();
+          final saved = await appPath.configFilePath;
+          final pending = File('$saved.pending');
+          pushedConfig = await pending.readAsString();
+          await pending.rename(saved);
           return '';
         });
         final scoped = ProviderContainer(
@@ -1272,7 +1270,7 @@ void main() {
 
       setHosts(originalHosts);
       expect(await setupAction.applyProfile(), isTrue);
-      expect(staged, [false, true, true]);
+      expect(staged, [true, true, true]);
       expect(shownGroups(), ['Proxy']);
 
       disconnected = true;
@@ -1290,8 +1288,8 @@ void main() {
       scoped.read(profilesProvider.notifier).put(next);
       scoped.read(currentProfileIdProvider.notifier).value = next.id;
       expect(await setupAction.applyProfile(force: true), isFalse);
-      expect(staged, [false, true, true, true, false]);
-      expect(await saved.readAsString(), isEmpty);
+      expect(staged, [true, true, true, true]);
+      expect(await saved.readAsString(), original);
     });
 
     test('a custom profile declares only the proxies and providers it names, '
@@ -1455,19 +1453,11 @@ void main() {
     });
 
     test('only a subscription profile runs its script extension', () async {
-      final engine = scriptEvaluator;
-      addTearDown(() => scriptEvaluator = engine);
-      final evaluated = <String>[];
-      scriptEvaluator =
-          ({required String script, required String config}) async {
-            evaluated.add(script);
-            return config;
-          };
       final script = await Script(
         id: 77,
         label: 'script',
         lastUpdateTime: DateTime(2026),
-      ).save('const main = (config) => config;');
+      ).save('const main = (config) => ({...config, marker: true});');
       final core = _MockCoreHandlerInterface();
       when(() => core.getConfig(any())).thenAnswer((_) async => {});
       final scoped = ProviderContainer(
@@ -1477,7 +1467,7 @@ void main() {
         ],
       );
       addTearDown(scoped.dispose);
-      Future<void> build(ProfileType type) => scoped
+      Future<({String yaml, String md5})> build(ProfileType type) => scoped
           .read(setupActionProvider.notifier)
           .getProfile(
             setupState: nullProfileSetupState.copyWith(
@@ -1489,12 +1479,10 @@ void main() {
             patchConfig: const PatchClashConfig(),
           );
 
-      await build(ProfileType.custom);
-      expect(evaluated, isEmpty);
+      expect((await build(ProfileType.custom)).yaml, isNot(contains('marker:')));
       verifyNever(() => core.getConfig(any()));
 
-      await build(ProfileType.file);
-      expect(evaluated, hasLength(1));
+      expect((await build(ProfileType.file)).yaml, contains('marker: true'));
       verify(() => core.getConfig(any())).called(1);
     });
 

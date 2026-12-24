@@ -30,11 +30,6 @@ Future<String> invokeApi(String request) async {
 
 bool get isRustRuntimeReady => isRustLibInitialized;
 
-Future<String> evaluateScriptSource({
-  required String script,
-  required String config,
-}) => evaluateScript(script: script, config: config);
-
 Future<String> summarizeLogRows(Iterable<(String, String)> rows) async {
   final summary = LogSummary.create();
   try {
