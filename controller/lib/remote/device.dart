@@ -412,8 +412,12 @@ final class DeviceBatch {
         final result = await action(directory[address]!.client);
         report(address, valid() ? result ?? done : skipped);
       } catch (_) {
-        report(address, error);
-        if (valid()) failed.add(address);
+        if (valid()) {
+          report(address, error);
+          failed.add(address);
+        } else {
+          report(address, skipped);
+        }
       } finally {
         pending.remove(address);
       }

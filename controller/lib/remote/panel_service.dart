@@ -62,6 +62,7 @@ final class PanelService {
         _ => null,
       },
       supportsTrafficHistory = data['supportsTrafficHistory'] == true,
+      supportsTunRetry = data['supportsTunRetry'] == true,
       tunEnabled = data['tunEnabled'] as bool?,
       tunAuthorization = data['tunAuthorization'] as String?,
       supportsLiveSearch = data['supportsLiveSearch'] == true,
@@ -92,7 +93,9 @@ final class PanelService {
   final bool supportsAddedRules;
   final bool supportsActivityPages;
   final bool supportsTrafficHistory;
+  final bool supportsTunRetry;
   final bool? tunEnabled;
+  bool get canRetryTun => supportsTunRetry && running && tunAuthorization == 'denied';
   final String? tunAuthorization;
   final bool supportsLiveSearch;
   final bool supportsDelayDetails;

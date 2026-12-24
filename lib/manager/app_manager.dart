@@ -97,6 +97,9 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
       ref.listenManual(profilesProvider, (_, _) => publish());
       ref.listenManual(currentProfileIdProvider, (_, _) => publish());
       ref.listenManual(isStartProvider, (_, _) => publish());
+      ref.listenManual(suspendProvider, (_, _) => publish());
+      ref.listenManual(authorizedTunEnableProvider, (_, _) => publish());
+      ref.listenManual(effectiveTunProvider, (_, _) => publish());
       ref.listenManual(
         patchClashConfigProvider.select((config) => config.mode),
         (_, _) => publish(),
@@ -122,7 +125,8 @@ class _AppStateManagerState extends ConsumerState<AppStateManager>
     }
   }
 
-  Map<String, Object?> _service() => panelServiceSnapshot(ref.read);
+  Map<String, Object?> _service() =>
+      panelServiceSnapshot(ref.read, version: globalState.packageInfo.version);
 
   Future<void> _openPanelBridge(PanelHost panel) async {
     try {

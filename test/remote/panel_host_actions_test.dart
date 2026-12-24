@@ -214,18 +214,29 @@ void main() {
     expect(bridge.needsTraffic, isFalse);
   });
 
+  test('a panel cannot initiate a new TUN request or retry after revocation', () async {
+    for (final allowed in [false, true]) {
+      await expectLater(
+        handlePanelHostAction(container.read, 'panel.retryTunAuthorization', null,
+            authorized: () => allowed),
+        throwsA(allowed ? isArgumentError : isStateError),
+      );
+    }
+  });
+
   test('the service snapshot omits subscription and host credentials', () {
     const id = 369053277628665857;
     container.read(profilesProvider.notifier).put(
       Profile.normal(id: id, label: 'Office', url: 'https://example.org/private')
           .copyWith(ageSecretKey: 'secret'),
     );
-    final data = panelServiceSnapshot(container.read);
+    final data = panelServiceSnapshot(container.read, version: '3.0.22');
     expect(data.keys, unorderedEquals([
-      'supportsLiveSearch', 'supportsActivityPages',
+      'serviceVersion', 'supportsTunRetry', 'supportsLiveSearch', 'supportsActivityPages',
       'supportsAddedRules', 'supportsDnsOverrides', 'webDav',
       'mode', 'active', 'startedAt', 'profiles', 'tunEnabled', 'tunAuthorization',
     ]));
+    expect(data['serviceVersion'], '3.0.22');
     expect(data['tunEnabled'], isFalse);
     expect(data['tunAuthorization'], 'none');
     expect((data['profiles'] as List).single['id'], id.toString());

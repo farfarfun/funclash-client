@@ -334,6 +334,12 @@ final class PanelCoreClient extends CoreHandlerInterface {
   Future<bool> applyProfile() async =>
       await _call<bool>('panel.applyProfile') ?? false;
 
+  Future<void> retryTunAuthorization() async {
+    if (service?.canRetryTun != true || await _call<bool>('panel.retryTunAuthorization') != true) {
+      throw StateError('TUN unavailable');
+    }
+  }
+
   Future<bool> restartHostCore() async =>
       await _call<bool>('panel.restartCore') ?? false;
 

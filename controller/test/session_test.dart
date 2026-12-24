@@ -265,6 +265,9 @@ void main() {
                           'profiles': [],
                           'active': '12',
                           'supportsDelayDetails': accept,
+                          'tunEnabled': accept,
+                          'tunAuthorization': accept ? 'authorized' : 'denied',
+                          'serviceVersion': accept ? '3.0.22' : '3.0.21',
                           'supportsProviders': accept,
                           'supportsAddedRules': accept,
                           'supportsDnsOverrides': accept,
@@ -373,6 +376,9 @@ void main() {
       expect(local.savedLinks, [hosts.last.endpoint.link]);
       directory.select(hosts.first);
       expect(directory.active, hosts.first);
+      expect(hosts.first.client.service!.tunEnabled, isTrue);
+      expect(hosts.last.client.service!.tunAuthorization, 'denied');
+      expect(hosts.last.client.service!.canRetryTun, isFalse);
       final traffic = hosts.first.client.traffic.first;
       final firstSession = hosts.first.client.sessionGuard();
       final secondSession = hosts.last.client.sessionGuard();
@@ -441,6 +447,8 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(local.savedLinks, isEmpty);
       expect(secondSession(), isFalse);
+      expect(hosts.last.client.service, isNull);
+      expect(hosts.first.client.service!.version, '3.0.22');
       expect(firstSession(), isTrue);
       expect(directory.active, isNull);
     },

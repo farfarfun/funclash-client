@@ -4,6 +4,21 @@ import 'package:funclash_controller/remote/panel_address.dart';
 import 'package:funclash_controller/remote/panel_service.dart';
 
 void main() {
+  test('TUN retries require an explicit denial on a capable running host', () {
+    PanelService host({bool supports = true, bool running = true, String? state}) =>
+        PanelService.fromJson({
+          'mode': 'rule', 'profiles': [],
+          if (running) 'startedAt': 123,
+          if (supports) 'supportsTunRetry': true,
+          'tunAuthorization': state,
+        });
+    expect(host().tunEnabled, isNull);
+    expect(host().canRetryTun, isFalse);
+    expect(host(state: 'denied').canRetryTun, isTrue);
+    expect(host(state: 'denied', supports: false).canRetryTun, isFalse);
+    expect(host(state: 'denied', running: false).canRetryTun, isFalse);
+  });
+
   test('only display explicit numeric service versions', () {
     PanelService host([Object? version]) => PanelService.fromJson({
       'mode': 'rule',

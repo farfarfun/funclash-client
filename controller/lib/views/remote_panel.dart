@@ -31,7 +31,7 @@ class RemotePanelView extends StatefulWidget {
 class _RemotePanelViewState extends State<RemotePanelView> {
   final _selected = <String>{};
   final _pending = <String>{};
-  final _results = <String, String>{};
+  final _results = <Device, String>{};
   String? _current;
   bool _connecting = false;
 
@@ -44,6 +44,8 @@ class _RemotePanelViewState extends State<RemotePanelView> {
 
   void _refresh() {
     setState(() {
+      _results.removeWhere((device, _) =>
+          !device.online || devices[device.endpoint.name] != device);
       _selected.removeWhere((key) => devices[key]?.online != true);
       if (devices[_current] == null) {
         _current = devices.all.firstOrNull?.endpoint.name;
@@ -113,15 +115,16 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     Future<void> Function(PanelCoreClient client) action, {
     String? error,
   }) async {
-    final client = devices[address]?.client;
-    if (client == null || !client.isLinked || !_pending.add(address)) return;
+    final device = devices[address];
+    if (device == null || !device.online || !_pending.add(address)) return;
+    final client = device.client;
     final valid = client.sessionGuard();
-    setState(() => _results.remove(address));
+    setState(() => _results.remove(device));
     try {
       await action(client);
     } catch (_) {
       if (mounted && valid() && devices[address]?.client == client) {
-        _results[address] = error ?? context.appLocalizations.error;
+        _results[device] = error ?? context.appLocalizations.error;
       }
     } finally {
       if (mounted) setState(() => _pending.remove(address));
@@ -151,7 +154,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
       }
       setState(() {
         for (final address in commands.remaining) {
-          _results.remove(address);
+          _results.remove(devices[address]);
         }
       });
       await commands.run(
@@ -161,7 +164,10 @@ class _RemotePanelViewState extends State<RemotePanelView> {
         skipped: l.hostSkipped,
         error: error ?? l.error,
         report: (address, result) {
-          if (mounted) setState(() => _results[address] = result);
+          final device = devices[address];
+          if (mounted && device != null && device.online && result != l.hostSkipped) {
+            setState(() => _results[device] = result);
+          }
         },
       );
       if (!mounted) return;
@@ -301,11 +307,34 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     return device.client.service!.running ? l.sessionRunning : l.sessionStopped;
   }
 
+  List<String> _health(Device device) {
+    final l = context.appLocalizations;
+    final service = device.online ? device.client.service : null;
+    return [
+      _status(device),
+      if (service != null) ...[
+        '${l.hostVersion} ${service.version ?? l.unknown}',
+        if (service.tunAuthorization == 'denied')
+          l.tunAuthorizationFailed
+        else
+          'VPN · ${switch (service.tunEnabled) {
+            true => l.enabled, false => l.disabled, null => l.unknown,
+          }}',
+        if (service.webDav?.failed == true) l.webDavFailed,
+        if (service.webDav?.lastSync case final sync?)
+          '${l.webDavLastSync} · ${sync.showFull}',
+        ?_results[device],
+      ],
+      if (device.lastSeen case final time?)
+        '${device.online ? l.lastUpdated : l.hostLastSeen} · ${time.showFull}',
+    ];
+  }
+
   Widget _host(Device device) {
     final address = device.endpoint.name;
     final client = device.client;
     final l = context.appLocalizations;
-    final status = _status(device);
+    final health = _health(device);
     final blocked = device.rejected || device.fingerprintChanged;
     return Semantics(
       selected: _current == address,
@@ -335,12 +364,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           builder: (_, sample) => Text(
             [
               if (device == devices.active) l.dashboard,
-              status,
-              if (!device.online && device.lastSeen != null)
-                '${l.hostLastSeen} ${device.lastSeen.toString().substring(0, 16)}',
+              ...health,
               if (!device.online && !device.connecting)
                 blocked ? l.hostAdd : l.retry,
-              ?_results[address],
               if (client.service?.running == true && sample.hasData)
                 sample.data!.rate.speedText,
             ].join(' · '),
@@ -360,7 +386,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                           true &&
                       mounted) {
                     devices.forget(device);
-                    _results.remove(address);
+                    _results.remove(device);
                   }
                 },
                 icon: const GlyphIcon(AppGlyphs.close),
@@ -400,7 +426,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                     absorbing: _pending.isNotEmpty,
                     child: _webDav(address, dav, service!.profiles.isNotEmpty),
                   ),
-                  if (_results[address] case final result?)
+                  if (_results[device] case final result?)
                     ListItem(title: Text(result)),
                 ],
               )
@@ -471,6 +497,20 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                       if (service.webDav != null) 'WebDAV',
                     ].join(' · ')),
                   ),
+                ListItem(
+                  title: Text('${l.networkDetection} · ${device.endpoint.name}'),
+                  subtitle: Text(_health(device).join('\n')),
+                  trailing: device.client.service?.canRetryTun == true
+                      ? TextButton(
+                          onPressed: _pending.contains(address)
+                              ? null
+                              : () => _run(device.endpoint.name,
+                                  (client) => client.retryTunAuthorization(),
+                                  error: l.tunAuthorizationFailed),
+                          child: Text(l.retry),
+                        )
+                      : null,
+                ),
                 if (device.owner && device.client.service?.supportsTrafficHistory == true)
                   ListItem(
                     title: Text(l.trafficHistoryTitle),

@@ -198,6 +198,12 @@ void main() {
     expect(labels, contains(l10n.systemProxy));
   });
 
+  test('the tray offers a retry when TUN permission was refused', () async {
+    await update(_trayState(isStart: true).copyWith(tunDenied: true));
+    final l = currentAppLocalizations;
+    expect(_labels(showCall()), contains('${l.tunAuthorizationFailed} · ${l.retry}'));
+  });
+
   group('safe mode', () {
     test('keeps the full menu', () async {
       await update(_trayState(isStart: true, safeMode: true));

@@ -168,7 +168,9 @@ class AppTray implements TrayPort {
       if (isMacOS) ..._buildGroupMenu(trayState: trayState, read: read),
       if (trayState.isStart) ...[
         TrayMenuCheckbox(
-          label: appLocalizations.tun,
+          label: trayState.tunDenied
+              ? '${appLocalizations.tunAuthorizationFailed} · ${appLocalizations.retry}'
+              : appLocalizations.tun,
           checked: trayState.tunEnable,
           detail: shortcut(HotAction.tun),
           onSelected: systemAction.updateTun,

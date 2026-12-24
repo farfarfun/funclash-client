@@ -37,6 +37,7 @@ TrayState trayState(Ref ref) {
     autoLaunch: appSetting.autoLaunch,
     systemProxy: systemProxy,
     tunEnable: ref.watch(effectiveTunProvider),
+    tunDenied: ref.watch(authorizedTunEnableProvider) == TunAuthorizationState.denied,
     isStart: isStart,
     groups: groups,
     selectedMap: selectedMap,

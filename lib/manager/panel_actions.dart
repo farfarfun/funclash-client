@@ -1,6 +1,8 @@
 part of 'app_manager.dart';
 
-Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
+Map<String, Object?> panelServiceSnapshot(ProviderReader read, {String? version}) => {
+  if (version != null) 'serviceVersion': version,
+  'supportsTunRetry': !desktopStartup.headless,
   'webDav': read(backupActionProvider.notifier).subscriptionSync,
   'supportsLiveSearch': true,
   'tunEnabled': read(isStartProvider) && !read(suspendProvider) && read(effectiveTunProvider),
@@ -93,11 +95,18 @@ Future<Object?> handlePanelHostAction(
       );
     } finally {
       if (authorized?.call() != false && panelCoreBridge?.connected == true) {
-        panelCoreBridge!.pushService(panelServiceSnapshot(read));
+        panelCoreBridge!.pushService(panelServiceSnapshot(read, version: globalState.packageInfo.version));
       }
     }
   }
   return switch ((method, arguments)) {
+    ('panel.retryTunAuthorization', null)
+        when !desktopStartup.headless && read(isStartProvider) &&
+            read(authorizedTunEnableProvider) == TunAuthorizationState.denied &&
+            read(patchClashConfigProvider).tun.enable =>
+      await read(setupActionProvider.notifier).retryTunAuthorization().then(
+        (_) => read(authorizedTunEnableProvider) == TunAuthorizationState.authorized,
+      ),
     ('panel.setMode', final String value)
         when panelDecision('mode', {'mode': value}) != null =>
       await _changeMode(read, value, authorized),

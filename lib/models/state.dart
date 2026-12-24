@@ -98,6 +98,7 @@ abstract class TrayState with _$TrayState {
     required bool autoLaunch,
     required bool systemProxy,
     required bool tunEnable,
+    @Default(false) bool tunDenied,
     required bool isStart,
     required List<Group> groups,
     required Map<String, String> selectedMap,
