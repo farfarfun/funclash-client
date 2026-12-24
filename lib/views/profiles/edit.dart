@@ -189,7 +189,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     final message = await globalState.safeRun<String>(() async {
       final message = await ref
           .read(profilesActionProvider.notifier)
-          .validateConfigWithData(data);
+          .validateConfigWithData(_baseline, data);
       return message;
     }, silence: false);
     if (message == null) return;

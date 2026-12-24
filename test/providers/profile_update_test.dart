@@ -101,6 +101,9 @@ void main() {
       arguments: 'total=1024',
     )).thenAnswer((_) async => {'total': 1024, 'upload': 7});
     when(() => core.validateConfig(any())).thenAnswer((_) async => '');
+    when(() => core.getConfig(any())).thenAnswer((_) async => {
+      'rules': ['MATCH,DIRECT'],
+    });
     when(() => core.clearEffect(any())).thenAnswer((_) async => '');
     database = Database();
     await database.profilesDao.put(profile);
@@ -153,6 +156,21 @@ void main() {
     expect(reviewed, isTrue);
     expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
     expect(container.read(profilesProvider).single.subscriptionInfo, isNull);
+  });
+
+  test('a missing final rule target keeps the old file, quota and running core', () async {
+    final original = File(await profile.path);
+    await original.parent.create(recursive: true);
+    await original.writeAsString('rules: ["MATCH,DIRECT"]');
+    when(() => core.getConfig(any())).thenAnswer((_) async => {
+      'rules': ['MATCH,removed'],
+    });
+    final pending = expectLater(action().updateProfile(profile), throwsA(anything));
+    await answer(await nextRequest(), 'rules: ["MATCH,removed"]');
+    await pending;
+    expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
+    expect(container.read(profilesProvider).single.subscriptionInfo, isNull);
+    expect((container.read(setupActionProvider.notifier) as _Setup).applies, 0);
   });
 
   test('a stale URL never replaces the current subscription', () async {

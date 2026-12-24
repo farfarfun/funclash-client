@@ -429,10 +429,24 @@ class SetupAction extends _$SetupAction {
     return makeRealProfileTask(data);
   }
 
+  Future<void> validateCandidate(Profile profile, String path) async {
+    final state = await ref.read(setupStateProvider(profile.id).future);
+    if (state.profileId != profile.id) throw StateError('Subscription changed');
+    final data = await _profileInputs(
+      state,
+      _effectivePatchConfig(ref.read(patchClashConfigProvider)),
+      candidate: path,
+    );
+    if (data == null) throw StateError('Missing profile');
+    final prepared = await prepareProfileFileTask(data);
+    prepared.dispose?.call();
+  }
+
   Future<MakeRealProfileState?> _profileInputs(
     SetupState setupState,
-    PatchClashConfig patchConfig,
-  ) async {
+    PatchClashConfig patchConfig, {
+    String? candidate,
+  }) async {
     final profileId = setupState.profileId;
     if (profileId == null) return null;
     final defaultUA = globalState.packageInfo.ua;
@@ -455,7 +469,9 @@ class SetupAction extends _$SetupAction {
               setupState.proxyGroups,
             )),
           }
-        : await _core.getConfig(profileId);
+        : candidate == null
+        ? await _core.getConfig(profileId)
+        : await _core.readConfigFile(candidate);
     final proxyGroups = isCustom ? setupState.proxyGroups : <ProxyGroup>[];
     final rules = isCustom ? setupState.rules : <Rule>[];
     final scriptContent =
@@ -681,7 +697,13 @@ class SetupAction extends _$SetupAction {
     final profile = requestedProfile == null
         ? null
         : ref.read(profilesProvider).getProfile(requestedProfile.id);
-    commonPrint.log('setup ===> ${profile?.realLabel}');
+    if (profile == null) {
+      if (preloadInvoke != null) {
+        dialogs.showNotifier(currentAppLocalizations.nullProfileDesc, level: MessageLevel.error);
+      }
+      return _SetupTaskResult.failed;
+    }
+    commonPrint.log('setup ===> ${profile.realLabel}');
     final patchConfig = ref.read(patchClashConfigProvider);
     final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
     if (!shouldContinueSetup) {
@@ -691,13 +713,14 @@ class SetupAction extends _$SetupAction {
     final networkSetting = ref.read(networkSettingProvider);
     SetupState? setupState;
     final realProfile = await globalState.safeRun(() async {
-      final state = await ref.read(setupStateProvider(profile?.id).future);
+      final state = await ref.read(setupStateProvider(profile.id).future);
+      if (state.profileId != profile.id) throw StateError('Subscription changed');
       setupState = state;
-      return prepareProfileFileTask(
-        await _profileInputs(state, realPatchConfig),
-      );
+      final data = await _profileInputs(state, realPatchConfig);
+      if (data == null) throw StateError('Missing profile');
+      return prepareProfileFileTask(data);
     }, title: 'build profile');
-    final profileId = profile?.id;
+    final profileId = profile.id;
     final yamlMd5 = realProfile?.md5 ?? '';
     final plan = lifecycleDecision('apply', {
       'failed': realProfile == null || profileId != setupState?.profileId,
@@ -738,9 +761,7 @@ class SetupAction extends _$SetupAction {
         () async {
           String? pending;
           try {
-            if (profileId != null) {
-              await appPath.ensureProviderDirs(profileId);
-            }
+            await appPath.ensureProviderDirs(profileId);
             final configPath = await appPath.configFilePath;
             final target = staged ? '$configPath.pending' : configPath;
             await realProfile.write(target);

@@ -194,14 +194,7 @@ typedef ProfileFile = ({
   void Function()? dispose,
 });
 
-Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState? data) async {
-  if (data == null) {
-    return (
-      md5: '',
-      write: (path) => writePathAsStringAtomically(path, ''),
-      dispose: null,
-    );
-  }
+Future<ProfileFile> prepareProfileFileTask(MakeRealProfileState data) async {
   final (file, md5) = await _nativeProfile(data);
   return (
     md5: md5,

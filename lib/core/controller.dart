@@ -106,9 +106,14 @@ class CoreController {
     return SubscriptionInfo.formHString(header);
   }
 
-  Future<String> validateConfig(String path) async {
-    final res = await _interface.validateConfig(path);
-    return res;
+  Future<String> validateConfig(String path, {bool syntaxOnly = false}) async {
+    if (!syntaxOnly) return _interface.validateConfig(path);
+    final result = await _interface.invokeMethod<String>(
+      method: CoreMethod.validateConfig,
+      arguments: {'path': path, 'syntaxOnly': true},
+    );
+    if (result == null) throw StateError('Missing validation result');
+    return result;
   }
 
   /// An age-encrypted config is rewritten in place into its plaintext, and a
@@ -116,7 +121,9 @@ class CoreController {
   Future<String> validateProfile(
     String path, [
     String ageSecretKey = '',
+    bool syntaxOnly = false,
   ]) async {
+    Future<String> check() => validateConfig(path, syntaxOnly: syntaxOnly);
     if (await isPathAgeEncrypted(path)) {
       if (ageSecretKey.isEmpty) {
         throw const AgeSecretKeyRequiredException();
@@ -126,7 +133,7 @@ class CoreController {
         await _interface.decryptConfig(path, ageSecretKey),
       );
     }
-    final message = await validateConfig(path);
+    final message = await check();
     if (message.isEmpty) {
       return message;
     }
@@ -134,7 +141,7 @@ class CoreController {
       final yaml = await convertSubscription(path: path);
       if (yaml != null) {
         await safeWritePathAsBytes(path, yaml);
-        return validateConfig(path);
+        return check();
       }
     }
     final List<Map<String, dynamic>> proxies;
@@ -150,7 +157,7 @@ class CoreController {
       path,
       await encodeYamlTask({'proxies': proxies}),
     );
-    return validateConfig(path);
+    return check();
   }
 
   Future<List<String>> validateProxies(List<Map<String, dynamic>> proxies) {
@@ -181,14 +188,6 @@ class CoreController {
       return Future.value(const []);
     }
     return _interface.decodeShareLinks(lines);
-  }
-
-  Future<String> validateConfigWithData(String data) async {
-    final path = await appPath.tempFilePath;
-    await safeWritePathAsString(path, data);
-    final res = await _interface.validateConfig(path);
-    await safeDeletePath(path);
-    return res;
   }
 
   Future<String> updateConfig(UpdateParams updateParams) async {
@@ -348,14 +347,14 @@ class CoreController {
       _interface.serviceCheck(params);
 
   Future<Map<String, dynamic>> getConfig(int id) async {
-    return _readConfig(await appPath.getProfilePath(id.toString()));
+    return readConfigFile(await appPath.getProfilePath(id.toString()));
   }
 
   Future<Map<String, dynamic>> getAppliedConfig() async {
-    return _readConfig(await appPath.configFilePath);
+    return readConfigFile(await appPath.configFilePath);
   }
 
-  Future<Map<String, dynamic>> _readConfig(String path) async {
+  Future<Map<String, dynamic>> readConfigFile(String path) async {
     final data = Map<String, dynamic>.from(await _interface.getConfig(path));
     final legacyRules = data.remove('rule');
     if (legacyRules != null) data['rules'] ??= legacyRules;

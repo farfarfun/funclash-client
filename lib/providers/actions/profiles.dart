@@ -47,6 +47,15 @@ class ProfilesAction extends _$ProfilesAction {
     }))) as Map<String, dynamic>?;
   }
 
+  Future<String> _validate(Profile profile, String path, String key) async {
+    final error = await _core.validateProfile(path, key, profile.extendType == ExtendType.script);
+    if (error.isNotEmpty || !ref.mounted) return error;
+    if (ref.read(profilesProvider).getProfile(profile.id) != null) {
+      await ref.read(setupActionProvider.notifier).validateCandidate(profile, path);
+    }
+    return '';
+  }
+
   Future<bool> saveDraft(Profile original, Profile draft, Uint8List? bytes) =>
       _fileWrites.run(() async {
         final profiles = ref.read(profilesProvider.notifier);
@@ -69,7 +78,7 @@ class ProfilesAction extends _$ProfilesAction {
         if (bytes == null && (next.url != original.url || next.ageSecretKey != original.ageSecretKey)) {
           await next.update(
             parseQuota: _core.parseSubscriptionQuota,
-            validate: (path, key) => _core.validateProfile(path, key),
+            validate: (path, key) => _validate(next, path, key),
             commit: commit,
           );
         } else if (bytes == null) {
@@ -77,7 +86,7 @@ class ProfilesAction extends _$ProfilesAction {
         } else {
           await next.saveFile(
             bytes,
-            validate: (path, key) => _core.validateProfile(path, key),
+            validate: (path, key) => _validate(next, path, key),
             commit: commit,
           );
         }
@@ -114,7 +123,7 @@ class ProfilesAction extends _$ProfilesAction {
       } on Exception {
         throw StateError('Subscription changed');
       }
-      final error = await _core.validateProfile(temp, profile.ageSecretKey);
+      final error = await _validate(profile, temp, profile.ageSecretKey);
       if (error.isNotEmpty) throw Exception(error);
       await _commitRefresh(profile, temp, null, true, () =>
           generation == _generation && authorized?.call() != false);
@@ -182,8 +191,18 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<String> validateConfigWithData(String data) async {
-    return _core.validateConfigWithData(data);
+  Future<String> validateConfigWithData(Profile profile, String data) async {
+    final path = await appPath.tempFilePath;
+    try {
+      await safeWritePathAsString(path, data);
+      final error = await _core.validateConfig(path, syntaxOnly: profile.extendType == ExtendType.script);
+      if (error.isEmpty) {
+        await ref.read(setupActionProvider.notifier).validateCandidate(profile, path);
+      }
+      return error;
+    } finally {
+      await safeDeletePath(path);
+    }
   }
 
   Future<void> autoUpdateProfiles() async {
@@ -295,7 +314,7 @@ class ProfilesAction extends _$ProfilesAction {
     if (draft.download) {
       await draft.profile.update(
         parseQuota: _core.parseSubscriptionQuota,
-        validate: (path, key) => _core.validateProfile(path, key),
+        validate: (path, key) => _validate(draft.profile, path, key),
         commit: commit,
       );
     } else {
@@ -350,7 +369,7 @@ class ProfilesAction extends _$ProfilesAction {
       await profile.update(
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
-            current() ? _core.validateProfile(path, key) : '',
+            current() ? _validate(profile, path, key) : '',
         commit: (updated, stagedPath) async {
           if (!current()) return;
           final candidate = await readTextFileTask(stagedPath);

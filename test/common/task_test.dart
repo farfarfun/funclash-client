@@ -229,6 +229,9 @@ void main() {
           'rule-providers': {
             'remote': {'type': 'http', 'url': 'https://example.com/rule.yaml'},
           },
+          'proxy-groups': [
+            {'name': 'Original', 'type': 'select', 'proxies': ['DIRECT']},
+          ],
           'rules': ['DOMAIN,existing.example,DIRECT', 'MATCH,Original'],
         }),
       );
@@ -294,7 +297,10 @@ void main() {
     () async {
       final rawConfig = await decodeJSONTask<Map<String, dynamic>>(
         await encodeJSONTask({
-          'proxies': [],
+          'proxy-groups': [
+            {'name': 'Original', 'type': 'select', 'proxies': ['DIRECT']},
+            {'name': 'HK', 'type': 'select', 'proxies': ['DIRECT']},
+          ],
           'rules': ['DOMAIN,existing.example,DIRECT', 'MATCH,Original'],
         }),
       );
@@ -333,8 +339,12 @@ void main() {
       final nested = await makeRealProfileTask(state.copyWith(
         matchTarget: null,
         rawConfig: {
-          'proxies': [],
-          'rules': ['MATCH,first', ' match , Work ,extra', 'MATCH, '],
+          'proxy-groups': [
+            {'name': 'first', 'type': 'select', 'proxies': ['DIRECT']},
+            {'name': 'Work', 'type': 'select', 'proxies': ['DIRECT']},
+          ],
+          'sub-rules': {'MATCH': []},
+          'rules': ['MATCH,first', ' match , Work '],
         },
         addedRules: [
           Rule.parse('IP-CIDR,MATCH,match,src,no-resolve'),
@@ -349,8 +359,7 @@ void main() {
         r'DOMAIN-REGEX,^a{1,3}$,Work',
         'DOMAIN,MATCH,DIRECT',
         'MATCH,first',
-        ' match , Work ,extra',
-        'MATCH, ',
+        ' match , Work ',
       ]);
     },
   );

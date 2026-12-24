@@ -21,11 +21,16 @@ void main() {
           'enable': true,
           'nameserver': ['https://example.org/dns-query'],
         },
+        'proxy-groups': [
+          {'name': 'FIRST', 'type': 'select', 'proxies': ['DIRECT']},
+          {'name': '香港', 'type': 'select', 'proxies': ['DIRECT']},
+          {'name': '🌐 "Example"', 'type': 'select', 'proxies': ['DIRECT']},
+        ],
+        'sub-rules': {'secure': [], 'MATCH': []},
         'rules': [
           'SUB-RULE,(AND,((NETWORK,TCP),(DST-PORT,443))),secure',
           'MATCH,FIRST',
           ' match , 香港 ',
-          'MATCH, ',
         ],
         'proxies': [
           {'name': '01', 'type': 'ss', 'port': 443, 'udp': true},
@@ -102,9 +107,10 @@ void main() {
       profile.copyWith(matchTarget: '  🌐 "Example"  '),
       profile.copyWith(rawConfig: const {'proxies': []}, addedRules: const []),
       profile.copyWith(
+        addedRules: const [],
         rawConfig: const {
           'before': true,
-          'rules': [''],
+          'rules': ['MATCH,DIRECT'],
           'after': 2,
         },
       ),
@@ -123,8 +129,15 @@ void main() {
         output.dispose?.call();
       }
     }
+    final invalid = profile.copyWith(rawConfig: const {'rules': ['MATCH, ']});
+    await expectLater(prepareProfileFileTask(invalid), throwsA(anything));
+    await expectLater(traceProfileTask(invalid), throwsFormatException);
     final multiline = profile.copyWith(
       rawConfig: const {
+        'sub-rules': {'MATCH': []},
+        'proxy-groups': [
+          {'name': 'Proxy', 'type': 'select', 'proxies': ['DIRECT']},
+        ],
         'rules': ['DOMAIN,one\nline,DIRECT', 'MATCH,Proxy'],
       },
     );

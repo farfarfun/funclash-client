@@ -1058,7 +1058,7 @@ void main() {
     );
 
     test(
-      'a config write failure reports setup as failed without calling core',
+      'a missing profile cannot write a config or reach the core',
       () async {
         final configPath = await appPath.configFilePath;
         final configFile = File(configPath);
@@ -1494,12 +1494,19 @@ void main() {
     test(
       'a rejected setupConfig without a handoff reports failure, not success',
       () async {
+        final profile = Profile.normal(label: 'p');
         final core = _MockCoreHandlerInterface();
+        when(() => core.getConfig(any())).thenAnswer((_) async => {
+          'rules': ['MATCH,DIRECT'],
+        });
         when(() => core.setupConfig(any())).thenThrow(StateError('rejected'));
         final scoped = ProviderContainer(
           overrides: [
-            currentProfileProvider.overrideWithValue(null),
-            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, id) => nullProfileSetupState.copyWith(profileId: id),
+            ),
             coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
             setupActionProvider.overrideWith(SetupAction.new),
           ],
@@ -1518,12 +1525,19 @@ void main() {
     test(
       'a listener handoff failure during initialize rolls back running',
       () async {
+        final profile = Profile.normal(label: 'p');
         final core = _MockCoreHandlerInterface();
+        when(() => core.getConfig(any())).thenAnswer((_) async => {
+          'rules': ['MATCH,DIRECT'],
+        });
         when(() => core.setupConfig(any())).thenAnswer((_) async => '');
         final scoped = ProviderContainer(
           overrides: [
-            currentProfileProvider.overrideWithValue(null),
-            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, id) => nullProfileSetupState.copyWith(profileId: id),
+            ),
             coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
             setupActionProvider.overrideWith(
               _ListenerHandoffFailureSetupAction.new,
@@ -1546,14 +1560,21 @@ void main() {
     test(
       'a non-empty setupConfig message during initialize rolls back running',
       () async {
+        final profile = Profile.normal(label: 'p');
         final core = _MockCoreHandlerInterface();
+        when(() => core.getConfig(any())).thenAnswer((_) async => {
+          'rules': ['MATCH,DIRECT'],
+        });
         when(
           () => core.setupConfig(any()),
         ).thenAnswer((_) async => 'config rejected');
         final scoped = ProviderContainer(
           overrides: [
-            currentProfileProvider.overrideWithValue(null),
-            setupStateProvider.overrideWith((_, _) => nullProfileSetupState),
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
+            currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+            setupStateProvider.overrideWith(
+              (_, id) => nullProfileSetupState.copyWith(profileId: id),
+            ),
             coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
             setupActionProvider.overrideWith(_MessageFailureSetupAction.new),
           ],
