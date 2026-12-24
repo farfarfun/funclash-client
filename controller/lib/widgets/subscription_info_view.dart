@@ -1,5 +1,6 @@
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/models/models.dart';
+import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'list.dart';
@@ -104,6 +105,7 @@ class SubscriptionInfoDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final used = subscriptionInfo.upload + subscriptionInfo.download;
+    final forecast = quotaEstimate(subscriptionInfo.sample, used, DateTime.now());
     final expire =
         subscriptionInfo.expireDate?.show ?? appLocalizations.infiniteTime;
     return SelectionArea(
@@ -121,6 +123,21 @@ class SubscriptionInfoDetailView extends StatelessWidget {
                 label: appLocalizations.totalTraffic,
                 value: subscriptionInfo.total.traffic.show,
               ),
+              if (forecast != null) ...[
+                _buildItem(
+                  label: appLocalizations.quotaForecastTitle,
+                  value: forecast.estimate.showFull,
+                ),
+                _buildItem(
+                  label: appLocalizations.lastUpdated,
+                  value: forecast.at.showFull,
+                ),
+                _buildItem(
+                  label: appLocalizations.quotaBasis,
+                  value: '${forecast.start.showFull} → ${forecast.at.showFull}'
+                      ' · +${forecast.delta.traffic.show}',
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 12),

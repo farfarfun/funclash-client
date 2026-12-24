@@ -1,4 +1,6 @@
 {
+  "quotaForecastTitle": "通信量上限の到達予測",
+  "quotaBasis": "プロバイダー報告の使用量の変化",
   "usageToday": "今日",
   "usageWeek": "過去 7 日",
   "usageMonth": "今月",

@@ -1,4 +1,6 @@
 {
+  "quotaForecastTitle": "预计额度耗尽时间",
+  "quotaBasis": "服务商上报的用量变化",
   "usageToday": "今天",
   "usageWeek": "近 7 天",
   "usageMonth": "本月",

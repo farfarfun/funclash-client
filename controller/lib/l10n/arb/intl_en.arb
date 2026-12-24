@@ -1,4 +1,6 @@
 {
+  "quotaForecastTitle": "Estimated quota depletion",
+  "quotaBasis": "Usage reported by provider",
   "usageToday": "Today",
   "usageWeek": "7 days",
   "usageMonth": "This month",

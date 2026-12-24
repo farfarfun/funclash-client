@@ -1,4 +1,6 @@
 {
+  "quotaForecastTitle": "Ожидаемое исчерпание квоты",
+  "quotaBasis": "Расход по данным провайдера",
   "usageToday": "Сегодня",
   "usageWeek": "7 дней",
   "usageMonth": "Этот месяц",
