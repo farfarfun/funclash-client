@@ -190,10 +190,13 @@ class SetupAction extends _$SetupAction {
     bool initialize = false,
     bool restart = false,
   }) async {
+    final ready = ref.read(initProvider);
+    final selected = running && ready ? ref.read(currentProfileIdProvider) : null;
     final request = _runs.decide('request', {
       'running': running,
-      'initialize': initialize,
-      'ready': ref.read(initProvider),
+      'initialize': initialize ||
+          (selected != null && selected != _appliedInputs?.$1.profileId),
+      'ready': ready,
     }) as Map?;
     if (request == null) return true;
     final ticket = request['ticket'] as int;
@@ -285,6 +288,9 @@ class SetupAction extends _$SetupAction {
 
   @protected
   Future<bool> setCoreRunning(bool running) {
+    if (running && ref.read(currentProfileProvider) == null) {
+      throw MessageException(currentAppLocalizations.nullProfileDesc);
+    }
     return running ? _core.startListener() : _core.stopListener();
   }
 

@@ -1,4 +1,11 @@
 {
+  "networkPortBusy": "Port in use",
+  "networkProxyOwned": "Recorded proxy port",
+  "networkSaved": "Saved settings",
+  "networkPending": "Pending restart or reapply",
+  "networkDnsLoop": "DNS upstream points to this listener",
+  "networkProxyRecord": "Check a previous system proxy setting",
+  "networkProxyCleanup": "Clear only if the port is idle and the proxy is still ours",
   "quotaForecastTitle": "Estimated quota depletion",
   "quotaBasis": "Usage reported by provider",
   "usageToday": "Today",

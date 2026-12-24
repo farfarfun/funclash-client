@@ -336,6 +336,12 @@ class CoreController {
         arguments: request,
       );
 
+  Future<Map<String, dynamic>> networkState(Map<String, dynamic> settings) async =>
+      (await _interface.invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.networkReview,
+        arguments: {'action': 'state', ...settings},
+      ))!;
+
   Future<Map<String, ProbeResult>> networkReview() => _interface.networkReview();
 
   Future<ProbeResult?> probe(ProbeParams params) => _interface.probe(params);

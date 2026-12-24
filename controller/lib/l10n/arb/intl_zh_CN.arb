@@ -1,4 +1,11 @@
 {
+  "networkPortBusy": "端口已被占用",
+  "networkProxyOwned": "本应用记录的代理端口",
+  "networkSaved": "已保存",
+  "networkPending": "待重启或重新应用",
+  "networkDnsLoop": "DNS 上游指向本机的 DNS 监听地址",
+  "networkProxyRecord": "检查可能残留的系统代理",
+  "networkProxyCleanup": "仅在端口空闲且代理仍归本应用时清理",
   "quotaForecastTitle": "预计额度耗尽时间",
   "quotaBasis": "服务商上报的用量变化",
   "usageToday": "今天",

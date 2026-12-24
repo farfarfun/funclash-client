@@ -7,3 +7,7 @@ Future<bool?> startSystemProxy(int port, List<String> bypassDomain) async =>
 Future<bool?> stopSystemProxy() async => null;
 
 Future<bool?> shutdownSystemProxy() async => null;
+
+Future<int?> recordedProxyPort() async => null;
+
+Future<bool> recoverSystemProxy(int expected, bool Function() current) async => false;

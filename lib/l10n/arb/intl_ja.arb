@@ -1,4 +1,11 @@
 {
+  "networkPortBusy": "ポートは使用中です",
+  "networkProxyOwned": "記録されたプロキシポート",
+  "networkSaved": "保存済み設定",
+  "networkPending": "再起動または再適用が必要",
+  "networkDnsLoop": "DNS の転送先が自身の待受アドレスです",
+  "networkProxyRecord": "以前のシステムプロキシ設定を確認",
+  "networkProxyCleanup": "ポートが未使用でこのアプリの設定と一致する場合のみ解除",
   "quotaForecastTitle": "通信量上限の到達予測",
   "quotaBasis": "プロバイダー報告の使用量の変化",
   "usageToday": "今日",

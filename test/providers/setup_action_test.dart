@@ -990,6 +990,25 @@ void main() {
       overrides: ProfileOverrides(),
     );
 
+    test('manual start without a profile rolls back before opening listeners', () async {
+      final core = _MockCoreHandlerInterface();
+      final scoped = ProviderContainer(
+        overrides: [
+          profilesProvider.overrideWith(TestProfiles.new),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          setupActionProvider.overrideWith(SetupAction.new),
+        ],
+      );
+      addTearDown(scoped.dispose);
+      scoped.read(initProvider.notifier).value = true;
+      await expectLater(
+        scoped.read(setupActionProvider.notifier).setRunning(true),
+        throwsA(isA<MessageException>()),
+      );
+      expect(scoped.read(isStartProvider), isFalse);
+      verifyNever(core.startListener);
+    });
+
     test(
       'a failed refresh without matching profile inputs cannot start listeners',
       () async {

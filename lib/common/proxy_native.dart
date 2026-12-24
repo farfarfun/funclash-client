@@ -1,4 +1,5 @@
 import 'package:funclash/common/constant.dart';
+import 'package:funclash/common/network_native.dart';
 import 'package:funclash/common/preferences.dart';
 import 'package:funclash/common/system.dart';
 import 'package:proxy/proxy.dart';
@@ -30,3 +31,19 @@ Future<bool?> startSystemProxy(int port, List<String> bypassDomain) async =>
 Future<bool?> stopSystemProxy() async => _proxy?.stopProxy();
 
 Future<bool?> shutdownSystemProxy() async => _proxy?.shutdown();
+
+Future<int?> recordedProxyPort() async {
+  final proxy = _proxy;
+  if (proxy == null || !preferences.sharedPreferencesCompleter.isCompleted) return null;
+  final record = await proxy.readRecord?.call();
+  if (record == null || record.length < 2) return null;
+  final port = int.tryParse(record[1]);
+  return port != null && port > 0 && port <= 65535 ? port : null;
+}
+
+Future<bool> recoverSystemProxy(int expected, bool Function() current) async {
+  if (await recordedProxyPort() != expected || !current()) return false;
+  if (!await canBindPort('127.0.0.1', expected, udp: false)) return false;
+  if (await recordedProxyPort() != expected || !current()) return false;
+  return await stopSystemProxy() == true;
+}
