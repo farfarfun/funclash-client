@@ -756,9 +756,11 @@ void main() {
       () async {
         late _AuthorizationSetupAction setupAction;
         late _RestartRecordingCoreAction coreAction;
+        final profile = Profile.normal(label: 'Handoff');
         final container = ProviderContainer(
           overrides: [
-            currentProfileProvider.overrideWithValue(null),
+            currentProfileProvider.overrideWithValue(profile),
+            profilesProvider.overrideWith(() => TestProfiles([profile])),
             setupActionProvider.overrideWith(() {
               setupAction = _AuthorizationSetupAction([AuthorizeCode.success]);
               return setupAction;
@@ -785,9 +787,11 @@ void main() {
 
     test('reopens authorization and propagates a failed restart', () async {
       late _AuthorizationSetupAction setupAction;
+      final profile = Profile.normal(label: 'Restart');
       final container = ProviderContainer(
         overrides: [
-          currentProfileProvider.overrideWithValue(null),
+          currentProfileProvider.overrideWithValue(profile),
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
           setupActionProvider.overrideWith(() {
             setupAction = _AuthorizationSetupAction([AuthorizeCode.success]);
             return setupAction;
@@ -840,7 +844,7 @@ void main() {
       expect(await first, isFalse);
     });
 
-    test('a failed authorization leaves tun and system DNS off', () async {
+    test('a denied request preserves the preference but leaves TUN and DNS off', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
       await AppLocalizations.load(const Locale('en'));
       late _AuthorizationSetupAction setupAction;
@@ -860,7 +864,9 @@ void main() {
 
       expect(await setupAction.requestAdmin(true), isTrue);
 
-      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+      expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
+      expect(container.read(authorizedTunEnableProvider), TunAuthorizationState.denied);
+      expect(container.read(effectiveTunProvider), isFalse);
       expect(container.read(shouldPatchSystemDnsProvider), isFalse);
       expect(
         await setupAction.requestAdmin(

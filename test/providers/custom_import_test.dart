@@ -712,10 +712,12 @@ tun:
       );
     });
 
-    test('a group the app cannot hold, naming it', () async {
+    test('keeps Smart groups and names an unsupported group', () async {
+      final config = await _read('proxy-groups:\n  - {name: Smart, type: smart, proxies: [DIRECT]}\n');
+      expect(config.proxyGroups.single.type, GroupType.Smart);
       await expectLater(
-        _read('proxy-groups:\n  - {name: Smart, type: smart}\n'),
-        throwsA(_issue(.entry, item: 'Smart')),
+        _read('proxy-groups:\n  - {name: Unknown, type: unsupported}\n'),
+        throwsA(_issue(.entry, item: 'Unknown')),
       );
     });
   });
