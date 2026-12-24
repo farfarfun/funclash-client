@@ -3,10 +3,13 @@ library;
 import 'package:collection/collection.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
+import 'package:funclash/features/form/selection_sheet.dart';
 import 'package:funclash/icons/icons.dart';
+import 'package:funclash/providers/state.dart';
 import 'package:funclash/models/clash_config.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _ruleRowVerticalPadding = 7.0;
@@ -242,16 +245,78 @@ class RuleStatusItem extends StatelessWidget {
   }
 }
 
-class AddOrEditRuleDialog extends StatefulWidget {
+bool isProfileTarget(ClashConfig? config, String target) =>
+    RuleTarget.ruleTargets.contains(target) ||
+    (config?.proxyTypeMap.containsKey(target) ?? false);
+
+Future<String?> showRuleTargetSheet(
+  BuildContext context,
+  int profileId, {
+  required String selected,
+  bool followProfile = false,
+}) => showSheet<String>(
+  context: context,
+  builder: (context) => Consumer(
+    builder: (_, ref, _) {
+      final appLocalizations = context.appLocalizations;
+      final clashConfig = ref.watch(clashConfigProvider(profileId)).value;
+      final groups = clashConfig?.proxyGroups ?? const [];
+      final proxies = clashConfig?.proxies ?? const [];
+      final groupTypes = {
+        for (final item in groups) item.name: item.type.name,
+      };
+      final proxyTypes = {for (final item in proxies) item.name: item.type};
+      return SelectionSheet<String>(
+        title: followProfile ? appLocalizations.matchTarget : appLocalizations.ruleTarget,
+        sections: [
+          if (followProfile)
+            const SelectionSection(items: [''])
+          else
+            SelectionSection(items: [RuleAction.MATCH.value]),
+          SelectionSection(
+            label: appLocalizations.basicStrategy,
+            items: [
+              for (final name in RuleTarget.ruleTargetNames)
+                if (!groupTypes.containsKey(name)) name,
+            ],
+          ),
+          SelectionSection(
+            label: appLocalizations.ruleTarget,
+            items: groupTypes.keys.toList(),
+            subtitleBuilder: (_, name) => groupTypes[name] ?? '',
+          ),
+          SelectionSection(
+            label: appLocalizations.proxies,
+            items: proxyTypes.keys.toList(),
+            subtitleBuilder: (_, name) => proxyTypes[name] ?? '',
+          ),
+        ],
+        labelBuilder: (item) {
+          if (item.isEmpty) return appLocalizations.followProfile;
+          if (!followProfile && item == RuleAction.MATCH.value) {
+            return appLocalizations.matchTarget;
+          }
+          return item;
+        },
+        selectedOf: (_) => selected,
+        onSelected: (item) => Navigator.of(context).pop(item),
+      );
+    },
+  ),
+);
+
+class AddOrEditRuleDialog extends ConsumerStatefulWidget {
   final Rule? rule;
 
-  const AddOrEditRuleDialog({super.key, this.rule});
+  final int? profileId;
+
+  const AddOrEditRuleDialog({super.key, this.rule, this.profileId});
 
   @override
-  State<AddOrEditRuleDialog> createState() => _AddOrEditRuleDialogState();
+  ConsumerState<AddOrEditRuleDialog> createState() => _AddOrEditRuleDialogState();
 }
 
-class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
+class _AddOrEditRuleDialogState extends ConsumerState<AddOrEditRuleDialog> {
   late RuleAction _ruleAction;
   String _ruleTarget = '';
   final _ruleTargetController = TextEditingController();
@@ -390,15 +455,47 @@ class _AddOrEditRuleDialogState extends State<AddOrEditRuleDialog> {
                     onSubmitted: _handleSubmit,
                   ),
                   const SizedBox(height: 24),
-                  _RuleTargetField(
-                    controller: _ruleTargetController,
-                    entries: _targetItems,
-                    onSelected: (value) {
-                      if (value != null) {
-                        _selectTarget(value);
-                      }
-                    },
-                  ),
+                  if (widget.profileId case final id?)
+                    FormField<String>(
+                      validator: (_) {
+                        final config = ref.read(clashConfigProvider(id)).asData?.value;
+                        if (_ruleTarget == RuleAction.MATCH.value ||
+                            isProfileTarget(config, _ruleTarget)) {
+                          return null;
+                        }
+                        return appLocalizations.invalidPolicy(_ruleTarget);
+                      },
+                      builder: (field) => ListItem(
+                        title: Text(appLocalizations.ruleTarget),
+                        subtitle: Text(
+                          field.errorText ?? _ruleTargetController.text,
+                          style: field.hasError
+                              ? TextStyle(color: context.colorScheme.error)
+                              : null,
+                        ),
+                        trailing: const GlyphIcon(AppGlyphs.chevronDown),
+                        onTap: () async {
+                          final target = await showRuleTargetSheet(
+                            context,
+                            id,
+                            selected: _ruleTarget,
+                          );
+                          if (!mounted || target == null || widget.profileId != id) return;
+                          setState(() => _selectTarget(target));
+                          field.validate();
+                        },
+                      ),
+                    )
+                  else
+                    _RuleTargetField(
+                      controller: _ruleTargetController,
+                      entries: _targetItems,
+                      onSelected: (value) {
+                        if (value != null) {
+                          _selectTarget(value);
+                        }
+                      },
+                    ),
                   if (_ruleAction.hasParams) ...[
                     const SizedBox(height: 20),
                     Wrap(

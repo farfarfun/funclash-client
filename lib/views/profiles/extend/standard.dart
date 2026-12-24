@@ -22,10 +22,12 @@ class _StandardContentState extends ConsumerState<StandardContent> {
   late int _profileId;
 
   Future<void> _handleAddOrUpdate([Rule? rule]) async {
+    final id = _profileId;
     final res = await dialogs.showCommonDialog<Rule>(
-      child: AddOrEditRuleDialog(rule: rule),
+      context: context,
+      child: AddOrEditRuleDialog(rule: rule, profileId: id),
     );
-    if (res == null) {
+    if (res == null || !mounted || id != _profileId) {
       return;
     }
     ref.read(profileRulesProvider(_profileId).notifier).put(res);
@@ -100,6 +102,14 @@ class _StandardContentState extends ConsumerState<StandardContent> {
           margin: const EdgeInsets.symmetric(horizontal: 16),
           child: RuleItem(
             hasMatch: true,
+            invalidMessageOf: (item) {
+              final config = ref.read(clashConfigProvider(_profileId)).value;
+              final target = item.ruleTarget ?? '';
+              if (config == null || target == RuleAction.MATCH.value || isProfileTarget(config, target)) {
+                return null;
+              }
+              return context.appLocalizations.invalidPolicy(target);
+            },
             isEditing: selected.isNotEmpty,
             isSelected: selected.contains(rule.id),
             rule: rule,
@@ -119,6 +129,7 @@ class _StandardContentState extends ConsumerState<StandardContent> {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     _profileId = ProfileIdProvider.of(context)!.profileId;
+    ref.watch(clashConfigProvider(_profileId));
     final addedRules = ref.watch(profileRulesProvider(_profileId)).value ?? [];
     final selectedRules = ref.watch(itemsProvider(_key));
     return CommonPopScope(
@@ -229,53 +240,16 @@ class _MatchTargetItem extends ConsumerWidget {
   const _MatchTargetItem(this.profileId);
 
   Future<void> _handleSelect(BuildContext context, WidgetRef ref) async {
-    final res = await showSheet<String>(
-      context: context,
-      builder: (context) => Consumer(
-        builder: (_, ref, _) {
-          final appLocalizations = context.appLocalizations;
-          final clashConfig = ref.watch(clashConfigProvider(profileId)).value;
-          final groups = clashConfig?.proxyGroups ?? const [];
-          final proxies = clashConfig?.proxies ?? const [];
-          final groupTypes = {
-            for (final item in groups) item.name: item.type.name,
-          };
-          final proxyTypes = {for (final item in proxies) item.name: item.type};
-          return SelectionSheet<String>(
-            title: appLocalizations.matchTarget,
-            sections: [
-              const SelectionSection(items: ['']),
-              SelectionSection(
-                label: appLocalizations.basicStrategy,
-                items: [
-                  for (final name in RuleTarget.ruleTargetNames)
-                    if (!groupTypes.containsKey(name)) name,
-                ],
-              ),
-              SelectionSection(
-                label: appLocalizations.ruleTarget,
-                items: groupTypes.keys.toList(),
-                subtitleBuilder: (_, name) => groupTypes[name] ?? '',
-              ),
-              SelectionSection(
-                label: appLocalizations.proxies,
-                items: proxyTypes.keys.toList(),
-                subtitleBuilder: (_, name) => proxyTypes[name] ?? '',
-              ),
-            ],
-            labelBuilder: (item) =>
-                item.isEmpty ? appLocalizations.followProfile : item,
-            selectedOf: (ref) => ref.watch(
-              profileProvider(
-                profileId,
-              ).select((state) => state?.matchTarget ?? ''),
-            ),
-            onSelected: (item) => Navigator.of(context).pop(item),
-          );
-        },
-      ),
+    final res = await showRuleTargetSheet(
+      context,
+      profileId,
+      selected: ref.read(profileProvider(profileId))?.matchTarget ?? '',
+      followProfile: true,
     );
-    if (res == null) {
+    if (res == null || !context.mounted) return;
+    final config = ref.read(clashConfigProvider(profileId)).asData?.value;
+    if (res.isNotEmpty && !isProfileTarget(config, res)) {
+      dialogs.showNotifier(context.appLocalizations.invalidPolicy(res), level: MessageLevel.error);
       return;
     }
     ref.read(profilesProvider.notifier).updateProfile(profileId, (state) {
@@ -293,9 +267,7 @@ class _MatchTargetItem extends ConsumerWidget {
     final invalid =
         matchTarget != null &&
         clashConfig != null &&
-        !RuleTarget.ruleTargets.contains(matchTarget) &&
-        !clashConfig.proxyGroups.any((item) => item.name == matchTarget) &&
-        !clashConfig.proxies.any((item) => item.name == matchTarget);
+        !isProfileTarget(clashConfig, matchTarget);
     return MoreActionButton(
       label: appLocalizations.matchTarget,
       trailing: Text(

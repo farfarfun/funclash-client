@@ -3,6 +3,8 @@ import 'package:funclash/features/form/rule.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/app.dart';
+import 'package:funclash/providers/state.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,6 +55,30 @@ void main() {
     expect(result!.content, 'example.com');
     expect(result!.ruleTarget, isNotEmpty);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a missing profile target keeps the draft open', (tester) async {
+    await tester.pumpWidget(
+      TestApp(
+        overrides: [
+          viewSizeProvider.overrideWithBuild((_, _) => const Size(1200, 800)),
+          clashConfigProvider(3).overrideWithValue(
+            const AsyncData(ClashConfig(proxyTypeMap: {'Available': 'select'})),
+          ),
+        ],
+        child: const AddOrEditRuleDialog(
+          profileId: 3,
+          rule: Rule(content: 'example.com', ruleTarget: 'Removed'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final l = AppLocalizations.current;
+    await tester.tap(find.text(l.confirm));
+    await tester.pumpAndSettle();
+    expect(find.text(l.invalidPolicy('Removed')), findsOneWidget);
+    expect(find.text('example.com'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

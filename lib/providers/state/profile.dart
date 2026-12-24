@@ -33,7 +33,9 @@ ExtendType extendType(Ref ref, int? profileId) {
 
 @riverpod
 Future<ClashConfig> clashConfig(Ref ref, int profileId) async {
-  final type = ref.read(profileProvider(profileId))?.type;
+  final (type, _) = ref.watch(
+    profileProvider(profileId).select((profile) => (profile?.type, profile?.lastUpdateDate)),
+  );
   if (type == ProfileType.custom) {
     return const ClashConfig();
   }
