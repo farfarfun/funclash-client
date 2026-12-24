@@ -97,9 +97,12 @@ final class IndexedGroups {
       members: (group) => group.all,
       memberName: (member) => member.name,
       updateMember: (member, now) => member.copyWith(now: now),
-      updateGroup: (group, now, members) => members == null
-          ? group.copyWith(now: now)
-          : group.copyWith(now: now, all: members),
+      changedStatus: (group, node) => node['smart'] != null,
+      updateGroup: (group, now, members) => group.copyWith(
+        now: now,
+        all: members ?? group.all,
+        smart: data.proxies[group.name]['smart'] as Map<String, dynamic>?,
+      ),
     ),
     index,
   );

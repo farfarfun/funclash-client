@@ -48,6 +48,8 @@ enum GroupType {
   Selector('select'),
   @JsonValue('url-test')
   URLTest('url-test'),
+  @JsonValue('smart')
+  Smart('smart'),
   @JsonValue('fallback')
   Fallback('fallback'),
   @JsonValue('load-balance')
@@ -62,6 +64,7 @@ enum GroupType {
   static GroupType parse(String type) {
     return switch (type.toLowerCase()) {
       'url-test' || 'urltest' => URLTest,
+      'smart' => Smart,
       'select' || 'selector' => Selector,
       'fallback' => Fallback,
       'load-balance' || 'loadbalance' => LoadBalance,
@@ -107,7 +110,7 @@ extension GroupTypeExtension on GroupType {
       GroupType.values.map((e) => e.toString().split('.').last).toList();
 
   bool get isComputedSelected {
-    return [GroupType.URLTest, GroupType.Fallback].contains(this);
+    return [GroupType.URLTest, GroupType.Fallback, GroupType.Smart].contains(this);
   }
 
   static GroupType? getGroupType(String value) {

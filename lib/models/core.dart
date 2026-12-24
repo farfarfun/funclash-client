@@ -104,6 +104,7 @@ abstract class ChangeProxyResult with _$ChangeProxyResult {
   const factory ChangeProxyResult({
     @Default('') String message,
     @Default(false) bool changed,
+    @Default(false) bool temporary,
   }) = _ChangeProxyResult;
 
   factory ChangeProxyResult.fromJson(Map<String, Object?> json) =>

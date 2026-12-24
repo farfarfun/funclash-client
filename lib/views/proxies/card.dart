@@ -9,12 +9,53 @@ import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-void selectGroupProxy(
+Future<void> selectGroupProxy(
   WidgetRef ref, {
   required String groupName,
   required GroupType groupType,
   required String proxyName,
-}) {
+}) async {
+  if (groupType == GroupType.Smart) {
+    final profile = ref.read(currentProfileIdProvider);
+    final group = ref.read(groupsProvider).getGroup(groupName);
+    if (group == null) return;
+    final status = group.smart;
+    final l = currentAppLocalizations;
+    final expiry = status?['until'];
+    final until = expiry is int && expiry > 0 && expiry < 8640000000000000
+        ? DateTime.fromMillisecondsSinceEpoch(expiry)
+        : null;
+    final pinned = until != null && group.now == proxyName;
+    final reason = switch (status?['reason']) {
+      'initial' => l.smartInitial,
+      'quality' => l.smartQuality,
+      'failure' => l.smartFailure,
+      'unavailable' => l.smartUnavailable,
+      'recovered' => l.smartRecovered,
+      _ => l.smartWaiting,
+    };
+    final summary = [
+      '${group.now ?? l.unknown} · $reason',
+      if (until != null) '${l.smartUntil} · ${until.showFull}',
+      if (status?['delay'] case final int ms) '${l.delay} · $ms ms',
+      if (status?['success'] case final int rate) '${l.smartSuccess} · $rate%',
+      if (status?['score'] case final int score)
+        '${l.smartScore} · ${status?['previous'] ?? '–'} → $score',
+    ];
+    final context = ref.context;
+    final accepted = await dialogs.showMessage(
+      title: 'Smart · $proxyName',
+      message: TextSpan(text: summary.join('\n')),
+      confirmText: pinned ? l.smartUnpin : l.smartPin,
+    );
+    if (accepted != true || !context.mounted ||
+        profile != ref.read(currentProfileIdProvider)) return;
+    final latest = ref.read(groupsProvider).getGroup(groupName);
+    if (latest?.type != GroupType.Smart || latest?.smart?['until'] != expiry) return;
+    ref.read(proxiesActionProvider.notifier)
+        .changeProxyDebounce(groupName, pinned ? '' : proxyName);
+    return;
+  }
   final isComputedSelected = groupType.isComputedSelected;
   if (isComputedSelected || groupType == GroupType.Selector) {
     final currentProxyName = ref.read(proxyNameProvider(groupName));
@@ -59,7 +100,11 @@ class ProxyCard extends ConsumerWidget {
     final isSelected = ref.watch(
       selectedProxyNameProvider(groupName).select((name) => name == proxy.name),
     );
-    final marked = groupType.isComputedSelected
+    final marked = groupType == GroupType.Smart
+        ? isSelected && ref.watch(groupsProvider.select(
+            (groups) => groups.getGroup(groupName)?.smart?['until'] != null,
+          ))
+        : groupType.isComputedSelected
         ? ref.watch(
             proxyNameProvider(groupName).select((name) => name == proxy.name),
           )

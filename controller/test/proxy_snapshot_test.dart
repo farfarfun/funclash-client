@@ -130,6 +130,22 @@ void main() {
         {...request, 'unchanged': true, 'selectionRevision': 'y'}), throwsFormatException);
   });
 
+  test('Smart quality may change while the selected node stays the same', () async {
+    final snapshot = ProxySnapshot();
+    final before = await snapshot.fetch((_) async => {
+      'revision': 'a', 'selectionRevision': '1', 'all': ['group'],
+      'proxies': <String, dynamic>{
+        'group': <String, dynamic>{'now': 'one', 'smart': {'score': 50}},
+      },
+    });
+    final after = await snapshot.fetch((_) async => {
+      'revision': 'a', 'selectionRevision': '2', 'selections': {'group': 'one'},
+      'smart': {'group': {'score': 60}},
+    });
+    expect(before!['proxies']['group']['smart']['score'], 50);
+    expect(after!['proxies']['group']['smart']['score'], 60);
+  });
+
   test('merge selections without mutating earlier snapshots and forget on unbind', () async {
     final snapshot = ProxySnapshot();
     final first = await snapshot.fetch((request) async {

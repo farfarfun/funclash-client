@@ -215,6 +215,15 @@ void main() {
       when(core.resetConnections).thenAnswer((_) async => true);
     });
 
+    test('temporary Smart selection never changes saved picks', () async {
+      final container = buildContainer(profile: _selectedProfile('HK-00'));
+      when(() => core.changeProxy(any())).thenAnswer(
+        (_) async => const ChangeProxyResult(changed: true, temporary: true),
+      );
+      expect(await actionOf(container).changeProxy(groupName: 'Proxy', proxyName: 'HK-01'), isTrue);
+      expect(container.read(currentProfileProvider)?.selectedMap['Proxy'], 'HK-00');
+    });
+
     test('closes connections when enabled', () async {
       final container = runningContainer();
       container.read(appSettingProvider.notifier).value = const AppSettingProps(

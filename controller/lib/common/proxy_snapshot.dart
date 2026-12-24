@@ -52,8 +52,11 @@ class ProxySnapshot {
         final node = original[name] as Map<String, dynamic>;
         final pick = picks[name] as String?;
         if (current[name]['now'] != pick) changed = true;
-        if (node['now'] != pick) {
-          changes[name as String] = {...node, 'now': pick};
+        final status = (response['smart'] as Map?)?[name];
+        if (node['now'] != pick || status != null) {
+          changes[name as String] = {
+            ...node, 'now': pick, if (status != null) 'smart': status,
+          };
         }
       }
       final token = response['selectionRevision'];
@@ -145,12 +148,16 @@ final class SelectionIndex {
     required String Function(P) memberName,
     required P Function(P, String?) updateMember,
     required G Function(G, String?, List<P>?) updateGroup,
+    bool Function(G, Map<String, dynamic>)? changedStatus,
   }) {
     final changed = <String, String?>{};
     for (final group in groups) {
       final key = name(group);
       final now = nodes[key]['now'] as String?;
-      if (now != selected(group)) changed[key] = now;
+      if (now != selected(group) ||
+          changedStatus?.call(group, nodes[key] as Map<String, dynamic>) == true) {
+        changed[key] = now;
+      }
     }
     if (changed.isEmpty) return groups;
     final next = List.of(groups);

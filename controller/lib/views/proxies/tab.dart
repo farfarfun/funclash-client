@@ -300,6 +300,7 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                                     final l = context.appLocalizations;
                                     final kind = switch (group.type) {
                                       GroupType.URLTest => l.groupAutomatic,
+                                      GroupType.Smart => 'Smart',
                                       GroupType.Fallback => l.groupFailover,
                                       _ => null,
                                     };

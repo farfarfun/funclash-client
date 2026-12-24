@@ -420,6 +420,7 @@ abstract class Group with _$Group implements SelectionGroup {
     @Default([]) List<Proxy> all,
     String? now,
     bool? hidden,
+    Map<String, dynamic>? smart,
     String? testUrl,
     @Default('') String icon,
     required String name,

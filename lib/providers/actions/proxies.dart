@@ -213,6 +213,7 @@ class ProxiesAction extends _$ProxiesAction {
       group: groupName,
       current: profile.selectedMap[groupName] ?? '',
     );
+    var temporary = false;
     final result = await picks.run(
       token: token,
       group: groupName,
@@ -224,6 +225,7 @@ class ProxiesAction extends _$ProxiesAction {
         try {
           switch (operation) {
             case 'persist':
+              if (temporary) return true;
               await ref.read(profilesProvider.notifier).confirmSelection(
                 profile.id, groupName, member, current,
               );
@@ -238,6 +240,7 @@ class ProxiesAction extends _$ProxiesAction {
                 proxyName: member,
                 closeConnections: closeConnections,
               ));
+              temporary = response.temporary;
               return response.message.isEmpty;
             default:
               return false;

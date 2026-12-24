@@ -1297,6 +1297,7 @@ const _proxyGroup = YamlSchema.map(
     'type': YamlSchema.scalar([
       'select',
       'url-test',
+      'smart',
       'fallback',
       'load-balance',
     ]),
@@ -1318,6 +1319,7 @@ const _proxyGroup = YamlSchema.map(
   variants: {
     'select': {'default-selected': _policy},
     'url-test': {'tolerance': _str},
+    'smart': {'tolerance': _str},
     'load-balance': {
       'strategy': YamlSchema.scalar([
         'consistent-hashing',
