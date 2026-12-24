@@ -36,6 +36,12 @@ final class PanelCoreClient extends CoreHandlerInterface {
   int requests = 0;
   int dns = 0;
 
+  Future<Map<String, dynamic>> trafficReport(Map<String, dynamic> request) async =>
+      (await _call<Map<String, dynamic>>('panel.trafficReport', request))!;
+
+  Future<bool> trafficSettings(Map<String, dynamic> request) async =>
+      await _call<bool>('panel.trafficSettings', request) == true;
+
   Future<List<Map<String, dynamic>>> activity(
     String page, {
     String query = '',

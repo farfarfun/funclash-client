@@ -13,6 +13,7 @@ import 'package:funclash_controller/remote/panel_service.dart';
 import 'package:funclash_controller/remote/panel_version.dart';
 import 'package:funclash_controller/views/backup_and_restore.dart'
     show WebDAVFormDialog, BackupCredentials;
+import 'package:funclash_controller/widgets/traffic_statistics.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -469,6 +470,35 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                       if (service.supportsAddedRules) l.rules,
                       if (service.webDav != null) 'WebDAV',
                     ].join(' · ')),
+                  ),
+                if (device.owner && device.client.service?.supportsTrafficHistory == true)
+                  ListItem(
+                    title: Text(l.trafficHistoryTitle),
+                    leading: const GlyphIcon(AppGlyphs.dataUsage),
+                    onTap: () {
+                      final valid = device.client.sessionGuard();
+                      showExtend(
+                        context,
+                        builder: (context) => CommonScaffold(
+                          title: '${l.trafficHistoryTitle} · ${device.endpoint.name}',
+                          body: ListenableBuilder(
+                            listenable: devices,
+                            builder: (context, _) {
+                              if (!valid() || !device.owner || !device.online ||
+                                  devices[device.endpoint.name] != device) {
+                                return Center(child: Text(l.serviceUnavailable));
+                              }
+                              return TrafficStatistics(
+                                key: ObjectKey(device),
+                                read: device.client.trafficReport,
+                                configure: device.client.trafficSettings,
+                                padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 24),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 if (device != devices.active)
                   FilledButton(

@@ -23,6 +23,8 @@ enum CoreMethod {
   getProxies,
   changeProxy,
   getTrafficSnapshot,
+  trafficReport,
+  trafficSettings,
   getTraffic,
   getTotalTraffic,
   resetTraffic,

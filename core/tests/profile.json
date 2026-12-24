@@ -71,6 +71,8 @@
     "strict-route": false,
     "route-exclude-address": [],
     "exclude-interface": [],
+    "auto-redirect": false,
+    "exclude-mac-address": [],
     "disable-icmp-forwarding": false
   },
   "proxies": [{"name":"local","type":"socks5","server":"127.0.0.1","port":1080}],

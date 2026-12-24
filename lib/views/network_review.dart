@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
+import 'package:funclash_controller/l10n/l10n.dart' as panel;
+import 'package:funclash_controller/widgets/traffic_statistics.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -104,61 +106,23 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
   }
 }
 
-class TrafficHistoryView extends ConsumerStatefulWidget {
+class TrafficHistoryView extends ConsumerWidget {
   const TrafficHistoryView({super.key});
 
   @override
-  ConsumerState<TrafficHistoryView> createState() => _TrafficHistoryViewState();
-}
-
-class _TrafficHistoryViewState extends ConsumerState<TrafficHistoryView> {
-  late final _proxyOnly = ref.read(appSettingProvider).onlyStatisticsProxy;
-  late Future<List<Map<String, dynamic>>> _history = _read();
-
-  Future<List<Map<String, dynamic>>> _read() =>
-      ref.read(coreHandlerProvider).trafficHistory(_proxyOnly);
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.appLocalizations;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final core = ref.watch(coreHandlerProvider);
     return CommonScaffold(
-      title: l.trafficHistoryTitle,
-      actions: [
-        IconButton(
-          tooltip: l.update,
-          icon: const GlyphIcon(AppGlyphs.sync),
-          onPressed: () => setState(() => _history = _read()),
+      title: context.appLocalizations.trafficHistoryTitle,
+      body: Localizations.override(
+        context: context,
+        delegates: const [panel.AppLocalizations.delegate],
+        child: TrafficStatistics(
+          key: ObjectKey(core),
+          read: core.trafficReport,
+          configure: core.trafficSettings,
+          padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 24),
         ),
-      ],
-      body: FutureBuilder(
-        future: _history,
-        builder: (_, snapshot) {
-          final rows = snapshot.data;
-          return ListView(
-            padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 24),
-            children: [
-              Text(l.trafficHistoryNote),
-              if (_proxyOnly) Text(l.onlyStatisticsProxy),
-              if (snapshot.hasError)
-                Text(l.serviceFailed)
-              else if (rows == null)
-                const LinearProgressIndicator()
-              else if (rows.isEmpty)
-                Text(l.unknown)
-              else
-                for (final row in rows)
-                  ListItem(
-                    title: Text(DateTime.fromMillisecondsSinceEpoch(
-                      (row['hour'] as int) * 3600000,
-                    ).toString().substring(0, 16)),
-                    subtitle: Text(
-                      '${l.upload} ${(row['up'] as int).traffic.show} · '
-                      '${l.download} ${(row['down'] as int).traffic.show}',
-                    ),
-                  ),
-            ],
-          );
-        },
       ),
     );
   }

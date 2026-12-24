@@ -61,6 +61,9 @@ final class PanelService {
         final Map<String, dynamic> dav => PanelWebDav.fromJson(dav),
         _ => null,
       },
+      supportsTrafficHistory = data['supportsTrafficHistory'] == true,
+      tunEnabled = data['tunEnabled'] as bool?,
+      tunAuthorization = data['tunAuthorization'] as String?,
       supportsLiveSearch = data['supportsLiveSearch'] == true,
       supportsActivityPages = data['supportsActivityPages'] == true,
       supportsDelayDetails = data['supportsDelayDetails'] == true,
@@ -88,6 +91,9 @@ final class PanelService {
   final Mode mode;
   final bool supportsAddedRules;
   final bool supportsActivityPages;
+  final bool supportsTrafficHistory;
+  final bool? tunEnabled;
+  final String? tunAuthorization;
   final bool supportsLiveSearch;
   final bool supportsDelayDetails;
   final bool supportsProviders;
