@@ -13,6 +13,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 
+Future<Map<String, dynamic>> vpnAddressPlan(Map<String, Object?> input) async =>
+    decodeJSONTask<Map<String, dynamic>>(
+      await invokeApi(await encodeJSONTask({'op': 'vpnAddresses', ...input})),
+    );
+
 Future<T> decodeJSONTask<T>(String data) async {
   return compute<String, T>(_decodeJSON, data);
 }

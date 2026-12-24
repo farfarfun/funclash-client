@@ -12,6 +12,7 @@ import com.farfarfun.funclash.common.R as CommonR
 import com.farfarfun.funclash.core.Core
 import com.farfarfun.funclash.service.models.CIDR
 import com.farfarfun.funclash.service.models.VpnOptions
+import com.farfarfun.funclash.service.models.addressBytes
 import com.farfarfun.funclash.service.models.getIpv4RouteAddress
 import com.farfarfun.funclash.service.models.getIpv6RouteAddress
 import com.farfarfun.funclash.service.models.toCIDR
@@ -68,6 +69,7 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun handleStart(options: VpnOptions) {
+        val addresses = options.addressBytes
         val fd = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
@@ -97,7 +99,7 @@ class VpnService : SystemVpnService(), ManagedService {
         synchronized(tunLock) {
             tunRunning = true
             try {
-                check(Core.startTun(fd, options.tunMtu, options.ipv6, options.dnsHijacking)) {
+                check(Core.startTun(fd, options.tunMtu, options.ipv6, options.dnsHijacking, addresses)) {
                     "Core rejected the tun file descriptor"
                 }
             } catch (error: Exception) {
@@ -108,7 +110,7 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun Builder.addAddressAndRoutes(options: VpnOptions) {
-        val ipv4Address = IPV4_ADDRESS.toCIDR()
+        val ipv4Address = "${options.addresses?.get("ipv4") ?: IPV4_ADDRESS}/30".toCIDR()
         addAddress(ipv4Address.address, ipv4Address.prefixLength)
         addRoutes(
             routes = options::getIpv4RouteAddress,
@@ -117,12 +119,8 @@ class VpnService : SystemVpnService(), ManagedService {
         )
 
         if (options.ipv6) {
-            try {
-                val ipv6Address = IPV6_ADDRESS.toCIDR()
-                addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            } catch (_: Exception) {
-                GlobalState.log("IPv6 VPN address is not supported")
-            }
+            val ipv6Address = "${options.addresses?.get("ipv6") ?: IPV6_ADDRESS}/126".toCIDR()
+            addAddress(ipv6Address.address, ipv6Address.prefixLength)
             addRoutes(
                 routes = options::getIpv6RouteAddress,
                 fallbackAddress = NET_ANY6,
@@ -153,9 +151,13 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     private fun Builder.addDnsServers(options: VpnOptions) {
-        addDnsServer(DNS)
+        val dns4 = options.addresses?.get("dns4") ?: DNS
+        addDnsServer(dns4)
+        if (options.routeAddress.isNotEmpty()) addRoute(dns4, 32)
         if (options.ipv6) {
-            addDnsServer(DNS6)
+            val dns6 = options.addresses?.get("dns6") ?: DNS6
+            addDnsServer(dns6)
+            if (options.routeAddress.isNotEmpty()) addRoute(dns6, 128)
         }
     }
 
@@ -230,8 +232,8 @@ class VpnService : SystemVpnService(), ManagedService {
     }
 
     companion object {
-        private const val IPV4_ADDRESS = "198.18.0.1/30"
-        private const val IPV6_ADDRESS = "fdfe:dcba:9876::1/126"
+        private const val IPV4_ADDRESS = "198.18.0.1"
+        private const val IPV6_ADDRESS = "fdfe:dcba:9876::1"
         private const val DNS = "198.18.0.2"
         private const val DNS6 = "fdfe:dcba:9876::2"
         private const val NET_ANY = "0.0.0.0"

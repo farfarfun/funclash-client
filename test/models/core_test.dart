@@ -89,6 +89,7 @@ void main() {
         options.copyWith(port: 7891),
         options.copyWith(ipv6: true),
         options.copyWith(dnsHijacking: true),
+        options.copyWith(addresses: const {'ipv4': '10.233.0.1', 'dns4': '10.233.0.2'}),
         options.copyWith(allowBypass: false),
         options.copyWith(systemProxy: false),
         options.copyWith(bypassDomain: const ['example.com']),

@@ -1,4 +1,10 @@
 {
+  "vpnAddresses": "VPN 地址",
+  "vpnInvalidPair": "VPN 和 DNS 须使用同一私有 /30 与 ULA /126 的两个主机地址，例如 10.233.0.1 和 10.233.0.2。",
+  "vpnFakeOverlap": "VPN 与 Fake-IP 网段重叠",
+  "vpnRouteOverlap": "排除路由与 VPN 网段重叠",
+  "vpnSuggest": "使用建议地址",
+  "vpnReset": "恢复默认 VPN 地址",
   "ruleTrial": "离线规则试跑",
   "trialCurrent": "当前生效配置",
   "trialCandidate": "候选配置",

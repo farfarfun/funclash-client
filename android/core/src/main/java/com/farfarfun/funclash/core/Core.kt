@@ -24,7 +24,7 @@ object Core {
 
     private external fun invoke(data: ByteArray, sequence: Long): ByteArray
     private external fun nextEvent(): ByteArray?
-    external fun startTun(fd: Int, mtu: Int, ipv6: Boolean, hijack: Boolean): Boolean
+    external fun startTun(fd: Int, mtu: Int, ipv6: Boolean, hijack: Boolean, addresses: ByteArray): Boolean
     external fun stopTun()
 
     private fun call(method: String, args: Any? = null): Any {

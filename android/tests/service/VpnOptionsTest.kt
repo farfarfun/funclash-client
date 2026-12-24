@@ -146,6 +146,16 @@ class RouteAddressTest {
 
 class TunOptionsTest {
     @Test
+    fun sendsAddressPairsToNativeWithoutOtherSettings() {
+        val options = optionsWithRoutes(emptyList())
+        assertEquals("{}", options.addressBytes.decodeToString())
+        val custom = options.copy(addresses = mapOf("ipv4" to "10.233.0.1", "dns4" to "10.233.0.2"))
+        val data = JsonParser.parseString(custom.addressBytes.decodeToString()).asJsonObject
+        assertEquals(2, data.size())
+        assertEquals("10.233.0.2", data["dns4"].asString)
+    }
+
+    @Test
     fun `an unset mtu falls back to the core default`() {
         assertEquals(9000, optionsWithRoutes(emptyList()).tunMtu)
         assertEquals(1400, optionsWithRoutes(emptyList()).copy(mtu = 1400).tunMtu)

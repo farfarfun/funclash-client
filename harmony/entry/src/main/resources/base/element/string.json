@@ -287,6 +287,30 @@
     {
       "name": "tunnelError",
       "value": "未能创建 VPN 网卡，请检查系统授权和网络设置。"
+    },
+    {
+      "name": "vpnAddresses",
+      "value": "VPN 地址"
+    },
+    {
+      "name": "vpnInvalidPair",
+      "value": "VPN 和 DNS 须使用同一私有 /30 与 ULA /126 的两个主机地址，例如 10.233.0.1 和 10.233.0.2。"
+    },
+    {
+      "name": "vpnFakeOverlap",
+      "value": "VPN 与 Fake-IP 网段重叠"
+    },
+    {
+      "name": "vpnRouteOverlap",
+      "value": "排除路由与 VPN 网段重叠"
+    },
+    {
+      "name": "vpnSuggest",
+      "value": "使用建议地址"
+    },
+    {
+      "name": "vpnReset",
+      "value": "恢复默认 VPN 地址"
     }
   ]
 }

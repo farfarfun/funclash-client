@@ -287,6 +287,30 @@
     {
       "name": "tunnelError",
       "value": "VPN インターフェイスを作成できません。権限とネットワーク設定を確認してください。"
+    },
+    {
+      "name": "vpnAddresses",
+      "value": "VPN アドレス"
+    },
+    {
+      "name": "vpnInvalidPair",
+      "value": "同じプライベート /30 と ULA /126 内のホストアドレスを指定してください。例 10.233.0.1 と 10.233.0.2。"
+    },
+    {
+      "name": "vpnFakeOverlap",
+      "value": "VPN と Fake-IP の範囲が重複しています"
+    },
+    {
+      "name": "vpnRouteOverlap",
+      "value": "除外ルートが VPN サブネットと重複しています"
+    },
+    {
+      "name": "vpnSuggest",
+      "value": "推奨アドレスを使用"
+    },
+    {
+      "name": "vpnReset",
+      "value": "VPN アドレスを元に戻す"
     }
   ]
 }

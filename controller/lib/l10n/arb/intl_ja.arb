@@ -1,4 +1,10 @@
 {
+  "vpnAddresses": "VPN アドレス",
+  "vpnInvalidPair": "同じプライベート /30 と ULA /126 内のホストアドレスを指定してください。例 10.233.0.1 と 10.233.0.2。",
+  "vpnFakeOverlap": "VPN と Fake-IP の範囲が重複しています",
+  "vpnRouteOverlap": "除外ルートが VPN サブネットと重複しています",
+  "vpnSuggest": "推奨アドレスを使用",
+  "vpnReset": "VPN アドレスを元に戻す",
   "ruleTrial": "オフラインルールテスト",
   "trialCurrent": "適用中の設定",
   "trialCandidate": "プレビュー設定",

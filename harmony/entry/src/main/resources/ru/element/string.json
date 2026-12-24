@@ -287,6 +287,30 @@
     {
       "name": "tunnelError",
       "value": "Не удалось создать VPN-интерфейс. Проверьте разрешения и настройки сети."
+    },
+    {
+      "name": "vpnAddresses",
+      "value": "Адреса VPN"
+    },
+    {
+      "name": "vpnInvalidPair",
+      "value": "Укажите два адреса из одной частной /30 и ULA /126, например 10.233.0.1 и 10.233.0.2."
+    },
+    {
+      "name": "vpnFakeOverlap",
+      "value": "Диапазоны VPN и Fake-IP пересекаются"
+    },
+    {
+      "name": "vpnRouteOverlap",
+      "value": "Исключённый маршрут пересекается с VPN"
+    },
+    {
+      "name": "vpnSuggest",
+      "value": "Применить предложенные адреса"
+    },
+    {
+      "name": "vpnReset",
+      "value": "Восстановить адреса VPN"
     }
   ]
 }

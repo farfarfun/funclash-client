@@ -1,4 +1,4 @@
-import { callSettings, NetworkOptions } from './PolicyStore';
+import { callSettings, NetworkOptions, VpnAddresses } from './PolicyStore';
 
 interface PortCheck {
   port: number;
@@ -13,6 +13,10 @@ export struct NetworkSettings {
   @State mtu: string = '';
   @State ipv6: boolean = false;
   @State hijack: boolean = false;
+  @State ip4: string = '';
+  @State ip6: string = '';
+  @State dns4: string = '';
+  @State dns6: string = '';
   @State busy: boolean = true;
   @State message: string = '';
   @State loaded: boolean = false;
@@ -25,6 +29,25 @@ export struct NetworkSettings {
     return this.getUIContext().getHostContext()!.filesDir;
   }
 
+  private useAddresses(data: VpnAddresses): void {
+    this.ip4 = data.ipv4;
+    this.ip6 = data.ipv6;
+    this.dns4 = data.dns4;
+    this.dns6 = data.dns6;
+    this.message = '';
+  }
+
+  private async resetAddresses(): Promise<void> {
+    this.busy = true;
+    try {
+      this.useAddresses(await callSettings<VpnAddresses>(this.dir(), { action: 'defaultAddresses' }));
+    } catch {
+      this.message = 'settings_error';
+    } finally {
+      this.busy = false;
+    }
+  }
+
   private async load(): Promise<void> {
     try {
       const net = await callSettings<NetworkOptions>(this.dir(), { action: 'network' });
@@ -32,6 +55,7 @@ export struct NetworkSettings {
       this.mtu = net.mtu.toString();
       this.ipv6 = net.ipv6;
       this.hijack = net.dnsHijack;
+      this.useAddresses(net.addresses);
       this.loaded = true;
     } catch {
       this.message = 'settings_error';
@@ -62,7 +86,8 @@ export struct NetworkSettings {
     try {
       await callSettings<NetworkOptions>(this.dir(), {
         action: 'saveNetwork', network: {
-          port: Number(this.port), mtu: Number(this.mtu), ipv6: this.ipv6, dnsHijack: this.hijack
+          port: Number(this.port), mtu: Number(this.mtu), ipv6: this.ipv6, dnsHijack: this.hijack,
+          addresses: { ipv4: this.ip4.trim(), dns4: this.dns4.trim(), ipv6: this.ip6.trim(), dns6: this.dns6.trim() }
         }
       });
       this.saved = true;
@@ -79,6 +104,9 @@ export struct NetworkSettings {
       case 'available': return $r('app.string.portFree');
       case 'port_in_use': return $r('app.string.portBusy');
       case 'no_port': return $r('app.string.noPort');
+      case 'invalid_vpn_address': return $r('app.string.vpnInvalidPair');
+      case 'vpn_fake_overlap': return $r('app.string.vpnFakeOverlap');
+      case 'vpn_route_overlap': return $r('app.string.vpnRouteOverlap');
       case 'invalid_mtu':
       case 'invalid_port':
       case 'invalid_network': return $r('app.string.invalidNetwork');
@@ -111,6 +139,18 @@ export struct NetworkSettings {
             Toggle({ type: ToggleType.Switch, isOn: this.hijack })
               .onChange((value: boolean) => { this.hijack = value; })
           }.width('100%')
+          Text($r('app.string.vpnAddresses')).fontWeight(FontWeight.Medium)
+          Text('IPv4 · /30')
+          TextInput({ text: this.ip4 }).maxLength(15).onChange((s: string) => { this.ip4 = s; })
+          Text('DNS · IPv4')
+          TextInput({ text: this.dns4 }).maxLength(15).onChange((s: string) => { this.dns4 = s; })
+          if (this.ipv6) {
+            Text('IPv6 · /126')
+            TextInput({ text: this.ip6 }).maxLength(39).onChange((s: string) => { this.ip6 = s; })
+            Text('DNS · IPv6')
+            TextInput({ text: this.dns6 }).maxLength(39).onChange((s: string) => { this.dns6 = s; })
+          }
+          Button($r('app.string.vpnReset')).onClick(() => { this.resetAddresses(); })
           Text($r('app.string.networkHint')).fontSize(14)
         }
         if (this.message) {

@@ -218,6 +218,16 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     'systemProxy': vpnSetting.systemProxy,
     'authenticated': networkSetting.authenticated,
   }) as Map;
+  var addresses = vpnSetting.addresses;
+  if (addresses.isNotEmpty && flags['enable'] == true) {
+    final plan = await vpnAddressPlan({
+      'addresses': addresses,
+      'dual': vpnSetting.ipv6,
+      'exclude': tun.routeExcludeAddress,
+    });
+    if (plan['error'] case final String code) throw FormatException(code);
+    addresses = Map<String, String>.from(plan['addresses'] as Map);
+  }
   return VpnOptions(
     enable: flags['enable'] as bool,
     stack: tun.stack.name,
@@ -225,6 +235,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
     dnsHijacking: vpnSetting.dnsHijacking,
+    addresses: addresses,
     accessControlProps: vpnSetting.accessControlProps,
     allowBypass: vpnSetting.allowBypass,
     bypassDomain: networkSetting.bypassDomain,

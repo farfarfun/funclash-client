@@ -1,4 +1,5 @@
 import 'package:funclash/common/common.dart';
+import 'package:funclash/icons/icons.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
@@ -514,6 +515,7 @@ class VpnSections extends ConsumerWidget {
             AllowBypassItem(),
             Ipv6Item(),
             DNSHijackingItem(),
+            _VpnAddressesItem(),
           ],
           footer: [
             if (authenticationEnable)
@@ -523,6 +525,158 @@ class VpnSections extends ConsumerWidget {
           ].join('\n'),
         ),
       ],
+    );
+  }
+}
+
+class _VpnAddressesItem extends StatelessWidget {
+  const _VpnAddressesItem();
+
+  @override
+  Widget build(BuildContext context) => ListItem.open(
+    leading: const GlyphIcon(AppGlyphs.networkCheck),
+    title: Text(context.appLocalizations.vpnAddresses),
+    widget: const VpnAddressesView(),
+  );
+}
+
+class VpnAddressesView extends ConsumerStatefulWidget {
+  const VpnAddressesView({super.key});
+
+  @override
+  ConsumerState<VpnAddressesView> createState() => _VpnAddressesViewState();
+}
+
+class _VpnAddressesViewState extends ConsumerState<VpnAddressesView> {
+  final _fields = {
+    for (final name in ['ipv4', 'dns4', 'ipv6', 'dns6']) name: TextEditingController(),
+  };
+  Map<String, dynamic>? _suggestion;
+  String? _error;
+  bool _busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _reset(ref.read(vpnSettingProvider).addresses);
+  }
+
+  @override
+  void dispose() {
+    for (final field in _fields.values) {
+      field.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(Map<String, dynamic> addresses) {
+    for (final entry in _fields.entries) {
+      entry.value.text = addresses[entry.key] as String? ?? '';
+    }
+    setState(() {
+      _suggestion = null;
+      _error = null;
+    });
+  }
+
+  Future<void> _reset(Map<String, String> saved) async {
+    setState(() => _busy = true);
+    try {
+      final defaults = await vpnAddressPlan({'addresses': <String, String>{}});
+      if (mounted) _fill({...defaults['addresses'] as Map<String, dynamic>, ...saved});
+    } catch (_) {
+      if (mounted) _error = 'invalid_vpn_address';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      final patch = ref.read(patchClashConfigProvider);
+      final active = ref.read(currentProfileIdProvider);
+      final dual = ref.read(vpnSettingProvider).ipv6;
+      final applied = ref.read(isStartProvider)
+          ? await ref.read(coreHandlerProvider).getAppliedConfig()
+          : null;
+      final result = await vpnAddressPlan({
+        'addresses': _fields.map((key, field) => MapEntry(key, field.text.trim())),
+        'dual': dual,
+        'exclude': patch.tun.routeExcludeAddress,
+        'dns': applied?['dns'] ?? patch.dns,
+      });
+      if (!mounted) return;
+      if (active != ref.read(currentProfileIdProvider) ||
+          patch != ref.read(patchClashConfigProvider) ||
+          dual != ref.read(vpnSettingProvider).ipv6) {
+        _error = 'stale';
+        return;
+      }
+      if (result['error'] case final String error) {
+        _error = error;
+        _suggestion = result['suggestion'] as Map<String, dynamic>?;
+        return;
+      }
+      final addresses = Map<String, String>.from(result['addresses'] as Map);
+      ref.read(vpnSettingProvider.notifier).update((s) => s.copyWith(addresses: addresses));
+      Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) _error = 'stale';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.appLocalizations;
+    final dual = ref.watch(vpnSettingProvider.select((s) => s.ipv6));
+    final labels = {
+      'ipv4': 'IPv4 · /30',
+      'dns4': 'DNS · IPv4',
+      if (dual) 'ipv6': 'IPv6 · /126',
+      if (dual) 'dns6': 'DNS · IPv6',
+    };
+    return CommonScaffold(
+      title: l.vpnAddresses,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 24),
+        children: [
+          for (final label in labels.entries)
+            TextField(
+              enabled: !_busy,
+              controller: _fields[label.key],
+              autocorrect: false,
+              maxLength: 39,
+              decoration: InputDecoration(labelText: label.value),
+              onChanged: (_) => setState(() {
+                _error = null;
+                _suggestion = null;
+              }),
+            ),
+          if (_error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(switch (_error) {
+                'vpn_fake_overlap' => l.vpnFakeOverlap,
+                'vpn_route_overlap' => l.vpnRouteOverlap,
+                'stale' => l.retry,
+                _ => l.vpnInvalidPair,
+              }, style: TextStyle(color: context.colorScheme.error)),
+            ),
+          if (_suggestion case final suggestion?)
+            TextButton(
+              onPressed: _busy ? null : () => _fill(suggestion),
+              child: Text('${l.vpnSuggest} · ${suggestion['ipv4']}'),
+            ),
+          TextButton(
+            onPressed: _busy ? null : () => _reset(const {}),
+            child: Text(l.vpnReset),
+          ),
+          FilledButton(onPressed: _busy ? null : _save, child: Text(l.save)),
+        ],
+      ),
     );
   }
 }

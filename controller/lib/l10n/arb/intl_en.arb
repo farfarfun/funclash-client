@@ -1,4 +1,10 @@
 {
+  "vpnAddresses": "VPN addresses",
+  "vpnInvalidPair": "Use the two host addresses of one private /30 and one ULA /126, e.g. 10.233.0.1 and 10.233.0.2.",
+  "vpnFakeOverlap": "VPN and Fake-IP ranges overlap",
+  "vpnRouteOverlap": "An excluded route overlaps the VPN subnet",
+  "vpnSuggest": "Use suggested addresses",
+  "vpnReset": "Restore VPN addresses",
   "ruleTrial": "Offline rule test",
   "trialCurrent": "Running configuration",
   "trialCandidate": "Preview configuration",

@@ -287,6 +287,30 @@
     {
       "name": "tunnelError",
       "value": "Cannot create VPN interface. Check permissions and network settings."
+    },
+    {
+      "name": "vpnAddresses",
+      "value": "VPN addresses"
+    },
+    {
+      "name": "vpnInvalidPair",
+      "value": "Use the two host addresses of one private /30 and one ULA /126, e.g. 10.233.0.1 and 10.233.0.2."
+    },
+    {
+      "name": "vpnFakeOverlap",
+      "value": "VPN and Fake-IP ranges overlap"
+    },
+    {
+      "name": "vpnRouteOverlap",
+      "value": "An excluded route overlaps the VPN subnet"
+    },
+    {
+      "name": "vpnSuggest",
+      "value": "Use suggested addresses"
+    },
+    {
+      "name": "vpnReset",
+      "value": "Restore VPN addresses"
     }
   ]
 }

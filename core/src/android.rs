@@ -64,23 +64,29 @@ extern "system" fn Java_com_farfarfun_funclash_core_Core_nextEvent(
 
 #[unsafe(no_mangle)]
 extern "system" fn Java_com_farfarfun_funclash_core_Core_startTun(
-    _env: JNIEnv,
+    env: JNIEnv,
     _this: JObject,
     fd: jint,
     mtu: jint,
     ipv6: jboolean,
     hijack: jboolean,
+    addresses: JByteArray,
 ) -> jboolean {
     if fd < 0 {
         return 0;
     }
     // ParcelFileDescriptor.detachFd transfers ownership even when setup fails.
     let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-    std::panic::catch_unwind(move || {
-        BRIDGE
-            .runtime
-            .block_on(BRIDGE.core.start_tun(fd, mtu, ipv6 != 0, hijack != 0)) as jboolean
-    })
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        let Ok(data) = env.convert_byte_array(&addresses) else {
+            return 0;
+        };
+        BRIDGE.runtime.block_on(
+            BRIDGE
+                .core
+                .start_tun(fd, mtu, ipv6 != 0, hijack != 0, &data),
+        ) as jboolean
+    }))
     .unwrap_or(0)
 }
 

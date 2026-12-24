@@ -1,11 +1,19 @@
 import { vpnExtension } from '@kit.NetworkKit';
 import { settings } from './LocalHost';
 
+export interface VpnAddresses {
+  ipv4: string;
+  dns4: string;
+  ipv6: string;
+  dns6: string;
+}
+
 export interface NetworkOptions {
   port: number;
   mtu: number;
   ipv6: boolean;
   dnsHijack: boolean;
+  addresses: VpnAddresses;
 }
 
 export interface VpnPlan {
