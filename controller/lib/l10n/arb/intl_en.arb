@@ -1,4 +1,8 @@
 {
+  "autoRedirect": "Automatic redirection",
+  "autoRedirectDesc": "Linux TUN only. Requires automatic routing and firewall privileges.",
+  "excludeMacAddresses": "Exclude devices by MAC",
+  "excludeMacDesc": "Requires automatic redirection. Use a MAC address such as 02:00:00:00:00:01.",
   "vpnAddresses": "VPN addresses",
   "vpnInvalidPair": "Use the two host addresses of one private /30 and one ULA /126, e.g. 10.233.0.1 and 10.233.0.2.",
   "vpnFakeOverlap": "VPN and Fake-IP ranges overlap",

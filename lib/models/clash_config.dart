@@ -724,6 +724,8 @@ abstract class ProfileTun with _$ProfileTun {
     @Default([])
     @JsonKey(name: 'exclude-interface')
     List<String> excludeInterface,
+    @Default(false) @JsonKey(name: 'auto-redirect') bool autoRedirect,
+    @Default([]) @JsonKey(name: 'exclude-mac-address') List<String> excludeMacAddress,
   }) = _ProfileTun;
 
   factory ProfileTun.fromJson(Map<String, Object?> json) =>

@@ -9,7 +9,7 @@ import 'package:funclash/common/print.dart';
 import 'package:funclash/common/system.dart';
 import 'package:funclash/common/system_shell.dart';
 import 'package:funclash/enum/enum.dart';
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
 
 class SystemDnsRecord {
   final String service;
@@ -161,6 +161,14 @@ final class SystemDnsCoordinator {
         _applied = record;
       }
       if (action['write'] case final List servers) {
+        final actual = await port.readDnsServers(target);
+        if (!listEquals(actual, current) || patch != _desired) {
+          if (action['save'] == true) {
+            await store.clear();
+            _applied = null;
+          }
+          return;
+        }
         if (!await port.writeDnsServers(target, servers.cast<String>())) {
           if (action['save'] == true) {
             await store.clear();

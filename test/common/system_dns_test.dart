@@ -14,6 +14,7 @@ class _FakePort implements SystemDnsPort {
   Duration delay = Duration.zero;
 
   int reads = 0;
+  void Function(int)? onRead;
   int inFlight = 0;
   int maxInFlight = 0;
   final List<List<String>> writes = [];
@@ -24,7 +25,7 @@ class _FakePort implements SystemDnsPort {
 
   @override
   Future<List<String>?> readDnsServers(String service) => _guard(() async {
-    reads++;
+    onRead?.call(++reads);
     if (!readable) return null;
     if (service != this.service) return otherServices[service];
     return List.of(servers);
@@ -106,6 +107,26 @@ void main() {
       );
     },
   );
+
+  test('external changes between planning and writing win on activation and release', () async {
+    final port = _FakePort();
+    final store = _FakeStore();
+    final coordinator = _coordinator(port, store);
+    port.onRead = (n) {
+      if (n == 2) port.servers = ['9.9.9.9'];
+    };
+    await coordinator.sync(true);
+    expect(port.writes, isEmpty);
+    expect(store.record, isNull);
+    await coordinator.resync();
+    expect(store.record?.servers, ['9.9.9.9']);
+    port.onRead = (n) {
+      if (n == 6) port.servers = ['8.8.8.8'];
+    };
+    await coordinator.sync(false);
+    expect(port.servers, ['8.8.8.8']);
+    expect(port.writes, hasLength(1));
+  });
 
   test('restores the recorded servers and forgets them', () async {
     final port = _FakePort(servers: ['1.1.1.1']);

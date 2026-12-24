@@ -9,11 +9,15 @@ extension on TunOverrideKey {
   String label(AppLocalizations l) => switch (this) {
     TunOverrideKey.disableIcmpForwarding => l.disableIcmpForwarding,
     TunOverrideKey.excludeInterface => l.excludeInterface,
+    TunOverrideKey.autoRedirect => l.autoRedirect,
+    TunOverrideKey.excludeMacAddress => l.excludeMacAddresses,
   };
 
   ConfigLabel get description => switch (this) {
     TunOverrideKey.disableIcmpForwarding => (l) => l.disableIcmpForwardingDesc,
     TunOverrideKey.excludeInterface => (l) => l.excludeInterfaceDesc,
+    TunOverrideKey.autoRedirect => (l) => l.autoRedirectDesc,
+    TunOverrideKey.excludeMacAddress => (l) => l.excludeMacDesc,
   };
 }
 
@@ -48,7 +52,9 @@ class _TunOverrideSpec extends OverrideSpec<TunOverrideKey, ProfileTun> {
   String title(AppLocalizations l) => l.tun;
 
   @override
-  List<TunOverrideKey> get values => TunOverrideKey.values;
+  List<TunOverrideKey> get values => system.isLinux
+      ? TunOverrideKey.values
+      : const [TunOverrideKey.disableIcmpForwarding, TunOverrideKey.excludeInterface];
 
   @override
   NullStatusIllustration get illustration => NullStatusIllustration.tun;
@@ -67,6 +73,19 @@ class _TunOverrideSpec extends OverrideSpec<TunOverrideKey, ProfileTun> {
     TunOverrideKey.disableIcmpForwarding => ToggleOverrideField(
       (tun) => tun.disableIcmpForwarding,
       (tun, value) => tun.copyWith(disableIcmpForwarding: value),
+    ),
+    TunOverrideKey.autoRedirect => ToggleOverrideField(
+      (tun) => tun.autoRedirect,
+      (tun, value) => tun.copyWith(autoRedirect: value),
+    ),
+    TunOverrideKey.excludeMacAddress => ListOverrideField(
+      (tun) => tun.excludeMacAddress,
+      (tun, value) => tun.copyWith(excludeMacAddress: value),
+      itemMaxLength: 17,
+      itemValidator: (value, l) =>
+          RegExp(r'^(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$').hasMatch(value ?? '')
+              ? null
+              : l.excludeMacDesc,
     ),
     TunOverrideKey.excludeInterface => ListOverrideField(
       (tun) => tun.excludeInterface,

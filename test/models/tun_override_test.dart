@@ -34,6 +34,14 @@ void main() {
       expect(tun.overrideJson({}), isEmpty);
     });
 
+    test('redirect and device exclusions round trip as separate keys', () {
+      const tun = ProfileTun(autoRedirect: true, excludeMacAddress: ['02:00:00:00:00:01']);
+      final json = tun.overrideJson({TunOverrideKey.autoRedirect, TunOverrideKey.excludeMacAddress});
+      expect(json['auto-redirect'], isTrue);
+      expect(json['exclude-mac-address'], tun.excludeMacAddress);
+      expect(ProfileTun.fromJson(json), tun);
+    });
+
     test('a list key without items writes nothing', () {
       expect(
         const ProfileTun().overrideJson({

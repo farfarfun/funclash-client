@@ -72,6 +72,12 @@ Future<SetupState> setupState(Ref ref, int? profileId) async {
       'global': overrides, 'local': profile.overrides,
     }) as Map<String, dynamic>);
   }
+  if (system.isLinux && profile != null && plan['custom'] != true) {
+    overrides = overrides.copyWith(
+      tun: profile.overrides.tun,
+      tunOverrideKeys: profile.overrides.tunOverrideKeys,
+    );
+  }
   final allProfileProviders = ref.watch(profileProvidersProvider);
   List<ProxyGroup> proxyGroups = [];
   List<Rule> rules = [];

@@ -385,7 +385,9 @@ enum SnifferOverrideKey with OverrideKey {
 @JsonEnum(valueField: 'path')
 enum TunOverrideKey with OverrideKey {
   disableIcmpForwarding('disable-icmp-forwarding'),
-  excludeInterface('exclude-interface');
+  excludeInterface('exclude-interface'),
+  autoRedirect('auto-redirect'),
+  excludeMacAddress('exclude-mac-address');
 
   const TunOverrideKey(this.path);
 

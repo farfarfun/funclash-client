@@ -1,4 +1,8 @@
 {
+  "autoRedirect": "自动重定向",
+  "autoRedirectDesc": "仅适用于 Linux TUN，需启用自动路由并具备防火墙管理权限。",
+  "excludeMacAddresses": "按 MAC 地址排除设备",
+  "excludeMacDesc": "需开启自动重定向。请输入 MAC 地址，例如 02:00:00:00:00:01。",
   "vpnAddresses": "VPN 地址",
   "vpnInvalidPair": "VPN 和 DNS 须使用同一私有 /30 与 ULA /126 的两个主机地址，例如 10.233.0.1 和 10.233.0.2。",
   "vpnFakeOverlap": "VPN 与 Fake-IP 网段重叠",

@@ -3,6 +3,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
+import 'package:funclash/views/config/tun.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -428,11 +429,20 @@ class TunSection extends ConsumerWidget {
     final appLocalizations = context.appLocalizations;
     return generateSectionV3(
       title: appLocalizations.tun,
-      items: tunItems(
-        isLinux: system.isLinux,
-        isWindows: system.isWindows,
-        isMipsStack: isMipsStack,
-      ),
+      items: [
+        ...tunItems(
+          isLinux: system.isLinux,
+          isWindows: system.isWindows,
+          isMipsStack: isMipsStack,
+        ),
+        if (system.isLinux)
+          if (ref.watch(currentProfileIdProvider) case final id?)
+            ListItem.open(
+              title: Text(appLocalizations.autoRedirect),
+              subtitle: Text(appLocalizations.autoRedirectDesc),
+              widget: TunView(id),
+            ),
+      ],
       footer: [
         if (system.isLinux || system.isWindows)
           appLocalizations.strictRouteDesc,
