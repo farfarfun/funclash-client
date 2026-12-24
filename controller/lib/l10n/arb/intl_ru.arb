@@ -1,4 +1,9 @@
 {
+  "requestTimeline": "Этапы запроса",
+  "firstResponse": "Первый байт после подключения",
+  "proxyHandshake": "Исходящий TLS",
+  "failedStage": "Этап ошибки",
+  "copyTimings": "Скопировать время без личных данных",
   "networkPortBusy": "Порт занят",
   "networkProxyOwned": "Сохранённый порт прокси",
   "networkSaved": "Сохранённые настройки",

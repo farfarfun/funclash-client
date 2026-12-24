@@ -1,4 +1,9 @@
 {
+  "requestTimeline": "请求时间轴",
+  "firstResponse": "建连后首字节",
+  "proxyHandshake": "出站 TLS",
+  "failedStage": "失败阶段",
+  "copyTimings": "复制脱敏耗时报告",
   "networkPortBusy": "端口已被占用",
   "networkProxyOwned": "本应用记录的代理端口",
   "networkSaved": "已保存",

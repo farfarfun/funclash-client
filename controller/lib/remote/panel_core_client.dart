@@ -100,6 +100,15 @@ final class PanelCoreClient extends CoreHandlerInterface {
               _unknownTime,
           rule: row['rule'] as String? ?? '',
           rulePayload: row['rulePayload'] as String? ?? '',
+          timings: {
+            if (row['timings'] case final Map values)
+              for (final key in ['dns', 'tcp', 'tls', 'firstByte'])
+                if (values[key] case final int us when us >= 0) key: us,
+          },
+          failureStage: switch (row['failureStage']) {
+            'dns' || 'tcp' || 'tls' || 'dial' => row['failureStage'] as String,
+            _ => null,
+          },
           chains: [if (row['route'] case final String route) route],
           upload: row['up'] as int? ?? 0,
           download: row['down'] as int? ?? 0,

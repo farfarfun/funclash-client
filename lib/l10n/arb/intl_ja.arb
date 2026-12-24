@@ -1,4 +1,9 @@
 {
+  "requestTimeline": "リクエストのタイムライン",
+  "firstResponse": "接続後の最初のバイト",
+  "proxyHandshake": "送信 TLS",
+  "failedStage": "失敗した段階",
+  "copyTimings": "匿名化した時間をコピー",
   "networkPortBusy": "ポートは使用中です",
   "networkProxyOwned": "記録されたプロキシポート",
   "networkSaved": "保存済み設定",

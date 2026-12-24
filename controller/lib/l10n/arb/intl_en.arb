@@ -1,4 +1,9 @@
 {
+  "requestTimeline": "Request timeline",
+  "firstResponse": "First byte after connection",
+  "proxyHandshake": "Outbound TLS",
+  "failedStage": "Failed at",
+  "copyTimings": "Copy anonymized timings",
   "networkPortBusy": "Port in use",
   "networkProxyOwned": "Recorded proxy port",
   "networkSaved": "Saved settings",

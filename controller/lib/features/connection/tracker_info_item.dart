@@ -3,6 +3,7 @@ import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/config.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/common/connection_timeline.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -135,6 +136,10 @@ class _TrackerInfoBody extends StatelessWidget {
       spacing: 4,
       children: [
         _buildTitle(styles),
+        if (trackerInfo.failureStage case final stage?)
+          Text('${context.appLocalizations.failedStage} · ${stage.toUpperCase()}',
+            style: TextStyle(color: colorScheme.error),
+          ),
         Wrap(
           spacing: 6,
           runSpacing: 4,
@@ -204,6 +209,14 @@ class TrackerInfoDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
+    final timeline = connectionTimeline(
+      trackerInfo.timings,
+      trackerInfo.failureStage,
+      tls: appLocalizations.proxyHandshake,
+      firstByte: appLocalizations.firstResponse,
+      failed: appLocalizations.failedStage,
+      dial: appLocalizations.connection,
+    );
     return ListView(
       padding: const EdgeInsets.symmetric(horizontal: 16)
           .copyWith(bottom: 20, top: context.contentTopPadding),
@@ -218,6 +231,25 @@ class TrackerInfoDetailView extends StatelessWidget {
             (appLocalizations.download, trackerInfo.download.traffic.show),
           ]),
         ),
+        generateSectionV3(
+          title: appLocalizations.proxies,
+          items: [
+            _buildChains(context),
+            if (trackerInfo.chains.isNotEmpty)
+              DetailRow.text(title: appLocalizations.outbound, value: trackerInfo.chains.first),
+          ],
+        ),
+        if (timeline.isNotEmpty)
+          generateSectionV3(
+            title: appLocalizations.requestTimeline,
+            items: [
+              ..._buildRows(timeline),
+              DetailRow(
+                title: appLocalizations.copyTimings,
+                copyText: timeline.map((row) => '${row.$1} · ${row.$2}').join('\n'),
+              ),
+            ],
+          ),
         generateSectionV3(
           title: appLocalizations.address,
           items: _buildRows([
@@ -239,14 +271,13 @@ class TrackerInfoDetailView extends StatelessWidget {
           ]),
         ),
         generateSectionV3(
-          title: appLocalizations.proxies,
+          title: appLocalizations.network,
           items: [
             ..._buildRows([
               (appLocalizations.specialProxy, metadata.specialProxy),
               (appLocalizations.specialRules, metadata.specialRules),
               (appLocalizations.dnsMode, metadata.dnsMode?.name ?? ''),
             ]),
-            _buildChains(context),
           ],
         ),
       ],
