@@ -108,6 +108,7 @@ class _DonutChartState extends State<DonutChart>
             from: _from,
             to: _to,
             progress: _progress,
+            scale: (1 + MediaQuery.textScalerOf(context).scale(16) / 16) / 2,
             colors: [for (final item in widget.data) item.color],
             trackColor:
                 widget.trackColor ??
@@ -128,6 +129,7 @@ class _DonutChartPainter extends CustomPainter {
     required this.from,
     required this.to,
     required this.progress,
+    required this.scale,
     required this.colors,
     required this.trackColor,
   }) : super(repaint: progress);
@@ -142,6 +144,7 @@ class _DonutChartPainter extends CustomPainter {
   final List<double> from;
   final List<double> to;
   final Animation<double> progress;
+  final double scale;
   final List<Color> colors;
   final Color trackColor;
 
@@ -154,8 +157,8 @@ class _DonutChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final diameter = min(size.width, size.height);
     final strokeWidth = (diameter * _strokeRatio).clamp(
-      _minStrokeWidth.ap,
-      _maxStrokeWidth.ap,
+      _minStrokeWidth * scale,
+      _maxStrokeWidth * scale,
     );
     final radius = (diameter - strokeWidth) / 2;
     if (radius <= 0) {
@@ -212,6 +215,7 @@ class _DonutChartPainter extends CustomPainter {
     return oldDelegate.from != from ||
         oldDelegate.to != to ||
         oldDelegate.progress != progress ||
+        oldDelegate.scale != scale ||
         !listEquals(oldDelegate.colors, colors) ||
         oldDelegate.trackColor != trackColor;
   }
