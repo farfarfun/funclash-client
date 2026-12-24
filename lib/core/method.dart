@@ -31,6 +31,7 @@ enum CoreMethod {
   asyncTestDelay,
   probe,
   networkReview,
+  tailnet,
   tryRules,
   outboundIp,
   serviceCheck,

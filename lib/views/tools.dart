@@ -20,6 +20,7 @@ import 'config/custom_resources.dart';
 import 'developer.dart';
 import 'disclaimer.dart';
 import 'network_review.dart';
+import 'tailnet.dart';
 import 'theme.dart';
 
 class ToolsView extends ConsumerStatefulWidget {
@@ -62,6 +63,11 @@ class _ToolViewState extends ConsumerState<ToolsView> {
               ? const RemotePanelView()
               : const ControllerView(),
           forceFull: true,
+        ),
+        ListItem.open(
+          leading: const GlyphIcon(AppGlyphs.networkCheck),
+          title: const Text('Tailscale'),
+          widget: const TailnetView(),
         ),
         const _BackupItem(),
       ],

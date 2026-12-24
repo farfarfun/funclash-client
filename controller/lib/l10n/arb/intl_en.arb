@@ -1,4 +1,11 @@
 {
+  "tailnetScope": "Linux desktop only. TCP to Tailscale IPs uses a temporary session for this profile. Other traffic keeps its routing. Stopping or switching profiles clears the session.",
+  "tailnetLogin": "Sign in to Tailscale",
+  "tailnetMissing": "Install the official Tailscale package first.",
+  "tailnetConflict": "Check TUN, LAN sharing, additional listeners, an existing Tailscale interface and overlapping Fake IP ranges.",
+  "tailnetLogout": "Sign out and clear session",
+  "tailnetOnline": "Online",
+  "tailnetOffline": "Offline",
   "smartPin": "Pin for 15 minutes",
   "smartUnpin": "Resume automatic selection",
   "smartUntil": "Pinned until",

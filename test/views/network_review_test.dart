@@ -5,6 +5,7 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/network_review.dart';
+import 'package:funclash/views/tailnet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -14,6 +15,35 @@ import '../helpers/test_profiles.dart';
 class _Core extends Mock implements CoreController {}
 
 void main() {
+  testWidgets('tailnet checks status without connecting and only starts on request', (tester) async {
+    final core = _Core();
+    final profile = Profile.normal(label: 'Local profile');
+    when(() => core.tailnet(profile.id, 'status')).thenAnswer((_) async => {'state': 'off'});
+    when(() => core.tailnet(profile.id, 'start')).thenAnswer((_) async => {
+      'state': 'online', 'peers': [{'ip': '100.64.0.2', 'online': true}],
+    });
+    when(() => core.tailnet(profile.id, 'logout')).thenAnswer((_) async => {'state': 'off'});
+    final container = ProviderContainer(overrides: [
+      coreHandlerProvider.overrideWithValue(core),
+      profilesProvider.overrideWith(() => TestProfiles([profile])),
+      currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+    ]);
+    addTearDown(container.dispose);
+    globalState.container = container;
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const TestApp(child: TailnetView()),
+    ));
+    await tester.pumpAndSettle();
+    verifyNever(() => core.tailnet(profile.id, 'start'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Start'));
+    await tester.pumpAndSettle();
+    expect(find.text('100.64.0.2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out and clear session'));
+    await tester.pumpAndSettle();
+    expect(find.text('100.64.0.2'), findsNothing);
+  });
+
   testWidgets('diagnostic results exclude raw response and route data', (tester) async {
     final core = _Core();
     const result = ProbeResult(

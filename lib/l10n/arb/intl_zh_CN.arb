@@ -1,4 +1,11 @@
 {
+  "tailnetScope": "仅支持 Linux 桌面。当前配置下，发往 Tailscale IP 的 TCP 请求使用临时会话，其他流量沿用原路由。停止或切换配置会清除会话。",
+  "tailnetLogin": "登录 Tailscale",
+  "tailnetMissing": "请先安装官方 Tailscale 软件包。",
+  "tailnetConflict": "请检查 TUN、局域网共享、额外监听、已有 Tailscale 网卡和 Fake-IP 网段冲突。",
+  "tailnetLogout": "退出并清除会话",
+  "tailnetOnline": "在线",
+  "tailnetOffline": "离线",
   "smartPin": "固定 15 分钟",
   "smartUnpin": "解除固定，恢复自动选择",
   "smartUntil": "固定至",

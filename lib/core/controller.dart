@@ -336,6 +336,12 @@ class CoreController {
         arguments: request,
       );
 
+  Future<Map<String, dynamic>> tailnet(int profile, String action) async =>
+      (await _interface.invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.tailnet,
+        arguments: {'profile': profile, 'action': action},
+      ))!;
+
   Future<Map<String, dynamic>> networkState(Map<String, dynamic> settings) async =>
       (await _interface.invokeMethod<Map<String, dynamic>>(
         method: CoreMethod.networkReview,

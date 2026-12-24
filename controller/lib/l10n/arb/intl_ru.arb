@@ -1,4 +1,11 @@
 {
+  "tailnetScope": "Только Linux. Временный сеанс для TCP к адресам Tailscale текущего профиля. Остальные маршруты сохраняются. При остановке или смене профиля сеанс удаляется.",
+  "tailnetLogin": "Войти в Tailscale",
+  "tailnetMissing": "Установите официальный пакет Tailscale.",
+  "tailnetConflict": "Проверьте TUN, общий доступ, дополнительные порты, интерфейс Tailscale и конфликты Fake IP.",
+  "tailnetLogout": "Выйти и очистить сеанс",
+  "tailnetOnline": "В сети",
+  "tailnetOffline": "Не в сети",
   "smartPin": "Закрепить на 15 минут",
   "smartUnpin": "Вернуть автоматический выбор",
   "smartUntil": "Закреплено до",

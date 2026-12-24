@@ -1,4 +1,11 @@
 {
+  "tailnetScope": "Linux デスクトップ専用。現在のプロファイルで Tailscale IP 宛ての TCP のみ一時接続を使います。停止またはプロファイル変更で消去します。",
+  "tailnetLogin": "Tailscale にログイン",
+  "tailnetMissing": "公式の Tailscale パッケージをインストールしてください。",
+  "tailnetConflict": "TUN、LAN 共有、追加リスナー、既存の Tailscale インターフェース、Fake IP 範囲の競合を確認してください。",
+  "tailnetLogout": "ログアウトしてセッションを消去",
+  "tailnetOnline": "オンライン",
+  "tailnetOffline": "オフライン",
   "smartPin": "15 分間固定",
   "smartUnpin": "自動選択に戻す",
   "smartUntil": "固定期限",
