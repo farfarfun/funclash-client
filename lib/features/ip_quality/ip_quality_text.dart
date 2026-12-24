@@ -49,13 +49,14 @@ class _IpQualityTextState extends ConsumerState<IpQualityText> {
     }
     final text = Tooltip(
       preferBelow: false,
-      message: [
-        shownIp,
-        if (quality != null) quality.level.label(context),
-        if (quality?.checkedAt case final at?) at.showFull,
-      ].join(' · '),
+      message: shownIp,
       child: Text(
         shownIp,
+        semanticsLabel: [
+          shownIp,
+          if (quality != null) quality.level.label(context),
+          if (quality?.checkedAt case final at?) at.showFull,
+        ].join(' · '),
         style: style,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
