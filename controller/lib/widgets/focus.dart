@@ -3,6 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+bool get isComposingText {
+  final value = FocusManager.instance.primaryFocus?.context
+      ?.findAncestorStateOfType<EditableTextState>()?.textEditingValue;
+  return value != null && value.isComposingRangeValid && !value.composing.isCollapsed;
+}
+
 class PageFocusScope extends StatefulWidget {
   final Widget child;
 
@@ -233,6 +239,7 @@ class _RemoteFocusAdapterState extends State<RemoteFocusAdapter> {
     final focus = FocusManager.instance.primaryFocus;
     final editable = focus?.context
         ?.findAncestorStateOfType<EditableTextState>();
+    if (isComposingText) return KeyEventResult.skipRemainingHandlers;
     if (focus == null ||
         editable == null ||
         !_caretAtEdge(editable, direction)) {

@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'button.dart';
 import 'chip.dart';
+import 'focus.dart' show isComposingText;
 import 'inherited.dart';
 import 'loading.dart';
 import 'navigation_dock.dart';
@@ -158,7 +159,8 @@ class CommonScaffoldState extends State<CommonScaffold> {
         !controlSingleActivator(
           LogicalKeyboardKey.keyF,
         ).accepts(event, HardwareKeyboard.instance) ||
-        !_isFrontmost) {
+        !_isFrontmost ||
+        isComposingText) {
       return false;
     }
     if (_isSearch || context.isInBottomSheet) {

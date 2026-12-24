@@ -192,6 +192,23 @@ void main() {
     expect(_onActionRow(tester), isTrue);
   });
 
+  testWidgets('arrow navigation does not interrupt an active IME composition', (tester) async {
+    await tester.pumpWidget(_buildApp(enabled: true, home: _buildForm()));
+    const key = ValueKey('url');
+    await tester.tap(find.byKey(key));
+    await tester.pump();
+    _controllerOf(tester, key).value = const TextEditingValue(
+      text: 'han',
+      composing: TextRange(start: 0, end: 3),
+      selection: TextSelection.collapsed(offset: 3),
+    );
+    await tester.pump();
+    expect(isComposingText, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
+    expect(_hasFocus(tester, key), isTrue);
+  });
+
   testWidgets('arrows stay in the field when disabled', (tester) async {
     await tester.pumpWidget(_buildApp(enabled: false, home: _buildForm()));
     await tester.tap(find.byKey(const ValueKey('url')));

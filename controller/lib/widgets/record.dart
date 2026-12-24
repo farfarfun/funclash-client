@@ -176,38 +176,51 @@ class DetailRow extends StatelessWidget {
       copyText = value;
 
   Future<void> _copy(BuildContext context, String text) async {
-    await Clipboard.setData(ClipboardData(text: text));
-    if (!context.mounted) return;
-    context.showNotifier(context.appLocalizations.copySuccess);
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (context.mounted) context.showNotifier(context.appLocalizations.copySuccess);
+    } catch (_) {
+      if (context.mounted) context.showNotifier(context.appLocalizations.clipboardWriteFailed);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final value = this.value;
     final copyText = this.copyText;
-    return DecorationListItem(
-      onPressed: copyText == null ? null : () => _copy(context, copyText),
-      title: value == null
-          ? Text(title)
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              spacing: 20,
-              children: [
-                Text(title),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: DefaultTextStyle.merge(
-                      textAlign: TextAlign.end,
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        color: context.colorScheme.onSurfaceVariant,
-                      ),
-                      child: value,
-                    ),
+    final label = Text(title);
+    final stacked = MediaQuery.textScalerOf(context).scale(14) >= 21;
+    final detail = value == null ? null : DefaultTextStyle.merge(
+      textAlign: stacked ? TextAlign.start : TextAlign.end,
+      style: context.textTheme.bodyMedium?.copyWith(
+        color: context.colorScheme.onSurfaceVariant,
+      ),
+      child: SelectionArea(child: value),
+    );
+    return Semantics(
+      hint: copyText == null ? null : context.appLocalizations.copy,
+      button: copyText == null ? null : true,
+      child: DecorationListItem(
+        onPressed: copyText == null ? null : () => _copy(context, copyText),
+        title: detail == null
+            ? label
+            : stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [label, detail],
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                spacing: 16,
+                children: [
+                  Flexible(child: label),
+                  Expanded(
+                    child: Align(alignment: AlignmentDirectional.centerEnd, child: detail),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
+import 'package:funclash/manager/hotkey_manager.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash/providers/app.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +38,65 @@ Widget _page({
 }
 
 void main() {
+  testWidgets('search and escape leave the active IME candidate alone', (tester) async {
+    await tester.pumpWidget(TestApp(
+      overrides: [safeModeProvider.overrideWithValue(true)],
+      child: const Scaffold(body: Text('home')),
+    ));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(MaterialPageRoute<void>(
+      builder: (_) => HotKeyManager(child: _page(onSearch: (_) {})),
+    ));
+    await tester.pumpAndSettle();
+    await _sendFind(tester);
+    final controller = tester.widget<TextField>(find.byType(TextField)).controller!;
+    controller.value = const TextEditingValue(
+      text: 'han',
+      composing: TextRange(start: 0, end: 3),
+      selection: TextSelection.collapsed(offset: 3),
+    );
+    await tester.pump();
+    await _sendFind(tester);
+    expect(controller.selection.isCollapsed, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    controller.clearComposing();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(navigator.canPop(), isTrue);
+  });
+
+  testWidgets('details support selection, copy hints and large text in both themes', (tester) async {
+    for (final brightness in Brightness.values) {
+      await tester.pumpWidget(TestApp(
+        wrapInProviderScope: true,
+        child: Theme(
+          data: ThemeData(brightness: brightness),
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: SizedBox(
+                width: 300,
+                child: DetailRow.text(
+                  title: 'First byte after connection',
+                  value: '1234.567 ms',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SelectionArea), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.hint == 'Copy'),
+          findsOneWidget);
+    }
+  });
+
   testWidgets('the find shortcut opens search and refocuses the field', (
     tester,
   ) async {

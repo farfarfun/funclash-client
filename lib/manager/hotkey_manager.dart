@@ -8,6 +8,7 @@ import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:funclash/state.dart';
+import 'package:funclash/widgets/focus.dart' show isComposingText;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -214,7 +215,9 @@ class _HotKeyManagerState extends ConsumerState<HotKeyManager> {
                 ref.read(systemActionProvider.notifier).handleClose(false),
           ),
           EscapeBackIntent: CallbackAction<EscapeBackIntent>(
-            onInvoke: (_) => globalState.navigatorKey.currentState?.maybePop(),
+            onInvoke: (_) => isComposingText
+                ? null
+                : globalState.navigatorKey.currentState?.maybePop(),
           ),
           DoNothingIntent: CallbackAction<DoNothingIntent>(
             onInvoke: (_) => null,
