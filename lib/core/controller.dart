@@ -331,6 +331,12 @@ class CoreController {
     return _interface.asyncTestDelay(url, proxyName);
   }
 
+  Future<Map<String, dynamic>?> tryRules(Map<String, dynamic> request) =>
+      _interface.invokeMethod<Map<String, dynamic>>(
+        method: CoreMethod.tryRules,
+        arguments: request,
+      );
+
   Future<Map<String, ProbeResult>> networkReview() => _interface.networkReview();
 
   Future<ProbeResult?> probe(ProbeParams params) => _interface.probe(params);

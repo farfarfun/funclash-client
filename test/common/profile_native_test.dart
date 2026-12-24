@@ -74,6 +74,12 @@ void main() {
     ]);
     final result = await makeRealProfileTask(profile);
     expect(result.yaml, writeYaml(loadYaml(result.yaml)));
+    final preview = await traceProfileTask(profile);
+    expect(preview.yaml, result.yaml);
+    expect(preview.trace['rules'], ['local', 'prepend']);
+    expect(preview.trace['dns.nameserver'], ['local', 'system']);
+    expect(preview.trace['listeners'], ['safe']);
+    expect(preview.trace.toString(), isNot(contains('example.org')));
     expect(result.md5, result.yaml.toMd5());
     final rules = (loadYaml(result.yaml) as YamlMap)['rules'] as YamlList;
     expect(rules.first, 'IP-CIDR,10.0.0.0/8,香港,src,no-resolve');

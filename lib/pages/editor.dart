@@ -64,6 +64,7 @@ class EditorPage extends ConsumerStatefulWidget {
   onPop;
   final bool? readOnly;
   final EditorSchema schema;
+  final List<IconButtonData> previewActions;
 
   const EditorPage({
     super.key,
@@ -71,6 +72,7 @@ class EditorPage extends ConsumerStatefulWidget {
     this.content,
     this.load,
     this.titleEditable = false,
+    this.previewActions = const [],
     this.onSave,
     this.onPop,
     this.readOnly,
@@ -275,6 +277,7 @@ class _EditorPageState extends ConsumerState<EditorPage> {
               enabled: widget.titleEditable,
             ),
             iconActions: [
+              if (isReady) ...widget.previewActions,
               IconButtonData(
                 glyph: AppGlyphs.search,
                 tooltip: appLocalizations.search,

@@ -149,7 +149,19 @@ Future<(PreparedProfile, String)> _nativeProfile(
   MakeRealProfileState data,
 ) async => prepareProfile(request: await compute(_profileRequest, data));
 
-String _profileRequest(MakeRealProfileState data) => jsonEncode({
+typedef ProfilePreview = ({String yaml, Map<String, dynamic> trace});
+
+Future<ProfilePreview> traceProfileTask(MakeRealProfileState data) async {
+  final request = await compute(_previewRequest, data);
+  final result = await decodeJSONTask<Map<String, dynamic>>(await invokeApi(request));
+  if (result['error'] case final String message) throw FormatException(message);
+  return (yaml: result['yaml'] as String, trace: result['trace'] as Map<String, dynamic>);
+}
+
+String _previewRequest(MakeRealProfileState data) => _profileRequest(data, preview: true);
+
+String _profileRequest(MakeRealProfileState data, {bool preview = false}) => jsonEncode({
+  if (preview) 'op': 'preview',
   'profilesPath': data.profilesPath,
   'profileId': data.profileId,
   'raw': data.rawConfig,

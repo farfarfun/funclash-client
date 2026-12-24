@@ -546,19 +546,16 @@ class SetupAction extends _$SetupAction {
     return (proxies: proxies, rules: ruleProviders);
   }
 
-  Future<String> getProfileWithId(int profileId) async {
+  Future<ProfilePreview> getProfileWithId(int profileId) async {
     try {
       final setupState = await ref.read(setupStateProvider(profileId).future);
       final patchClashConfig = ref.read(patchClashConfigProvider);
-      final res = await getProfile(
-        setupState: setupState,
-        patchConfig: _effectivePatchConfig(patchClashConfig),
-      );
-      return res.yaml;
+      final data = await _profileInputs(setupState, _effectivePatchConfig(patchClashConfig));
+      if (data != null) return await traceProfileTask(data);
     } catch (e) {
       dialogs.showNotifier(e.toString(), level: MessageLevel.error);
     }
-    return '';
+    return (yaml: '', trace: const <String, dynamic>{});
   }
 
   PatchClashConfig _effectivePatchConfig(PatchClashConfig patchConfig) {

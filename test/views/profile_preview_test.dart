@@ -15,9 +15,9 @@ class _StubSetupAction extends SetupAction {
   static final requested = <int>[];
 
   @override
-  Future<String> getProfileWithId(int profileId) async {
+  Future<({String yaml, Map<String, dynamic> trace})> getProfileWithId(int profileId) async {
     requested.add(profileId);
-    return yaml;
+    return (yaml: yaml, trace: {'mixed-port': ['settings']});
   }
 }
 
