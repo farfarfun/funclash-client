@@ -106,7 +106,12 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
   @override
   Widget build(BuildContext context) {
     final l = context.appLocalizations;
-    ref.listen(currentProfileProvider, _clear);
+    ref.listen<Profile?>(currentProfileProvider, _clear);
+    final overrides = ref.watch(currentProfileProvider)?.overrides;
+    final redirect = overrides != null &&
+            overrides.tunOverrideKeys.contains(TunOverrideKey.autoRedirect)
+        ? overrides.tun.autoRedirect
+        : null;
     ref.listen(coreHandlerProvider, _clear);
     ref.listen(proxyStateProvider, _clear);
     ref.listen(patchClashConfigProvider, _clear);
@@ -125,7 +130,7 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
     final pending = running && (state?['tun'] != desired ||
         state?['port'] != patch.mixedPort ||
         (android && saved != null && active != null && saved != active) ||
-        (system.isLinux && desired && patch.tun.autoRedirect != state?['redirect']));
+        (system.isLinux && desired && redirect != null && redirect != state?['redirect']));
     final tunnel = android ? 'VPN' : l.tun;
     String status(bool value) => value ? l.enabled : l.disabled;
     final rows = [
