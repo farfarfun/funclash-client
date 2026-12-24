@@ -299,7 +299,8 @@ jobs:
             test/bootstrap_test.dart test/manager/app_env_manager_test.dart test/controller_test.dart test/snapshots_test.dart test/remote \
             test/tool/packaging_config_test.dart \
             test/views/connections_test.dart test/widgets/{scaffold_search,remote_focus_adapter}_test.dart \
-            test/manager/hotkey_manager_test.dart \
+            test/manager/{hotkey,connectivity,tile,theme,window}_manager_test.dart \
+            test/core/desktop/helper_client_test.dart test/common/protocol_test.dart \
             test/common/{compute,group_selection,selection_path,filter,cidr,ip_address,port_conflict,migration}_test.dart test/models/{profile,rule,core,tun_override}_test.dart \
             test/{common,models,providers}/ip_quality_test.dart test/common/service_probe_test.dart test/models/common_test.dart \
             test/providers/{outbound_ip,service_status,route_state,routed_probe}_test.dart test/views/dashboard/{network_detection,service_status}_test.dart \
@@ -395,6 +396,8 @@ jobs:
             test -x "$bundle/$program"
           done
           test -s "$bundle/data/flutter_assets/assets/panel/panel.zip"
+          test -s "$bundle/data/flutter_assets/assets/images/icon.png"
+          grep -Fq 'set(APPLICATION_ID "com.farfarfun.funclash")' linux/CMakeLists.txt
           jq -e '.version == env.APP_VERSION and .build_number == env.APP_BUILD' "$bundle/data/flutter_assets/version.json"
           tar -cf - -C "$bundle" . | gzip -9 > "dist/$NAME.tar.gz"
           tar -tzf "dist/$NAME.tar.gz" > /dev/null

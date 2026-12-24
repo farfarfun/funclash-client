@@ -169,15 +169,27 @@ class SystemAction extends _$SystemAction {
   }
 
   int _networkRevision = 0;
+  String? _localAddress;
+  Set<ConnectivityResult>? _transports;
 
-  Future<void> updateLocalIp() async {
+  Future<void> updateLocalIp([List<ConnectivityResult>? results]) async {
     final revision = ++_networkRevision;
-    ref.read(localIpProvider.notifier).value = null;
     await Future.delayed(commonDuration);
     if (!ref.mounted || revision != _networkRevision) return;
     try {
       final address = await getLocalIpAddress();
       if (ref.mounted && revision == _networkRevision) {
+        final previous = _transports;
+        final current = results == null ? previous : (results.toSet()
+          ..remove(ConnectivityResult.vpn)
+          ..remove(ConnectivityResult.other));
+        final changedTransport = previous != null && previous.isNotEmpty &&
+            current != null && current.isNotEmpty && !previous.any(current.contains);
+        if (_localAddress != null && (_localAddress != address || changedTransport)) {
+          ref.read(routeTrackerProvider.notifier).bumpHostEpoch();
+        }
+        _localAddress = address;
+        _transports = current;
         ref.read(localIpProvider.notifier).value = address;
       }
     } catch (_) {

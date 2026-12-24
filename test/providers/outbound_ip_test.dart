@@ -76,6 +76,19 @@ void main() {
     },
   );
 
+  test('an unrelated group change reuses the routed IP', () async {
+    when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
+    final container = build();
+    container.read(outboundIpProbeProvider.notifier).watch(routedOutbound);
+    await asked();
+    container.read(routeTrackerProvider.notifier).applySnapshot(
+      const RouteSnapshot(coreEpoch: 1, picksVersion: 2, picks: {'Other': 'JP-01'}),
+    );
+    await pumpEventQueue();
+    verifyNever(() => core.outboundIp(any()));
+    expect(container.read(outboundIpProbeProvider).entryOf(routedOutbound).phase, ProbePhase.fresh);
+  });
+
   test('pins the direct outbound while the proxy is off', () async {
     when(() => core.outboundIp(any())).thenAnswer((_) async => _answer);
     final container = build(proxied: false);

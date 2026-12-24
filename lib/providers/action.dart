@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data' show BytesBuilder;
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:funclash/widgets/update_download.dart';
 import 'package:funclash/common/app_data.dart';
 import 'package:funclash/common/boot_guard.dart';

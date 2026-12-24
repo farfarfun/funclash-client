@@ -57,7 +57,12 @@ Future<String?> getLocalIpAddress() async {
           return 0;
         });
   for (final interface in interfaces) {
-    final addresses = interface.addresses;
+    if (interface.name.toLowerCase().contains('teredo')) continue;
+    final addresses = interface.addresses.where((address) {
+      if (address.isIPv4) return true;
+      final bytes = InternetAddress.tryParse(address.address)?.rawAddress;
+      return bytes == null || bytes[0] != 0x20 || bytes[1] != 1 || bytes[2] != 0 || bytes[3] != 0;
+    }).toList();
     if (addresses.isEmpty) {
       continue;
     }

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:funclash/providers/route_state.dart';
 import 'package:funclash/providers/action.dart';
 import 'package:funclash/providers/app.dart';
 
@@ -95,7 +97,37 @@ void main() {
     expect(container.read(localIpProvider), '10.0.0.2');
   });
 
+  test('extra adapters preserve probes while an address or transport change refreshes them', () async {
+    final container = ProviderContainer(overrides: [
+      routeTrackerProvider.overrideWithBuild((_, _) => const RouteState(proxied: false)),
+    ]);
+    addTearDown(container.dispose);
+    final action = container.read(systemActionProvider.notifier);
+    int epoch() => container.read(routeTrackerProvider).hostEpoch;
+    final wifi = _FakeInterface('en0', [_v4('10.0.0.1')]);
+    listing([wifi]);
+    await action.updateLocalIp([ConnectivityResult.wifi]);
+    final initial = epoch();
+    listing([_FakeInterface('bridge0', [_v4('10.5.0.1')]), wifi]);
+    await action.updateLocalIp([ConnectivityResult.other, ConnectivityResult.wifi]);
+    expect(epoch(), initial);
+    await action.updateLocalIp([ConnectivityResult.mobile]);
+    expect(epoch(), initial + 1);
+    listing([_FakeInterface('mobile', [_v4('10.0.0.2')])]);
+    await action.updateLocalIp();
+    expect(epoch(), initial + 2);
+  });
+
   group('getLocalIpAddress', () {
+    test('Teredo tunneling addresses cannot displace a LAN address', () async {
+      listing([
+        _FakeInterface('Teredo Tunneling Pseudo-Interface', [_v6('fe80::12')]),
+        _FakeInterface('adapter', [_v6('2001:0:1::2')]),
+        _FakeInterface('lan', [_v6('fd00::2')]),
+      ]);
+      expect(await getLocalIpAddress(), 'fd00::2');
+    });
+
     test('prefers a wireless interface over a wired one', () async {
       listing([
         _FakeInterface('utun0', [_v4('10.9.0.1')]),

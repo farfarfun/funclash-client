@@ -77,7 +77,6 @@ Widget _closeButtonIcon(BuildContext context) =>
 
 class ApplicationState extends ConsumerState<Application> {
   Timer? _autoUpdateProfilesTaskTimer;
-  bool _preHasVpn = false;
   final _terminateSignals = system.watchTerminateSignals();
 
   final _pageTransitionsTheme = const PageTransitionsTheme(
@@ -158,12 +157,7 @@ class ApplicationState extends ConsumerState<Application> {
   ) async {
     commonPrint.log('connectivityChanged ${results.toString()}');
     unawaited(systemDnsCoordinator?.resync() ?? Future.value());
-    unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
-    final hasVpn = results.contains(ConnectivityResult.vpn);
-    if (_preHasVpn == hasVpn) {
-      ref.read(routeTrackerProvider.notifier).bumpHostEpoch();
-    }
-    _preHasVpn = hasVpn;
+    await ref.read(systemActionProvider.notifier).updateLocalIp(results);
   }
 
   @override

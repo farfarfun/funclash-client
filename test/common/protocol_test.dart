@@ -41,6 +41,19 @@ void main() {
       );
     });
 
+    test('portable Wayland entry matches the GTK app id and uses the bundled icon', () {
+      const portable = LinuxProtocolRegistrationPlan(
+        schemes: protocolSchemes,
+        executable: '/opt/My Apps/FunClash',
+        applicationsDir: '/tmp',
+        icon: '/opt/My Apps/icon.png',
+      );
+      expect(portable.desktopId, 'com.farfarfun.funclash.desktop');
+      expect(portable.desktopEntry, contains('StartupWMClass=com.farfarfun.funclash\n'));
+      expect(portable.desktopEntry, contains('Icon=/opt/My Apps/icon.png\n'));
+      expect(portable.xdgMimeArguments[1], portable.desktopId);
+    });
+
     test('makes the entry the default handler for every scheme', () {
       expect(plan.xdgMimeArguments, [
         'default',

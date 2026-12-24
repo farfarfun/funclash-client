@@ -27,14 +27,18 @@ class LinuxProtocolRegistrationPlan {
   final List<String> schemes;
   final String executable;
   final String applicationsDir;
+  final String? icon;
+  static const appId = 'com.farfarfun.funclash';
+  static const marker = 'X-FunClash-Managed=true';
 
   const LinuxProtocolRegistrationPlan({
     required this.schemes,
     required this.executable,
     required this.applicationsDir,
+    this.icon,
   });
 
-  String get desktopId => 'funclash-url-handler.desktop';
+  String get desktopId => icon == null ? 'funclash-url-handler.desktop' : '$appId.desktop';
 
   String get desktopPath => '$applicationsDir/$desktopId';
 
@@ -47,6 +51,11 @@ class LinuxProtocolRegistrationPlan {
     '[Desktop Entry]',
     'Type=Application',
     'Name=FunClash',
+    if (icon != null) ...[
+      marker,
+      'StartupWMClass=$appId',
+      'Icon=${icon!.replaceAll(r'\', r'\\')}',
+    ],
     'NoDisplay=true',
     'Exec=$exec',
     'MimeType=${mimeTypes.join(';')};',

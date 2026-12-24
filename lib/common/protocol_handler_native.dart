@@ -37,6 +37,22 @@ class Protocol {
     }
   }
 
+  Future<String?> _bundleIcon(String applications, String executable) async {
+    final icon = File('${File(executable).parent.path}/data/flutter_assets/assets/images/icon.png');
+    if (!await icon.exists()) return null;
+    const id = '${LinuxProtocolRegistrationPlan.appId}.desktop';
+    final dirs = Platform.environment['XDG_DATA_DIRS'] ?? '/usr/local/share:/usr/share';
+    for (final dir in dirs.split(':')) {
+      if (await File('$dir/applications/$id').exists()) return null;
+    }
+    final entry = File('$applications/$id');
+    if (await Link(entry.path).exists()) return null;
+    if (await entry.exists() && !(await entry.readAsLines()).contains(LinuxProtocolRegistrationPlan.marker)) {
+      return null;
+    }
+    return icon.path;
+  }
+
   Future<void> registerLinux(List<String> schemes) async {
     final env = Platform.environment;
     final home = env['HOME'];
@@ -44,13 +60,16 @@ class Protocol {
       return;
     }
     final dataHome = env['XDG_DATA_HOME'];
-    final plan = LinuxProtocolRegistrationPlan(
-      schemes: schemes,
-      executable: env['APPIMAGE'] ?? Platform.resolvedExecutable,
-      applicationsDir:
-          '${dataHome?.isNotEmpty == true ? dataHome : '$home/.local/share'}/applications',
-    );
+    final applications = '${dataHome?.isNotEmpty == true ? dataHome : '$home/.local/share'}/applications';
+    final executable = env['APPIMAGE'] ?? Platform.resolvedExecutable;
+    if (executable.contains(RegExp(r'[\r\n]'))) return;
     try {
+      final plan = LinuxProtocolRegistrationPlan(
+        schemes: schemes,
+        executable: executable,
+        applicationsDir: applications,
+        icon: env['APPIMAGE'] == null ? await _bundleIcon(applications, executable) : null,
+      );
       final file = File(plan.desktopPath);
       await file.parent.create(recursive: true);
       await file.writeAsString(plan.desktopEntry);
