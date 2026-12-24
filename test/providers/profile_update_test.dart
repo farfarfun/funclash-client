@@ -192,6 +192,39 @@ void main() {
     expect((container.read(setupActionProvider.notifier) as _Setup).applies, 0);
   });
 
+  test('conditional refresh keeps cached bytes and never reuses a missing file', () async {
+    const body = 'rules: ["MATCH,DIRECT"]';
+    final file = File(await profile.path);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(body);
+    Future<bool> refresh() => action().updateProfile(container.read(profilesProvider).single);
+    final first = refresh();
+    final download = await nextRequest();
+    download.response.headers.set('etag', '"rev1"');
+    await answer(download, body);
+    expect(await first, isTrue);
+    expect(download.headers.value('if-none-match'), isNull);
+    final stamp = await file.lastModified();
+    final second = refresh();
+    final cached = await nextRequest();
+    cached.response.statusCode = HttpStatus.notModified;
+    await cached.response.close();
+    expect(await second, isTrue);
+    expect(cached.headers.value('if-none-match'), '"rev1"');
+    expect(await file.readAsString(), body);
+    expect(await file.lastModified(), stamp);
+    expect(container.read(profilesProvider).single.subscriptionInfo?.total, 1024);
+    expect((container.read(setupActionProvider.notifier) as _Setup).applies, 0);
+
+    await file.delete();
+    final third = refresh();
+    final missing = await nextRequest();
+    await answer(missing, body);
+    expect(await third, isTrue);
+    expect(missing.headers.value('if-none-match'), isNull);
+    expect(await file.readAsString(), body);
+  });
+
   test('a stale editor cannot replace a newer subscription', () async {
     final pending = action().updateProfile(profile);
     await answer(await nextRequest(), 'rules: ["MATCH,DIRECT"]');

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';

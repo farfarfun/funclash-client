@@ -218,12 +218,16 @@ class Database {
     ];
   }
 
-  Future<int> beginRefresh(Profile profile) async => jsonDecode(await _read({
-    'op': 'beginRefresh',
-    'id': profile.id,
-    'url': profile.url,
-    'key': profile.ageSecretKey,
-  })) as int;
+  Future<({int ticket, String? etag})> beginRefresh(Profile profile) async {
+    final result = jsonDecode(await _read({
+      'op': 'beginRefresh',
+      'id': profile.id,
+      'url': profile.url,
+      'key': profile.ageSecretKey,
+      'conditional': true,
+    })) as Map;
+    return (ticket: result['ticket'] as int, etag: result['etag'] as String?);
+  }
 
   Future<void> endRefresh(int id, int ticket) async {
     await _read({'op': 'endRefresh', 'id': id, 'ticket': ticket});
@@ -242,12 +246,15 @@ class Database {
     Profile profile,
     String staged, {
     required int? ticket,
+    String? etag,
     required int? active,
     required bool apply,
     required bool Function() authorized,
   }) async {
     final result = await _write({
       'op': ticket == null ? 'commitRollback' : 'commitRefresh',
+      'notModified': staged.isEmpty,
+      'etag': etag,
       'id': profile.id,
       'ticket': ticket,
       'active': active,

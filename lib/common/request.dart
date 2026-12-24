@@ -33,13 +33,18 @@ class Request {
     }
   }
 
-  Future<Response<T>> _download<T>(String url, ResponseType responseType) {
+  Future<Response<T>> _download<T>(String url, ResponseType responseType, {String? etag}) {
     final target = downloadTarget(url);
     final cancelToken = CancelToken();
     return _clashDio
         .getUri<T>(
           target.uri,
-          options: Options(responseType: responseType, headers: target.headers),
+          options: Options(
+            responseType: responseType,
+            headers: {...target.headers, if (etag != null) 'If-None-Match': etag},
+            followRedirects: etag == null,
+            validateStatus: etag == null ? null : (code) => code != null && code >= 200 && code < 400,
+          ),
           cancelToken: cancelToken,
         )
         .timeout(
@@ -74,9 +79,13 @@ class Request {
     return response.data ?? Uint8List(0);
   }
 
-  Future<Response<Uint8List>> getFileResponseForUrl(String url) async {
+  Future<Response<Uint8List>> getFileResponseForUrl(String url, {String? etag}) async {
     try {
-      return await _download<Uint8List>(url, ResponseType.bytes);
+      final response = await _download<Uint8List>(url, ResponseType.bytes, etag: etag);
+      if (etag != null && response.statusCode != 304 && (response.statusCode ?? 0) >= 300) {
+        return await _download<Uint8List>(url, ResponseType.bytes);
+      }
+      return response;
     } catch (e) {
       commonPrint.log(
         'getFileResponseForUrl error ${compactError(e)}',

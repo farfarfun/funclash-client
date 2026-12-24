@@ -138,9 +138,21 @@ extension ProfileExtension on Profile {
   Future<Profile> update({
     required Future<SubscriptionInfo> Function(String? header) parseQuota,
     required ValidateConfig validate,
+    String? etag,
+    void Function(String?)? onValidator,
     CommitProfile? commit,
   }) async {
-    final response = await request.getFileResponseForUrl(url);
+    final response = await request.getFileResponseForUrl(url, etag: etag);
+    if (response.statusCode == 304 && etag != null && commit != null) {
+      final header = response.headers.value('subscription-userinfo');
+      final updated = copyWith(
+        lastUpdateDate: DateTime.now(),
+        subscriptionInfo: header == null ? null : await parseQuota(header),
+      );
+      await commit(updated, '');
+      return updated;
+    }
+    onValidator?.call(response.redirects.isEmpty ? response.headers.value('etag') : null);
     final bytes = decompressUnlabeled(response.data ?? Uint8List(0));
     if (bytes.isEmpty) {
       throw MessageException(currentAppLocalizations.contentNotEmpty);

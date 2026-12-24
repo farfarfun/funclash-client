@@ -139,11 +139,12 @@ class ProfilesAction extends _$ProfilesAction {
     bool apply,
     bool Function() authorized, [
     Map<String, dynamic>? summary,
+    String? etag,
   ]) async {
     if (!ref.mounted || !authorized()) return false;
     final result = await ref.read(profilesProvider.notifier).refresh(
       () => database.commitRefresh(
-        profile, staged, ticket: ticket, apply: apply,
+        profile, staged, ticket: ticket, apply: apply, etag: etag,
         active: ref.read(currentProfileIdProvider),
         authorized: () => ref.mounted && authorized(),
       ),
@@ -362,16 +363,26 @@ class ProfilesAction extends _$ProfilesAction {
       if (profile.url.webUri == null) throw const FormatException('Invalid subscription URL');
       await profiles.pendingWrites;
       if (!current() || ref.read(profilesProvider).getProfile(id) != profile) return false;
-      final ticket = await database.beginRefresh(profile);
+      final cache = await database.beginRefresh(profile);
+      final ticket = cache.ticket;
       pending = ticket;
+      String? validator;
       if (!current()) return false;
       var committed = false;
       await profile.update(
+        etag: cache.etag,
+        onValidator: (tag) => validator = tag,
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
             current() ? _validate(profile, path, key) : '',
         commit: (updated, stagedPath) async {
           if (!current()) return;
+          if (stagedPath.isEmpty) {
+            committed = await _fileWrites.run(
+              () => _commitRefresh(updated, stagedPath, ticket, false, current, null, cache.etag),
+            );
+            return;
+          }
           final candidate = await readTextFileTask(stagedPath);
           final summary = candidate == null ? null : await compareProfile(profile, candidate);
           if (!current()) return;
@@ -380,7 +391,7 @@ class ProfilesAction extends _$ProfilesAction {
             return;
           }
           committed = await _fileWrites.run(
-            () => _commitRefresh(updated, stagedPath, ticket, apply, current, summary),
+            () => _commitRefresh(updated, stagedPath, ticket, apply, current, summary, validator),
           );
         },
       );
