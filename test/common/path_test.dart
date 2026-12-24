@@ -137,8 +137,8 @@ void main() {
     );
   });
 
-  test('survives a provider section that is not a map', () async {
-    final result = await makeRealProfileTask(
+  test('rejects a non-map provider section before assigning paths', () async {
+    final result = makeRealProfileTask(
       MakeRealProfileState(
         profilesPath: await appPath.profilesPath,
         profileId: 7,
@@ -157,7 +157,9 @@ void main() {
       ),
     );
 
-    expect(result.yaml, isNotEmpty);
+    await expectLater(result, throwsA(predicate<Object>(
+      (error) => error.toString().contains('proxy-providers: expected mapping, got list'),
+    )));
   });
 
   test('ensureProviderDirs creates both provider directories', () async {

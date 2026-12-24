@@ -21,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -45,8 +46,8 @@ class _FakePathProvider extends PathProviderPlatform {
   Future<String?> getApplicationCachePath() async => root;
 }
 
-const _nullProfileSetupState = SetupState(
-  profileId: null,
+SetupState _fileSetup(int? id) => SetupState(
+  profileId: id,
   profileLastUpdateDate: null,
   profileType: ProfileType.file,
   extendType: ExtendType.standard,
@@ -103,6 +104,9 @@ class _ApplyRecordingSetupAction extends SetupAction {
 
 _MockCoreHandlerInterface _coreInterface() {
   final coreInterface = _MockCoreHandlerInterface();
+  when(() => coreInterface.getConfig(any())).thenAnswer((_) async => {
+    'rules': ['MATCH,DIRECT'],
+  });
   when(() => coreInterface.startLog()).thenAnswer((_) {});
   when(() => coreInterface.stopLog()).thenAnswer((_) {});
   return coreInterface;
@@ -173,6 +177,12 @@ void main() {
   setUpAll(() async {
     registerFallbackValue(const SetupParams(selectedMap: {}, testUrl: ''));
     await AppLocalizations.load(const Locale('en'));
+    globalState.packageInfo = PackageInfo(
+      appName: 'FunClash',
+      packageName: 'com.farfarfun.funclash',
+      version: '0.0.0',
+      buildNumber: '0',
+    );
     profileSwitchTempDir = Directory.systemTemp.createTempSync(
       'core_manager_test',
     );
@@ -528,7 +538,7 @@ void main() {
       initProvider.overrideWithBuild((_, _) => true),
       profilesProvider.overrideWith(() => TestProfiles([previous, next])),
       currentProfileIdProvider.overrideWithBuild((_, _) => previous.id),
-      setupStateProvider.overrideWith((_, _) => _nullProfileSetupState),
+      setupStateProvider.overrideWith((_, id) => _fileSetup(id)),
     ];
 
     setUp(() {
@@ -580,7 +590,7 @@ void main() {
           initProvider.overrideWithBuild((_, _) => true),
           profilesProvider.overrideWith(() => TestProfiles([a, b, c])),
           currentProfileIdProvider.overrideWithBuild((_, _) => a.id),
-          setupStateProvider.overrideWith((_, _) => _nullProfileSetupState),
+          setupStateProvider.overrideWith((_, id) => _fileSetup(id)),
         ],
       );
       globalState.container = container;
@@ -613,7 +623,7 @@ void main() {
             initProvider.overrideWithBuild((_, _) => true),
             profilesProvider.overrideWith(() => TestProfiles([previous])),
             currentProfileIdProvider.overrideWithBuild((_, _) => null),
-            setupStateProvider.overrideWith((_, _) => _nullProfileSetupState),
+            setupStateProvider.overrideWith((_, id) => _fileSetup(id)),
           ],
         );
         globalState.container = container;
