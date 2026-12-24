@@ -63,14 +63,17 @@ void main() {
 
       await tester.tap(find.text('Light'));
       await tester.pumpAndSettle();
+      expect(find.textContaining(' · Light'), findsOneWidget);
       expect(readTheme().themeMode, ThemeMode.light);
 
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
+      expect(find.textContaining(' · Dark'), findsOneWidget);
       expect(readTheme().themeMode, ThemeMode.dark);
 
       await tester.tap(find.text('Auto'));
       await tester.pumpAndSettle();
+      expect(find.textContaining(' · Auto'), findsOneWidget);
       expect(readTheme().themeMode, ThemeMode.system);
     });
   });

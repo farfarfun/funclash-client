@@ -318,6 +318,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                 controller: _controller,
                 thumbVisibility: true,
                 child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   key: proxiesListStoreKey,
                   controller: _controller,
                   slivers: [

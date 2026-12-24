@@ -239,6 +239,7 @@ class SetupAction extends _$SetupAction {
         resetCoreTraffic();
         ref.read(trafficsProvider.notifier).clear();
         ref.read(totalTrafficProvider.notifier).value = const Traffic();
+        ref.read(trafficSampleTimeProvider.notifier).value = null;
         if (restart) return setRunning(true);
     }
     return true;

@@ -7,6 +7,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
+import 'package:funclash/views/profiles/edit.dart';
 import 'package:funclash/views/profiles/preview.dart';
 import 'package:funclash/views/proxies/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -19,7 +20,11 @@ Future<void> syncProfile(WidgetRef ref, Profile profile) async {
   await globalState.loadingRun(() async {
     await ref
         .read(profilesActionProvider.notifier)
-        .updateProfile(profile, showLoading: true);
+        .updateProfile(
+          profile,
+          showLoading: true,
+          confirmChanges: (summary) => reviewChanges(ref.context, profile, summary),
+        );
   }, tag: LoadingTag.profiles);
 }
 

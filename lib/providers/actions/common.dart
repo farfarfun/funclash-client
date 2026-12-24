@@ -63,6 +63,7 @@ class CommonAction extends _$CommonAction {
   void recordTraffic(TrafficSnapshot sample) {
     ref.read(trafficsProvider.notifier).addTraffic(sample.rate);
     ref.read(totalTrafficProvider.notifier).value = sample.total;
+    ref.read(trafficSampleTimeProvider.notifier).value = DateTime.now();
   }
 
   Future<bool> autoCheckUpdate() async {

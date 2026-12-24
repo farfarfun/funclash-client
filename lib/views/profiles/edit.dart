@@ -35,6 +35,21 @@ String profileChangeText(AppLocalizations l, Map<String, dynamic> summary) {
   ].join('\n');
 }
 
+Future<bool> reviewChanges(
+  BuildContext context,
+  Profile profile,
+  Map<String, dynamic> summary,
+) async {
+  if (!context.mounted) return false;
+  final l = context.appLocalizations;
+  return await dialogs.showMessage(
+    context: context,
+    title: '${l.profileDiff} · ${profile.realLabel}',
+    message: TextSpan(text: profileChangeText(l, summary)),
+    confirmText: l.update,
+  ) == true;
+}
+
 class EditProfileView extends ConsumerStatefulWidget {
   final Profile profile;
   final BuildContext context;

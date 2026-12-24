@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../resources.dart';
 import 'add.dart';
 import 'edit.dart';
 import 'preview.dart';
@@ -50,8 +51,11 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
     bool valid() => mounted;
     final l = context.appLocalizations;
     final action = ref.read(profilesActionProvider.notifier);
+    final reviews = SerialTaskScheduler();
+    var updated = 0;
+    final total = profiles.where((p) => p.type == ProfileType.url).length;
     try {
-      final done = await refreshSubscriptions(
+      await refreshSubscriptions(
         profiles.where((p) => p.type == ProfileType.url),
         valid: valid,
         remaining: (count) => setState(() => _remaining = count),
@@ -64,8 +68,15 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               ref.read(isUpdatingProvider(item.updatingKey))) {
             return false;
           }
-          await action.updateProfile(item, showLoading: true);
-          return true;
+          final saved = await action.updateProfile(
+            item,
+            showLoading: true,
+            confirmChanges: (summary) => reviews.run(
+              () => reviewChanges(context, item, summary),
+            ),
+          );
+          if (saved) updated++;
+          return saved;
         },
         retry: (failed) async {
           final failures = [
@@ -87,7 +98,9 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
           return again == true;
         },
       );
-      if (valid() && done) dialogs.showNotifier('${l.update} · ${l.hostDone}');
+      if (valid()) {
+        dialogs.showNotifier('${l.update} · ${l.hostDone} $updated/$total');
+      }
     } finally {
       if (mounted) setState(() => _remaining = null);
     }
@@ -96,6 +109,11 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
   List<IconButtonData> _buildActions(List<Profile> profiles) {
     return profiles.isNotEmpty
         ? [
+            IconButtonData(
+              glyph: AppGlyphs.resources,
+              tooltip: context.appLocalizations.resources,
+              onPressed: () => showExtend(context, builder: (_) => const ResourcesView()),
+            ),
             if (profiles.any((p) => p.type == ProfileType.url))
               IconButtonData(
                 glyph: AppGlyphs.sync,
@@ -129,7 +147,11 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         final appLocalizations = context.appLocalizations;
         final isLoading = ref.watch(loadingProvider(LoadingTag.profiles));
         final state = ref.watch(profilesStateProvider);
-        final spacing = cardSpacing;
+        final grid = _ProfilesGrid(
+          profiles: state.profiles,
+          currentProfileId: state.currentProfileId,
+          spacing: cardSpacing,
+        );
         return CommonScaffold(
           isLoading: isLoading,
           title: appLocalizations.profiles,
@@ -156,11 +178,13 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
                 ),
               ),
             ),
-            child: _ProfilesGrid(
-              profiles: state.profiles,
-              currentProfileId: state.currentProfileId,
-              spacing: spacing,
-            ),
+            child: state.profiles.any((p) => p.type == ProfileType.url)
+                ? RefreshIndicator(
+                    edgeOffset: context.appBarInset,
+                    onRefresh: () => _updateProfiles(state.profiles),
+                    child: grid,
+                  )
+                : grid,
           ),
         );
       },
@@ -259,6 +283,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
       builder: (_, constraints) {
         return GridView.builder(
           key: profilesStoreKey,
+          physics: const AlwaysScrollableScrollPhysics(),
           controller: _controller,
           padding: _padding,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -365,16 +390,7 @@ class ProfileItem extends ConsumerWidget {
           .updateProfile(
             profile,
             showLoading: true,
-            confirmChanges: (summary) async {
-              if (!ref.context.mounted) return false;
-              final l = ref.context.appLocalizations;
-              return await dialogs.showMessage(
-                context: ref.context,
-                title: l.profileDiff,
-                message: TextSpan(text: profileChangeText(l, summary)),
-                confirmText: l.update,
-              ) == true;
-            },
+            confirmChanges: (summary) => reviewChanges(ref.context, profile, summary),
           );
     }, tag: LoadingTag.profiles);
   }

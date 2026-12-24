@@ -171,6 +171,8 @@ class _IpQualityDetail extends ConsumerWidget {
       if (quality.isProxy) localizations.ipFlagProxy,
     ];
     return [
+      if (quality.checkedAt case final time?)
+        DetailRow(title: localizations.lastUpdated, value: Text(time.showFull)),
       DetailRow(
         title: localizations.ipQualityLevel,
         value: Text(

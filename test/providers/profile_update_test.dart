@@ -155,6 +155,25 @@ void main() {
     expect(container.read(profilesProvider).single.subscriptionInfo, isNull);
   });
 
+  test('a stale URL never replaces the current subscription', () async {
+    final latest = profile.copyWith(url: '${profile.url}/changed');
+    container.read(profilesProvider.notifier).put(latest);
+    await expectLater(action().updateProfile(profile), throwsStateError);
+    await container.read(profilesProvider.notifier).pendingWrites;
+    expect((await database.profilesDao.get(profile.id))?.url, latest.url);
+  });
+
+  test('an unchanged refresh updates quota without reloading the core', () async {
+    final original = File(await profile.path);
+    await original.parent.create(recursive: true);
+    await original.writeAsString('rules: ["MATCH,DIRECT"]');
+    final pending = action().updateProfile(profile);
+    await answer(await nextRequest(), 'rules: ["MATCH,DIRECT"]');
+    expect(await pending, isTrue);
+    expect(container.read(profilesProvider).single.subscriptionInfo?.total, 1024);
+    expect((container.read(setupActionProvider.notifier) as _Setup).applies, 0);
+  });
+
   test('a stale editor cannot replace a newer subscription', () async {
     final pending = action().updateProfile(profile);
     await answer(await nextRequest(), 'rules: ["MATCH,DIRECT"]');

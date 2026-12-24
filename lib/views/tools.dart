@@ -76,8 +76,6 @@ class _ToolViewState extends ConsumerState<ToolsView> {
         const _ThemeItem(),
         if (system.isDesktop) const _HotkeyItem(),
         if (system.isAndroid) const _AccessItem(),
-        const _AdvancedConfigItem(),
-        const _CustomResourcesItem(),
         const _GeneralItem(),
       ],
     );
@@ -93,6 +91,16 @@ class _ToolViewState extends ConsumerState<ToolsView> {
     final navigationItems = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
+    bool inCore(NavigationItem item) =>
+        item.label == PageLabel.resources || item.label == PageLabel.logs;
+    final core = generateSectionV3(
+      title: context.appLocalizations.core,
+      items: [
+        const _AdvancedConfigItem(),
+        const _CustomResourcesItem(),
+        ...navigationItems.where(inCore).map(_buildNavigationMenuItem),
+      ],
+    );
     final more = generateSectionV3(
       title: context.appLocalizations.networkDiagnostics,
       items: [
@@ -108,7 +116,8 @@ class _ToolViewState extends ConsumerState<ToolsView> {
             widget: const TrafficHistoryView(),
           ),
         ],
-        ...navigationItems.map(_buildNavigationMenuItem),
+        for (final item in navigationItems)
+          if (!inCore(item)) _buildNavigationMenuItem(item),
       ],
     );
     final settings = _getSettingList();
@@ -136,12 +145,12 @@ class _ToolViewState extends ConsumerState<ToolsView> {
                         Expanded(flex: 3, child: Column(children: [connections, settings])),
                         Expanded(
                           flex: 2,
-                          child: Column(children: [more, other]),
+                          child: Column(children: [more, core, other]),
                         ),
                       ],
                     ),
                   ]
-                : [connections, settings, more, other],
+                : [more, core, connections, settings, other],
           );
         },
       ),

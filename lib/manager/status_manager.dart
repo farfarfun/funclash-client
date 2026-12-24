@@ -270,10 +270,13 @@ class StatusManagerState extends ConsumerState<StatusManager> {
                           visible: entry.visible,
                           swiped: entry.swiped,
                           onHidden: () => _removeMessage(entry.id),
-                          child: _MessageCard(
-                            message: entry.message,
-                            onDismiss: _cancelMessage,
-                            onDragging: _setDragging,
+                          child: Semantics(
+                            liveRegion: entry.visible,
+                            child: _MessageCard(
+                              message: entry.message,
+                              onDismiss: _cancelMessage,
+                              onDragging: _setDragging,
+                            ),
                           ),
                         ),
                     ],

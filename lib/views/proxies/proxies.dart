@@ -151,10 +151,28 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       menuItems: _buildMenuItems(context),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
-      body: switch (proxiesType) {
-        ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
-        ProxiesType.list => const ProxiesListView(),
-      },
+      body: RefreshIndicator(
+        edgeOffset: context.appBarInset,
+        notificationPredicate: (event) => event.metrics.axis == Axis.vertical,
+        onRefresh: () async {
+          final result = await ref.read(proxiesActionProvider.notifier).updateGroups();
+          if (!mounted) return;
+          final l = context.appLocalizations;
+          final status = switch (result) {
+            true => l.hostDone,
+            false => l.delayFailed,
+            null => l.networkCancelledError,
+          };
+          context.showNotifier(
+            '${l.update} · $status',
+            level: result == false ? MessageLevel.error : MessageLevel.info,
+          );
+        },
+        child: switch (proxiesType) {
+          ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
+          ProxiesType.list => const ProxiesListView(),
+        },
+      ),
     );
   }
 }

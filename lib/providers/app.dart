@@ -156,6 +156,12 @@ class Traffics extends _$Traffics with AutoDisposeNotifierMixin {
 }
 
 @Riverpod(keepAlive: true)
+class TrafficSampleTime extends _$TrafficSampleTime with AutoDisposeNotifierMixin {
+  @override
+  DateTime? build() => null;
+}
+
+@Riverpod(keepAlive: true)
 class TotalTraffic extends _$TotalTraffic with AutoDisposeNotifierMixin {
   @override
   Traffic build() {

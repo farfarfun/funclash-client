@@ -25,7 +25,7 @@ Future<IpQuality> ipQuality(Ref ref, String ip) async {
       cancelToken: cancelToken,
     );
     ref.keepAlive();
-    return quality;
+    return quality.copyWith(checkedAt: DateTime.now());
   } on IpQualityLookupException catch (error) {
     if (!ref.mounted) {
       rethrow;

@@ -114,11 +114,11 @@ class ProxiesAction extends _$ProxiesAction {
 
   int _groupRevision = 0;
 
-  Future<void> updateGroups() async {
+  Future<bool?> updateGroups() async {
     final revision = ++_groupRevision;
     final profile = ref.read(currentProfileIdProvider);
     try {
-      final groups = await retry<List<Group>>(
+      final groups = await retry<List<Group>?>(
         task: () async {
           final sortType = ref.read(
             proxiesStyleSettingProvider.select((state) => state.sortType),
@@ -142,24 +142,25 @@ class ProxiesAction extends _$ProxiesAction {
               'updateGroups error: $e',
               logLevel: coreFailureLogLevel(e),
             );
-            return [];
+            return null;
           }
         },
-        retryIf: (res) => res.isEmpty,
+        retryIf: (res) => res == null || res.isEmpty,
       );
       if (ref.mounted &&
           revision == _groupRevision &&
           profile == ref.read(currentProfileIdProvider)) {
+        if (groups == null) return false;
         ref.read(groupsProvider.notifier).value = groups;
+        return true;
       }
+      return null;
     } catch (e) {
-      // The Core failure path already runs inside the retry task above; a
-      // throw here only means ref.read hit a disposed container or the
-      // groupsProvider write itself failed.
       commonPrint.log(
         'updateGroups failed: $e',
         logLevel: coreFailureLogLevel(e),
       );
+      return false;
     }
   }
 

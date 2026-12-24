@@ -11,6 +11,7 @@ abstract class IpQuality with _$IpQuality {
     required IpQualitySource source,
     required IpType type,
     required IpQualityLevel level,
+    DateTime? checkedAt,
     String? organization,
     int? asn,
     @Default(false) bool isProxy,

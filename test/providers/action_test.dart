@@ -25,7 +25,7 @@ class _MockCoreHandlerInterface extends Mock implements CoreHandlerInterface {}
 void main() {
   setUpAll(initEditorNative);
   group('ProfilesAction', () {
-    test('keeps edited profile data when remote update fails', () async {
+    test('rejects a stale refresh without applying any of its edits', () async {
       final original = Profile.normal(label: 'old label', url: 'bad-url');
       final edited = original.copyWith(
         label: 'new label',
@@ -53,8 +53,7 @@ void main() {
       );
 
       final profile = container.read(profilesProvider).getProfile(original.id);
-      expect(profile?.label, edited.label);
-      expect(profile?.url, edited.url);
+      expect(profile, original);
     });
 
     test('inserts first profile and reorders profiles', () async {

@@ -3,6 +3,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/app.dart';
 import 'package:funclash/views/dashboard/widget_metrics.dart';
+import 'package:funclash/views/network_review.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,13 +26,19 @@ class TrafficUsage extends StatelessWidget {
             label: appLocalizations.trafficUsage,
             glyph: AppGlyphs.dataUsage,
           ),
-          inert: true,
+          inert: system.isWeb,
+          onPressed: system.isWeb
+              ? null
+              : () => showExtend(context, builder: (_) => const TrafficHistoryView()),
           child: Consumer(
             builder: (_, ref, _) {
               final totalTraffic = ref.watch(totalTrafficProvider);
-              return _TrafficUsageBody(
-                up: totalTraffic.up,
-                down: totalTraffic.down,
+              final time = ref.watch(trafficSampleTimeProvider);
+              final body = _TrafficUsageBody(up: totalTraffic.up, down: totalTraffic.down);
+              if (time == null) return body;
+              return Tooltip(
+                message: '${appLocalizations.lastUpdated} · ${time.showTime}',
+                child: body,
               );
             },
           ),

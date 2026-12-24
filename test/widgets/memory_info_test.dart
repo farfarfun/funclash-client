@@ -383,6 +383,8 @@ void main() {
       );
 
       expect(find.byType(MemoryDetailSheet), findsOneWidget);
+      expect(tester.widget<LineChart>(find.byType(LineChart)).values.last, 16 * 1024 * 1024);
+      expect(find.textContaining('Last updated'), findsOneWidget);
       expect(find.text('App'), findsOneWidget);
       expect(find.text('12MB'), findsOneWidget);
       expect(find.text('Resident memory'), findsOneWidget);

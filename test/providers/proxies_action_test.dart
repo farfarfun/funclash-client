@@ -174,7 +174,7 @@ void main() {
     );
 
     test(
-      'clears the groups once retry is exhausted after core throws',
+      'keeps the previous groups and reports a failed refresh',
       () async {
         when(core.getProxies).thenThrow(StateError('core down'));
         final container = buildContainer();
@@ -182,9 +182,9 @@ void main() {
           _group('Stale', const []),
         ];
 
-        await actionOf(container).updateGroups();
+        expect(await actionOf(container).updateGroups(), isFalse);
 
-        expect(container.read(groupsProvider), isEmpty);
+        expect(container.read(groupsProvider).single.name, 'Stale');
         verify(core.getProxies).called(3);
       },
     );

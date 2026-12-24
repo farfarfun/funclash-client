@@ -72,6 +72,15 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
     const MemorySnapshot(),
   );
 
+  var _history = FixedList<double>(60);
+  DateTime? _updated;
+
+  void _record(MemorySnapshot memory) {
+    _history = _history.append(memory.total.toDouble());
+    _updated = DateTime.now();
+    _memoryStateNotifier.value = memory;
+  }
+
   CoreController get _core => ref.read(coreHandlerProvider);
 
   @override
@@ -89,7 +98,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
     if (memory == null || !isCurrent()) {
       return;
     }
-    _memoryStateNotifier.value = memory;
+    _record(memory);
   }
 
   Future<MemorySnapshot?> _readMemory() async {
@@ -125,7 +134,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
     if (memory == null || !mounted) {
       return 0;
     }
-    _memoryStateNotifier.value = memory;
+    _record(memory);
     return max(0, before - memory.total);
   }
 
@@ -135,6 +144,7 @@ class _MemoryInfoState extends ConsumerState<MemoryInfo>
       builder: (_) {
         return MemoryDetailSheet(
           snapshot: _memoryStateNotifier,
+          history: () => (values: _history, updated: _updated),
           onRelease: _releaseMemory,
         );
       },
@@ -204,10 +214,12 @@ class MemoryDetailSheet extends StatefulWidget {
   const MemoryDetailSheet({
     super.key,
     required this.snapshot,
+    this.history,
     required this.onRelease,
   });
 
   final ValueListenable<MemorySnapshot> snapshot;
+  final ({FixedList<double> values, DateTime? updated}) Function()? history;
 
   /// Resolves to the bytes freed.
   final Future<int> Function() onRelease;
@@ -328,6 +340,19 @@ class _MemoryDetailSheetState extends State<MemoryDetailSheet> {
             ).copyWith(top: context.contentTopPadding, bottom: 20),
             children: [
               _MemoryOverview(snapshot: snapshot),
+              if (widget.history?.call() case (values: final samples, updated: final DateTime at)) ...[
+                Text('${appLocalizations.lastUpdated} · ${at.showTime}'),
+                SizedBox(
+                  height: 72,
+                  child: LineChart(
+                    values: samples.list,
+                    revision: samples.revision,
+                    capacity: samples.maxLength,
+                    minScale: 1024 * 1024.0,
+                    color: context.colorScheme.primary,
+                  ),
+                ),
+              ],
               _MemorySection(
                 title: snapshot.coreInProcess
                     ? appLocalizations.memoryAppShared

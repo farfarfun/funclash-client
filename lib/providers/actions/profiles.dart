@@ -32,7 +32,12 @@ class ProfilesAction extends _$ProfilesAction {
   }
 
   Future<Map<String, dynamic>?> compareProfile(Profile profile, String candidate) async {
-    final original = await readTextFileTask(await profile.path);
+    final String? original;
+    try {
+      original = await readTextFileTask(await profile.path);
+    } on FormatException {
+      return null;
+    }
     if (original == null) return null;
     return jsonDecode(await invokeApi(await encodeJSONTask({
       'op': 'compare',
@@ -118,7 +123,7 @@ class ProfilesAction extends _$ProfilesAction {
     }
   });
 
-  Future<void> _commitRefresh(
+  Future<bool> _commitRefresh(
     Profile profile,
     String staged,
     int? ticket,
@@ -126,7 +131,7 @@ class ProfilesAction extends _$ProfilesAction {
     bool Function() authorized, [
     Map<String, dynamic>? summary,
   ]) async {
-    if (!ref.mounted || !authorized()) return;
+    if (!ref.mounted || !authorized()) return false;
     final result = await ref.read(profilesProvider.notifier).refresh(
       () => database.commitRefresh(
         profile, staged, ticket: ticket, apply: apply,
@@ -134,7 +139,7 @@ class ProfilesAction extends _$ProfilesAction {
         authorized: () => ref.mounted && authorized(),
       ),
     );
-    if (result == null || !ref.mounted) return;
+    if (result == null || !ref.mounted) return false;
     _summaries.remove(profile.id);
     if (summary != null) {
       if (_summaries.length >= 64) _summaries.remove(_summaries.keys.first);
@@ -142,6 +147,7 @@ class ProfilesAction extends _$ProfilesAction {
     }
     _rollback.removeWhere((id, _) => !result.history.contains(id));
     if (result.history.contains(profile.id)) _rollback[profile.id] = result.profile;
+    if (summary?['identical'] == true) return true;
     switch (result.apply) {
       case 'reload':
         ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
@@ -149,6 +155,7 @@ class ProfilesAction extends _$ProfilesAction {
         await ref.read(clashProvidersActionProvider.notifier)
             .applyIfReferenced(ProviderKind.proxy, {result.profile.realLabel}, force: true);
     }
+    return true;
   }
 
   Future<void> activateProfile(int id, {bool Function()? authorized}) async {
@@ -305,7 +312,7 @@ class ProfilesAction extends _$ProfilesAction {
     }
   }
 
-  Future<void> updateProfile(
+  Future<bool> updateProfile(
     Profile profile, {
     bool showLoading = false,
     bool apply = true,
@@ -313,7 +320,13 @@ class ProfilesAction extends _$ProfilesAction {
     bool Function()? authorized,
   }) async {
     final id = profile.id;
-    if (ref.read(profilesProvider).getProfile(id) == null) return;
+    final latest = ref.read(profilesProvider).getProfile(id);
+    if (latest == null) return false;
+    if (latest.url != profile.url || latest.ageSecretKey != profile.ageSecretKey ||
+        latest.lastUpdateDate != profile.lastUpdateDate) {
+      throw StateError('Subscription changed');
+    }
+    profile = latest;
     final generation = _generation;
     bool current() => ref.mounted && generation == _generation &&
         authorized?.call() != false;
@@ -324,18 +337,16 @@ class ProfilesAction extends _$ProfilesAction {
     try {
       if (system.isWeb) {
         await panelCoreClient.updateSubscription(id);
-        return;
+        return true;
       }
       final profiles = ref.read(profilesProvider.notifier);
-      if (authorized == null && ref.read(profilesProvider).getProfile(id) != profile) {
-        profiles.put(profile);
-      }
       if (profile.url.webUri == null) throw const FormatException('Invalid subscription URL');
       await profiles.pendingWrites;
-      if (!current()) return;
+      if (!current() || ref.read(profilesProvider).getProfile(id) != profile) return false;
       final ticket = await database.beginRefresh(profile);
       pending = ticket;
-      if (!current()) return;
+      if (!current()) return false;
+      var committed = false;
       await profile.update(
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
@@ -349,11 +360,12 @@ class ProfilesAction extends _$ProfilesAction {
               summary['identical'] != true && !await confirmChanges(summary)) {
             return;
           }
-          await _fileWrites.run(
+          committed = await _fileWrites.run(
             () => _commitRefresh(updated, stagedPath, ticket, apply, current, summary),
           );
         },
       );
+      return committed;
     } finally {
       if (pending != null) await database.endRefresh(id, pending);
       if (operation != null && ref.mounted) {

@@ -392,6 +392,7 @@ class ProxyGroupView extends ConsumerWidget {
       controller: controller,
       thumbVisibility: true,
       child: GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         key: _getPageStorageKey(ref),
         controller: controller,
         shrinkWrap: shrinkWrap,

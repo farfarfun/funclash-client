@@ -23,6 +23,24 @@ class ThemeView extends StatelessWidget {
         slivers: [
           SliverToBoxAdapter(child: SizedBox(height: context.appBarInset)),
           const SliverToBoxAdapter(child: ThemeLivePreview()),
+          SliverToBoxAdapter(
+            child: Consumer(
+              builder: (context, ref, _) {
+                final theme = ref.watch(themeSettingProvider);
+                final mode = switch (theme.themeMode) {
+                  ThemeMode.light => appLocalizations.light,
+                  ThemeMode.dark => appLocalizations.dark,
+                  ThemeMode.system => appLocalizations.auto,
+                };
+                final font = theme.fontFamily ?? appLocalizations.defaultText;
+                return Text(
+                  '${appLocalizations.fontFamily} · $font · $mode',
+                  textAlign: TextAlign.center,
+                  style: context.textTheme.bodyMedium,
+                );
+              },
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
           const _ThemeModeItem(),
           const SliverToBoxAdapter(child: SizedBox(height: 16)),
