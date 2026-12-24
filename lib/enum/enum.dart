@@ -455,7 +455,7 @@ enum EditorFontSize {
 
 enum AuthorizeCode { none, success, error }
 
-enum TunAuthorizationState { none, authorized, unauthorized }
+enum TunAuthorizationState { none, authorized, unauthorized, denied }
 
 enum FunctionTag {
   updateConfig,

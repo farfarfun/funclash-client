@@ -618,7 +618,7 @@
   "selectProxies": "Select proxies",
   "inputProxyGroupName": "Enter the proxy group name",
   "helperCorruptTip": "Helper service unavailable; TUN mode cannot be enabled. Reinstall FunClash to restore it.",
-  "tunAuthorizationFailed": "TUN could not be authorized, so it was turned off.",
+  "tunAuthorizationFailed": "TUN authorization failed. Your preference was saved. TUN is inactive.",
   "sudoPasswordTitle": "Enter your password for sudo",
   "coreBlockedByPolicyTip": "Windows refused to run FunClashCore.exe (error {code}). An app control policy such as Smart App Control or AppLocker blocks unsigned programs; allow FunClash in that policy or turn it off, then try again.",
   "coreBlockedBySmartAppControlTip": "Windows Smart App Control blocked FunClashCore.exe because it is not signed. Open Windows Security → App & browser control → Smart App Control settings, choose Off, then start FunClash again. Smart App Control cannot be turned back on without reinstalling Windows.",

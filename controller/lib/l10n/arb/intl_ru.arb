@@ -618,7 +618,7 @@
   "selectProxies": "Выбрать прокси",
   "inputProxyGroupName": "Введите название группы прокси",
   "helperCorruptTip": "Служба Helper недоступна, поэтому TUN-режим включить нельзя. Переустановите FunClash.",
-  "tunAuthorizationFailed": "Не удалось получить права для TUN, поэтому он выключен.",
+  "tunAuthorizationFailed": "Нет разрешения на TUN. Настройка сохранена, TUN не работает.",
   "sudoPasswordTitle": "Введите пароль для sudo",
   "coreBlockedByPolicyTip": "Windows отказалась запускать FunClashCore.exe (ошибка {code}). Политики контроля приложений, такие как Smart App Control или AppLocker, блокируют неподписанные программы; разрешите FunClash в этой политике или отключите её и повторите попытку.",
   "coreBlockedBySmartAppControlTip": "Smart App Control в Windows заблокировал неподписанный FunClashCore.exe. Откройте Безопасность Windows → Управление приложениями и браузером → Параметры Smart App Control, выберите «Выкл.» и снова запустите FunClash. Повторно включить Smart App Control без переустановки Windows нельзя.",

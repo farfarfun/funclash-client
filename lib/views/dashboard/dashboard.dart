@@ -318,7 +318,7 @@ class _SessionOverview extends ConsumerWidget {
             '${l.settings} · VPN',
           if (system.isDesktop && ref.watch(networkSettingProvider.select((s) => s.systemProxy)))
             '${l.settings} · ${l.systemProxy}',
-          if (system.isDesktop && ref.watch(patchClashConfigProvider.select((s) => s.tun.enable)))
+          if (system.isDesktop && ref.watch(effectiveTunProvider))
             '${l.settings} · ${l.tun}',
         ],
       ].join(' · '),

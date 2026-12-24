@@ -1,7 +1,7 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/models/models.dart';
-import 'package:funclash/providers/config.dart';
+import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -74,12 +74,29 @@ class TUNItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
-    return ConfigToggleItem(
+    final denied = ref.watch(authorizedTunEnableProvider) == TunAuthorizationState.denied;
+    final toggle = ConfigToggleItem(
       title: (l) => l.tun,
       selector: patchClashConfigProvider.select((state) => state.tun.enable),
       onChanged: _tunWriter(
         (state, value) => state.copyWith.tun(enable: value),
       ),
+    );
+    if (!denied || !ref.watch(patchClashConfigProvider.select((s) => s.tun.enable))) {
+      return toggle;
+    }
+    final l = context.appLocalizations;
+    return Column(
+      children: [
+        toggle,
+        ListItem(
+          title: Text(l.tunAuthorizationFailed),
+          trailing: TextButton(
+            onPressed: ref.read(setupActionProvider.notifier).retryTunAuthorization,
+            child: Text(l.retry),
+          ),
+        ),
+      ],
     );
   }
 }

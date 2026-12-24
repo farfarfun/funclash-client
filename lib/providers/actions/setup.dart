@@ -581,8 +581,20 @@ class SetupAction extends _$SetupAction {
     return SystemShell.authorizeCore();
   }
 
+  Future<void> retryTunAuthorization() async {
+    if (ref.read(authorizedTunEnableProvider) != TunAuthorizationState.denied ||
+        !ref.read(patchClashConfigProvider).tun.enable) {
+      return;
+    }
+    ref.read(authorizedTunEnableProvider.notifier).value = TunAuthorizationState.none;
+    await updateConfig();
+  }
+
   @visibleForTesting
   Future<bool> requestAdmin(bool enableTun) async {
+    if (!enableTun && ref.read(authorizedTunEnableProvider) == TunAuthorizationState.denied) {
+      ref.read(authorizedTunEnableProvider.notifier).value = TunAuthorizationState.none;
+    }
     if (lifecycleDecision('authorize', {
       'tun': enableTun,
       'safe': ref.read(safeModeProvider),
@@ -604,8 +616,14 @@ class SetupAction extends _$SetupAction {
     );
     authorizationNotifier.value = TunAuthorizationState.unauthorized;
 
-    final code = await authorizeCore();
-
+    final AuthorizeCode code;
+    try {
+      code = await authorizeCore();
+    } catch (_) {
+      if (ref.mounted) authorizationNotifier.value = TunAuthorizationState.denied;
+      rethrow;
+    }
+    if (!ref.mounted) return true;
     switch (code) {
       case AuthorizeCode.success:
         authorizationNotifier.value = TunAuthorizationState.authorized;
@@ -614,10 +632,7 @@ class SetupAction extends _$SetupAction {
         authorizationNotifier.value = TunAuthorizationState.authorized;
         return true;
       case AuthorizeCode.error:
-        authorizationNotifier.value = TunAuthorizationState.none;
-        ref
-            .read(patchClashConfigProvider.notifier)
-            .update((state) => state.copyWith.tun(enable: false));
+        authorizationNotifier.value = TunAuthorizationState.denied;
         dialogs.showNotifier(
           currentAppLocalizations.tunAuthorizationFailed,
           level: MessageLevel.error,
@@ -765,7 +780,7 @@ class SetupAction extends _$SetupAction {
       }
       return _SetupTaskResult.completed;
     } finally {
-      realProfile?.dispose?.call();
+      realProfile.dispose?.call();
     }
   }
 }

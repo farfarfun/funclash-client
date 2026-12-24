@@ -125,6 +125,11 @@ class SystemAction extends _$SystemAction {
   }
 
   void updateTun() {
+    if (ref.read(authorizedTunEnableProvider) == TunAuthorizationState.denied &&
+        ref.read(patchClashConfigProvider).tun.enable) {
+      unawaited(ref.read(setupActionProvider.notifier).retryTunAuthorization());
+      return;
+    }
     ref
         .read(patchClashConfigProvider.notifier)
         .update((state) => state.copyWith.tun(enable: !state.tun.enable));

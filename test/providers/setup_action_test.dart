@@ -677,7 +677,7 @@ void main() {
       );
     });
 
-    test('a failed authorization turns tun off and asks again on the next '
+    test('denied TUN keeps the preference and waits for an explicit '
         'enable', () async {
       await AppLocalizations.load(const Locale('en'));
       container
@@ -686,12 +686,16 @@ void main() {
       action.authorizeResult = AuthorizeCode.error;
 
       expect(await action.requestAdmin(true), isTrue);
-      expect(container.read(patchClashConfigProvider).tun.enable, isFalse);
+      expect(container.read(patchClashConfigProvider).tun.enable, isTrue);
       expect(
         container.read(authorizedTunEnableProvider),
-        TunAuthorizationState.none,
+        TunAuthorizationState.denied,
       );
 
+      expect(container.read(effectiveTunProvider), isFalse);
+      expect(await action.requestAdmin(true), isTrue);
+      expect(action.authorizeCalls, 1);
+      expect(await action.requestAdmin(false), isTrue);
       action.authorizeResult = AuthorizeCode.success;
 
       expect(await action.requestAdmin(true), isFalse);

@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funclash/common/common.dart';
+import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
@@ -53,7 +54,8 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
     final l = context.appLocalizations;
     final running = ref.watch(isStartProvider) && !ref.watch(suspendProvider);
     final proxy = ref.watch(networkSettingProvider.select((s) => s.systemProxy));
-    final tun = ref.watch(patchClashConfigProvider.select((s) => s.tun.enable));
+    final tun = ref.watch(effectiveTunProvider);
+    final denied = ref.watch(authorizedTunEnableProvider) == TunAuthorizationState.denied;
     final vpn = ref.watch(vpnSettingProvider.select((s) => s.enable));
     final rows = [
       '${l.core} · ${running ? l.sessionRunning : l.sessionStopped}',
@@ -61,7 +63,8 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
         'VPN · ${vpn ? l.enabled : l.disabled}'
       else ...[
         '${l.systemProxy} · ${proxy ? l.enabled : l.disabled}',
-        '${l.tun} · ${tun ? l.enabled : l.disabled}',
+        '${l.tun} · ${running && tun ? l.enabled : l.disabled}',
+      if (system.isDesktop && denied) l.tunAuthorizationFailed,
       ],
     ];
     ref.listen(currentProfileIdProvider, (_, _) => setState(() => _results = const []));

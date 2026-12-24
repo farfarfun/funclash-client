@@ -618,7 +618,7 @@
   "selectProxies": "プロキシを選択",
   "inputProxyGroupName": "プロキシグループ名を入力してください",
   "helperCorruptTip": "Helper サービスが利用できないため、TUN モードを有効にできません。FunClash を再インストールしてください。",
-  "tunAuthorizationFailed": "TUN の権限を取得できなかったため、オフにしました。",
+  "tunAuthorizationFailed": "TUN の権限を取得できませんでした。設定は保存されていますが、TUN は無効です。",
   "sudoPasswordTitle": "sudo のパスワードを入力",
   "coreBlockedByPolicyTip": "Windows が FunClashCore.exe の実行を拒否しました（エラー {code}）。スマート アプリ コントロールや AppLocker などのアプリ制御ポリシーは未署名のプログラムをブロックします。ポリシーで FunClash を許可するか、ポリシーを無効にしてから再試行してください。",
   "coreBlockedBySmartAppControlTip": "Windows のスマート アプリ コントロールが、署名されていない FunClashCore.exe をブロックしました。Windows セキュリティ → アプリとブラウザーの制御 → スマート アプリ コントロールの設定で「オフ」を選び、FunClash を再起動してください。一度オフにすると、Windows を再インストールしない限り再度オンにはできません。",

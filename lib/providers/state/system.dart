@@ -1,6 +1,12 @@
 part of '../state.dart';
 
 @riverpod
+bool effectiveTun(Ref ref) =>
+    ref.watch(patchClashConfigProvider.select((state) => state.tun.enable)) &&
+    ref.watch(authorizedTunEnableProvider) == TunAuthorizationState.authorized &&
+    !ref.watch(safeModeProvider);
+
+@riverpod
 TrayState trayState(Ref ref) {
   final isStart = ref.watch(runTimeProvider.select((state) => state != null));
   final systemProxy = ref.watch(
@@ -11,7 +17,6 @@ TrayState trayState(Ref ref) {
       (state) => (
         mode: state.mode,
         mixedPort: state.mixedPort,
-        tunEnable: state.tun.enable,
       ),
     ),
   );
@@ -31,7 +36,7 @@ TrayState trayState(Ref ref) {
     port: clashConfig.mixedPort,
     autoLaunch: appSetting.autoLaunch,
     systemProxy: systemProxy,
-    tunEnable: clashConfig.tunEnable,
+    tunEnable: ref.watch(effectiveTunProvider),
     isStart: isStart,
     groups: groups,
     selectedMap: selectedMap,
@@ -124,13 +129,7 @@ bool shouldPatchSystemDns(Ref ref) {
     return false;
   }
   final isStart = ref.watch(runTimeProvider.select((state) => state != null));
-  final tunEnable = ref.watch(
-    patchClashConfigProvider.select((state) => state.tun.enable),
-  );
-  final authorizationState = ref.watch(authorizedTunEnableProvider);
-  return isStart &&
-      tunEnable &&
-      authorizationState == TunAuthorizationState.authorized;
+  return isStart && ref.watch(effectiveTunProvider);
 }
 
 @riverpod

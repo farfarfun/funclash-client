@@ -3,6 +3,8 @@ part of 'app_manager.dart';
 Map<String, Object?> panelServiceSnapshot(ProviderReader read) => {
   'webDav': read(backupActionProvider.notifier).subscriptionSync,
   'supportsLiveSearch': true,
+  'tunEnabled': read(isStartProvider) && !read(suspendProvider) && read(effectiveTunProvider),
+  'tunAuthorization': read(authorizedTunEnableProvider).name,
   'supportsActivityPages': true,
   'supportsAddedRules': true,
   'supportsDnsOverrides': true,

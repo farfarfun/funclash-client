@@ -309,7 +309,7 @@ jobs:
             test/common/delay_test.dart \
             test/common/request_test.dart \
             test/providers/backup_action_test.dart test/views/backup_and_restore_test.dart test/common/backup_task_test.dart \
-            test/views/{network_review,dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
+            test/views/{network_config,network_review,dns_view,logs_view,proxies_list,add_profile_view,added_rules}_test.dart \
             test/features/{rule_dialog,rule_preset}_test.dart test/widgets/{core_status_button,scaffold_back,navigation_dock}_test.dart test/views/theme_test.dart
       - name: Stage the matching native Web panel
         if: matrix.target != 'checks' && matrix.target != 'locks' && !startsWith(matrix.target, 'android-')
