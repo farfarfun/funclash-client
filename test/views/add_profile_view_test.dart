@@ -80,6 +80,7 @@ void main() {
     final l10n = currentAppLocalizations;
     expect(find.text(l10n.qrcode), findsOne);
     expect(find.text(l10n.file), findsOne);
+    expect(find.text(l10n.profileTemplate), findsOne);
     expect(find.text(l10n.link), findsOne);
     expect(find.text(l10n.customProfile), findsOne);
     expect(tester.takeException(), null);

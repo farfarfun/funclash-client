@@ -991,7 +991,7 @@ void main() {
     );
 
     test(
-      'a refresh failure still runs core.setupConfig and preloadInvoke',
+      'a failed refresh without matching profile inputs cannot start listeners',
       () async {
         final profile = Profile.normal(label: 'p', url: 'http://127.0.0.1:9/');
         final core = _MockCoreHandlerInterface();
@@ -1008,7 +1008,7 @@ void main() {
         );
         addTearDown(scoped.dispose);
 
-        await scoped
+        final applied = await scoped
             .read(setupActionProvider.notifier)
             .applyProfile(
               force: true,
@@ -1017,8 +1017,9 @@ void main() {
               },
             );
 
-        expect(preloadRan, isTrue);
-        verify(() => core.setupConfig(any())).called(1);
+        expect(applied, isFalse);
+        expect(preloadRan, isFalse);
+        verifyNever(() => core.setupConfig(any()));
       },
     );
 

@@ -1,4 +1,11 @@
 {
+  "profileDiff": "Subscription changes",
+  "profileDiffHint": "+ added   − removed   ~ replaced",
+  "selectedChanged": "A selected node or group was removed or changed.",
+  "draftConflict": "The saved profile changed. Reload to discard the draft, or cancel to keep editing.",
+  "reloadProfile": "Reload",
+  "profileTemplate": "Edit a YAML template",
+  "profileTemplateHint": "Open a file in the editor and save a local copy",
   "rule": "Rule",
   "rules": "Rules",
   "global": "Global",

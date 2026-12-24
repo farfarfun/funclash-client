@@ -362,7 +362,20 @@ class ProfileItem extends ConsumerWidget {
     await globalState.loadingRun(() async {
       await ref
           .read(profilesActionProvider.notifier)
-          .updateProfile(profile, showLoading: true);
+          .updateProfile(
+            profile,
+            showLoading: true,
+            confirmChanges: (summary) async {
+              if (!ref.context.mounted) return false;
+              final l = ref.context.appLocalizations;
+              return await dialogs.showMessage(
+                context: ref.context,
+                title: l.profileDiff,
+                message: TextSpan(text: profileChangeText(l, summary)),
+                confirmText: l.update,
+              ) == true;
+            },
+          );
     }, tag: LoadingTag.profiles);
   }
 
@@ -485,6 +498,17 @@ class ProfileItem extends ConsumerWidget {
           onPressed: () {
             updateProfile(ref);
           },
+        ),
+      if (action.changesFor(profile) case final summary?)
+        CommonPopupMenuItem(
+          glyph: AppGlyphs.info,
+          label: appLocalizations.profileDiff,
+          onPressed: () => dialogs.showMessage(
+            context: context,
+            title: appLocalizations.profileDiff,
+            message: TextSpan(text: profileChangeText(appLocalizations, summary)),
+            cancelable: false,
+          ),
         ),
       if (isUrl && action.canRollback(profile))
         CommonPopupMenuItem(

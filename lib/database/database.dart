@@ -110,6 +110,22 @@ class Database {
     );
   }
 
+  Future<Object?> editBase(Profile original) async {
+    final rows = jsonDecode(await _read({
+      'op': 'listProfiles', 'filter': 'id', 'arg': original.id,
+    })) as List;
+    if (rows.isEmpty) return null;
+    final saved = _profile(rows.single);
+    if (_seconds(saved.lastUpdateDate) != _seconds(original.lastUpdateDate) ||
+        saved.url != original.url || saved.ageSecretKey != original.ageSecretKey ||
+        saved.label != original.label || saved.autoUpdate != original.autoUpdate ||
+        saved.autoUpdateDuration != original.autoUpdateDuration ||
+        saved.airportUrl != original.airportUrl) {
+      return null;
+    }
+    return rows.single;
+  }
+
   Future<bool> saveSubscription(
     Profile profile,
     Object? previous,

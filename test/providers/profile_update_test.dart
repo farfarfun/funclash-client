@@ -138,6 +138,31 @@ void main() {
     await request.response.close();
   }
 
+  test('cancelling a reviewed update keeps the on-disk subscription and quota', () async {
+    final original = File(await profile.path);
+    await original.parent.create(recursive: true);
+    await original.writeAsString('rules: ["MATCH,DIRECT"]');
+    var reviewed = false;
+    final pending = action().updateProfile(profile, confirmChanges: (summary) async {
+      expect(summary['rules'], [0, 0, 1]);
+      reviewed = true;
+      return false;
+    });
+    await answer(await nextRequest(), 'rules: ["MATCH,REJECT"]');
+    await pending;
+    expect(reviewed, isTrue);
+    expect(await original.readAsString(), 'rules: ["MATCH,DIRECT"]');
+    expect(container.read(profilesProvider).single.subscriptionInfo, isNull);
+  });
+
+  test('a stale editor cannot replace a newer subscription', () async {
+    final pending = action().updateProfile(profile);
+    await answer(await nextRequest(), 'rules: ["MATCH,DIRECT"]');
+    await pending;
+    expect(await action().saveDraft(profile, profile.copyWith(label: 'stale'), null), isFalse);
+    expect((await database.profilesDao.get(profile.id))?.label, profile.label);
+  });
+
   test('older cores fall back to local quota parsing', () async {
     when(() => core.invokeMethod<Map<String, dynamic>>(
       method: CoreMethod.parseSubscriptionQuota,

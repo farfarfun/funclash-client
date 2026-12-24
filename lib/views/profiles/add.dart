@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:funclash/models/profile.dart';
+import 'package:funclash/pages/editor.dart';
+import 'package:flutter/foundation.dart' show compute;
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
@@ -37,6 +42,39 @@ class AddProfileView extends ConsumerWidget {
 
   Future<void> _handleAddProfileFormFile(WidgetRef ref) async {
     unawaited(ref.read(profilesActionProvider.notifier).addProfileFormFile());
+  }
+
+  Future<void> _template(WidgetRef ref) async {
+    final file = await globalState.safeRun(picker.pickerFile);
+    if (file == null || !context.mounted) return;
+    final actions = ref.read(profilesActionProvider.notifier);
+    final core = ref.read(coreHandlerProvider);
+    final saved = await BaseNavigator.push<Profile>(
+      context,
+      EditorPage(
+        title: file.name,
+        titleEditable: true,
+        load: () async => compute(utf8.decode, await file.readBytes()),
+        onSave: (editor, title, text) async {
+          final result = await globalState.safeRun(
+            () async => Profile.normal(label: title.trim()).saveFile(
+              await compute(utf8.encode, text),
+              validate: core.validateProfile,
+            ),
+            silence: false,
+          );
+          if (editor.mounted && result != null) Navigator.of(editor).pop(result);
+        },
+        onPop: (editor, _, _) async => await dialogs.showMessage(
+          context: editor,
+          title: editor.appLocalizations.profileTemplate,
+          message: TextSpan(text: editor.appLocalizations.discardChanges),
+        ) == true,
+      ),
+    );
+    if (saved == null || !context.mounted) return;
+    await actions.putProfile(saved);
+    if (context.mounted) Navigator.of(context).pop();
   }
 
   Future<void> _toScan(WidgetRef ref) async {
@@ -143,6 +181,12 @@ class AddProfileView extends ConsumerWidget {
           title: Text(appLocalizations.file),
           subtitle: Text(appLocalizations.fileDesc),
           onTap: () => _handleAddProfileFormFile(ref),
+        ),
+        ListItem(
+          leading: const GlyphIcon(AppGlyphs.edit),
+          title: Text(appLocalizations.profileTemplate),
+          subtitle: Text(appLocalizations.profileTemplateHint),
+          onTap: () => _template(ref),
         ),
         ListItem(
           leading: const GlyphIcon(AppGlyphs.cloudDownload),

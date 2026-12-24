@@ -1,4 +1,11 @@
 {
+  "profileDiff": "サブスクリプションの変更",
+  "profileDiffHint": "＋ 追加　− 削除　~ 変更",
+  "selectedChanged": "選択中のノードまたはグループが削除または変更されました。",
+  "draftConflict": "保存済みの設定が変更されました。再読み込みすると下書きは破棄されます。キャンセルすると編集を続けられます。",
+  "reloadProfile": "再読み込み",
+  "profileTemplate": "YAML テンプレートを編集",
+  "profileTemplateHint": "ファイルを開き、編集してローカルに保存します",
   "rule": "ルール",
   "rules": "ルール",
   "global": "グローバル",

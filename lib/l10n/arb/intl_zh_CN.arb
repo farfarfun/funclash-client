@@ -1,4 +1,11 @@
 {
+  "profileDiff": "订阅变更",
+  "profileDiffHint": "＋ 新增　− 删除　~ 替换",
+  "selectedChanged": "当前选择的节点或策略组已被删除或修改。",
+  "draftConflict": "保存的配置已变化。重新加载会放弃草稿，取消可保留草稿。",
+  "reloadProfile": "重新加载",
+  "profileTemplate": "编辑 YAML 模板",
+  "profileTemplateHint": "导入文件，编辑后另存为本地配置",
   "rule": "规则",
   "rules": "规则",
   "global": "全局",

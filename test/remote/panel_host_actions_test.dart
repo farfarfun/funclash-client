@@ -224,8 +224,10 @@ void main() {
     expect(data.keys, unorderedEquals([
       'supportsLiveSearch', 'supportsActivityPages',
       'supportsAddedRules', 'supportsDnsOverrides', 'webDav',
-      'mode', 'active', 'startedAt', 'profiles',
+      'mode', 'active', 'startedAt', 'profiles', 'tunEnabled', 'tunAuthorization',
     ]));
+    expect(data['tunEnabled'], isFalse);
+    expect(data['tunAuthorization'], 'none');
     expect((data['profiles'] as List).single['id'], id.toString());
     expect(data.toString(), isNot(contains('private')));
     expect(data.toString(), isNot(contains('secret')));

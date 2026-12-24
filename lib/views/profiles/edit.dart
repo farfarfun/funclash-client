@@ -8,12 +8,32 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/pages/editor.dart';
-import 'package:funclash/providers/action.dart';
-import 'package:funclash/providers/core.dart';
+import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart' show compute;
+
+String _decodeDraft(Uint8List data) => utf8.decode(data);
+
+String profileChangeText(AppLocalizations l, Map<String, dynamic> summary) {
+  final labels = {
+    'proxies': l.proxies,
+    'proxy-groups': l.proxyGroup,
+    'rules': l.rules,
+    'dns': 'DNS',
+    'proxy-providers': l.proxyProviders,
+    'rule-providers': l.ruleProviders,
+  };
+  return [
+    l.profileDiffHint,
+    for (final entry in labels.entries)
+      if (summary[entry.key] case [final added, final removed, final replaced])
+        '${entry.value}   +$added   −$removed   ~$replaced',
+    if (summary['affected'] == true) l.selectedChanged,
+  ].join('\n');
+}
 
 class EditProfileView extends ConsumerStatefulWidget {
   final Profile profile;
@@ -37,6 +57,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late final TextEditingController _autoUpdateDurationController;
   late bool _autoUpdate;
   String? _rawText;
+  late Profile _baseline = widget.profile;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
   late SetupAction _setupAction;
@@ -76,7 +97,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
 
   Future<void> _handleConfirm() async {
     if (!_formKey.currentState!.validate()) return;
-    var profile = widget.profile.copyWith(
+    var profile = _baseline.copyWith(
       url: _urlController.text,
       airportUrl: _airportUrlController.text.trim(),
       ageSecretKey: _ageSecretKeyController.text.trim(),
@@ -88,41 +109,54 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     );
     final profilesAction = ref.read(profilesActionProvider.notifier);
     final appLocalizations = context.appLocalizations;
-    final hasUpdate =
-        widget.profile.url != profile.url ||
-        widget.profile.ageSecretKey != profile.ageSecretKey;
-    if (_fileData != null) {
-      if (profile.type == ProfileType.url && _autoUpdate) {
-        final res = await dialogs.showMessage(
-          title: appLocalizations.tip,
-          message: TextSpan(text: appLocalizations.profileHasUpdate),
-        );
-        if (res == true) {
-          profile = profile.copyWith(autoUpdate: false);
-        }
-      }
-      final savedProfile = await globalState.safeRun(
-        () => profile.saveFile(
-          _fileData!,
-          validate: (path, key) =>
-              ref.read(coreHandlerProvider).validateProfile(path, key),
-        ),
+    if (_fileData != null && profile.type == ProfileType.url && _autoUpdate) {
+      final res = await dialogs.showMessage(
+        title: appLocalizations.tip,
+        message: TextSpan(text: appLocalizations.profileHasUpdate),
       );
-      if (savedProfile == null) {
+      if (res == true) {
+        profile = profile.copyWith(autoUpdate: false);
+      }
+    }
+    final saved = await globalState.safeRun(
+      () => profilesAction.saveDraft(_baseline, profile, _fileData),
+      silence: false,
+    );
+    if (saved == null || !mounted) return;
+    if (!saved) {
+      final latest = ref.read(profilesProvider).getProfile(_baseline.id);
+      if (latest == null) {
+        dialogs.showNotifier(appLocalizations.draftConflict, level: MessageLevel.error);
         return;
       }
-      await profilesAction.putProfile(savedProfile);
-    } else if (!hasUpdate) {
-      await profilesAction.putProfile(profile);
-    } else {
-      unawaited(
-        globalState.safeRun(() async {
-          await Future.delayed(commonDuration);
-          if (hasUpdate) {
-            await profilesAction.updateProfile(profile);
-          }
-        }),
+      final data = _fileData;
+      final diff = data == null ? null : await globalState.safeRun(() async =>
+          profilesAction.compareProfile(latest, await compute(_decodeDraft, data)));
+      if (!mounted) return;
+      final reload = await dialogs.showMessage(
+        context: context,
+        title: appLocalizations.profileDiff,
+        message: TextSpan(text: [
+          appLocalizations.draftConflict,
+          if (diff != null) profileChangeText(appLocalizations, diff),
+        ].join('\n\n')),
+        confirmText: appLocalizations.reloadProfile,
       );
+      if (reload == true && mounted) {
+        setState(() {
+          _baseline = latest;
+          _fileData = null;
+          _rawText = null;
+          _labelController.text = latest.label;
+          _urlController.text = latest.url;
+          _airportUrlController.text = latest.airportUrl;
+          _ageSecretKeyController.text = latest.ageSecretKey;
+          _autoUpdate = latest.autoUpdate;
+          _autoUpdateDurationController.text = latest.autoUpdateDuration.inMinutes.toString();
+        });
+        await _updateFileInfo();
+      }
+      return;
     }
     if (mounted) {
       Navigator.of(context).pop();
@@ -143,7 +177,8 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           .validateConfigWithData(data);
       return message;
     }, silence: false);
-    if (message?.isNotEmpty == true) {
+    if (message == null) return;
+    if (message.isNotEmpty) {
       unawaited(
         dialogs.showMessage(
           title: currentAppLocalizations.tip,
@@ -201,6 +236,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
     _fileData = await platformFile.readBytes();
+    _rawText = await globalState.safeRun(() => compute(_decodeDraft, _fileData!));
     if (!mounted) {
       return;
     }

@@ -23,7 +23,62 @@ class ProfilesAction extends _$ProfilesAction {
   CoreController get _core => ref.read(coreHandlerProvider);
   final _fileWrites = SerialTaskScheduler();
   final _rollback = <int, Profile>{};
+  final _summaries = <int, (DateTime?, Map<String, dynamic>)>{};
   int _generation = 0;
+
+  Map<String, dynamic>? changesFor(Profile profile) {
+    final last = _summaries[profile.id];
+    return last != null && last.$1 == profile.lastUpdateDate ? last.$2 : null;
+  }
+
+  Future<Map<String, dynamic>?> compareProfile(Profile profile, String candidate) async {
+    final original = await readTextFileTask(await profile.path);
+    if (original == null) return null;
+    return jsonDecode(await invokeApi(await encodeJSONTask({
+      'op': 'compare',
+      'before': original,
+      'after': candidate,
+      'picks': profile.selectedMap,
+    }))) as Map<String, dynamic>?;
+  }
+
+  Future<bool> saveDraft(Profile original, Profile draft, Uint8List? bytes) =>
+      _fileWrites.run(() async {
+        final profiles = ref.read(profilesProvider.notifier);
+        await profiles.pendingWrites;
+        final previous = await database.editBase(original);
+        final latest = ref.read(profilesProvider).getProfile(original.id);
+        if (previous == null || latest == null) return false;
+        final next = profiles.labeled(latest.copyWith(
+          label: draft.label,
+          url: draft.url,
+          ageSecretKey: draft.ageSecretKey,
+          airportUrl: draft.airportUrl,
+          autoUpdate: draft.autoUpdate,
+          autoUpdateDuration: draft.autoUpdateDuration,
+        ));
+        Future<void> commit(Profile updated, String? path) async {
+          await database.saveSubscription(updated, previous, path, () =>
+              ref.mounted && ref.read(profilesProvider).getProfile(original.id) == latest);
+        }
+        if (bytes == null && (next.url != original.url || next.ageSecretKey != original.ageSecretKey)) {
+          await next.update(
+            parseQuota: _core.parseSubscriptionQuota,
+            validate: (path, key) => _core.validateProfile(path, key),
+            commit: commit,
+          );
+        } else if (bytes == null) {
+          await commit(next, null);
+        } else {
+          await next.saveFile(
+            bytes,
+            validate: (path, key) => _core.validateProfile(path, key),
+            commit: commit,
+          );
+        }
+        await profiles.reload();
+        return true;
+      });
 
   @override
   void build() {
@@ -33,6 +88,7 @@ class ProfilesAction extends _$ProfilesAction {
   void clearRollbackHistory() {
     _generation++;
     _rollback.clear();
+    _summaries.clear();
   }
 
   bool canRollback(Profile profile) {
@@ -67,8 +123,9 @@ class ProfilesAction extends _$ProfilesAction {
     String staged,
     int? ticket,
     bool apply,
-    bool Function() authorized,
-  ) async {
+    bool Function() authorized, [
+    Map<String, dynamic>? summary,
+  ]) async {
     if (!ref.mounted || !authorized()) return;
     final result = await ref.read(profilesProvider.notifier).refresh(
       () => database.commitRefresh(
@@ -78,6 +135,11 @@ class ProfilesAction extends _$ProfilesAction {
       ),
     );
     if (result == null || !ref.mounted) return;
+    _summaries.remove(profile.id);
+    if (summary != null) {
+      if (_summaries.length >= 64) _summaries.remove(_summaries.keys.first);
+      _summaries[profile.id] = (result.profile.lastUpdateDate, summary);
+    }
     _rollback.removeWhere((id, _) => !result.history.contains(id));
     if (result.history.contains(profile.id)) _rollback[profile.id] = result.profile;
     switch (result.apply) {
@@ -247,6 +309,7 @@ class ProfilesAction extends _$ProfilesAction {
     Profile profile, {
     bool showLoading = false,
     bool apply = true,
+    Future<bool> Function(Map<String, dynamic> summary)? confirmChanges,
     bool Function()? authorized,
   }) async {
     final id = profile.id;
@@ -277,9 +340,19 @@ class ProfilesAction extends _$ProfilesAction {
         parseQuota: _core.parseSubscriptionQuota,
         validate: (path, key) async =>
             current() ? _core.validateProfile(path, key) : '',
-        commit: (updated, stagedPath) => _fileWrites.run(
-          () => _commitRefresh(updated, stagedPath, ticket, apply, current),
-        ),
+        commit: (updated, stagedPath) async {
+          if (!current()) return;
+          final candidate = await readTextFileTask(stagedPath);
+          final summary = candidate == null ? null : await compareProfile(profile, candidate);
+          if (!current()) return;
+          if (confirmChanges != null && summary != null &&
+              summary['identical'] != true && !await confirmChanges(summary)) {
+            return;
+          }
+          await _fileWrites.run(
+            () => _commitRefresh(updated, stagedPath, ticket, apply, current, summary),
+          );
+        },
       );
     } finally {
       if (pending != null) await database.endRefresh(id, pending);
