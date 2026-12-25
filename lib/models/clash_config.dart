@@ -472,7 +472,7 @@ extension TunExt on Tun {
     required bool bypassPrivateRoute,
   }) async {
     if (routeAddress.isEmpty && routeExcludeAddress.isEmpty && !bypassPrivateRoute) {
-      return const [];
+      return const ['0.0.0.0/0', '::/0'];
     }
     final tun = getRealTun(bypassPrivateRoute: bypassPrivateRoute);
     return subtractCidrsTask(tun.routeAddress, tun.routeExcludeAddress, wholeWhenEmpty: true);

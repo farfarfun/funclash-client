@@ -244,8 +244,14 @@ final class PanelCoreClient extends CoreHandlerInterface {
         'rules': rules,
       });
 
-  Future<void> updateSubscription(int id) =>
-      _call<Object?>('panel.updateSubscription', id.toString());
+  Future<void> updateSubscription(int id) async {
+    if (await _call<Object?>('panel.updateSubscription', id.toString()) != true) {
+      throw const CoreMethodException(
+        code: 'subscription_superseded',
+        message: 'Subscription refresh was superseded',
+      );
+    }
+  }
 
   Future<void> rollbackSubscription(int id, int updated) =>
       _call<Object?>('panel.rollbackSubscription', {

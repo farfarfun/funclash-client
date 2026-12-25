@@ -45,7 +45,7 @@ class _Session extends ConsumerStatefulWidget {
   ConsumerState<_Session> createState() => _SessionState();
 }
 
-class _SessionState extends ConsumerState<_Session> {
+class _SessionState extends ConsumerState<_Session> with WidgetsBindingObserver {
   Map<String, dynamic> _data = const {};
   Timer? _timer;
   bool _busy = false;
@@ -53,11 +53,33 @@ class _SessionState extends ConsumerState<_Session> {
   @override
   void initState() {
     super.initState();
-    unawaited(_request('status'));
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  bool _current = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final current = ModalRoute.isCurrentOf(context) ?? true;
+    if (current == _current) return;
+    _current = current;
+    _refreshIfVisible();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => _refreshIfVisible();
+
+  void _refreshIfVisible() {
+    _timer?.cancel();
+    if (_current && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      unawaited(_request('status'));
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -77,12 +99,10 @@ class _SessionState extends ConsumerState<_Session> {
       if (mounted) setState(() => _busy = false);
     }
     if (const {'connecting', 'login', 'online', 'offline'}.contains(_data['state'])) {
-      _timer = Timer(Duration(seconds: _data['state'] == 'connecting' ? 2 : 10), () {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true &&
-            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-          unawaited(_request('status'));
-        }
-      });
+      _timer = Timer(
+        Duration(seconds: _data['state'] == 'connecting' ? 2 : 10),
+        _refreshIfVisible,
+      );
     }
   }
 

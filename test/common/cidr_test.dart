@@ -92,6 +92,12 @@ void main() {
     expect(routes.where((route) => !route.contains(':')), isEmpty);
     expect(
       await const Tun().vpnRouteAddress(bypassPrivateRoute: false),
+      ['0.0.0.0/0', '::/0'],
+    );
+    expect(
+      await const Tun(
+        routeAddress: ['10.0.0.0/8', 'fd00::/8'],
+      ).vpnRouteAddress(bypassPrivateRoute: true),
       isEmpty,
     );
   });

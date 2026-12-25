@@ -49,6 +49,7 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
     try {
       final state = await core.networkState({
         'port': patch.mixedPort,
+        'allow-lan': patch.allowLan,
         'vpn': system.isAndroid && vpn.enable,
         'addresses': vpn.addresses,
         'dual': vpn.ipv6,

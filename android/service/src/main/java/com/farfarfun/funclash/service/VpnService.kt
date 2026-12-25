@@ -10,7 +10,6 @@ import com.farfarfun.funclash.common.AccessControlMode
 import com.farfarfun.funclash.common.GlobalState
 import com.farfarfun.funclash.common.R as CommonR
 import com.farfarfun.funclash.core.Core
-import com.farfarfun.funclash.service.models.CIDR
 import com.farfarfun.funclash.service.models.VpnOptions
 import com.farfarfun.funclash.service.models.addressBytes
 import com.farfarfun.funclash.service.models.getIpv4RouteAddress
@@ -112,52 +111,25 @@ class VpnService : SystemVpnService(), ManagedService {
     private fun Builder.addAddressAndRoutes(options: VpnOptions) {
         val ipv4Address = "${options.addresses?.get("ipv4") ?: IPV4_ADDRESS}/30".toCIDR()
         addAddress(ipv4Address.address, ipv4Address.prefixLength)
-        addRoutes(
-            routes = options::getIpv4RouteAddress,
-            fallbackAddress = NET_ANY,
-            routeAll = options.routeAddress.isEmpty(),
-        )
-
+        val ipv4 = options.getIpv4RouteAddress()
+        val ipv6 = if (options.ipv6) options.getIpv6RouteAddress() else emptyList()
+        require(ipv4.isNotEmpty() || ipv6.isNotEmpty()) { "No VPN routes remain" }
+        ipv4.forEach { addRoute(it.address, it.prefixLength) }
         if (options.ipv6) {
             val ipv6Address = "${options.addresses?.get("ipv6") ?: IPV6_ADDRESS}/126".toCIDR()
             addAddress(ipv6Address.address, ipv6Address.prefixLength)
-            addRoutes(
-                routes = options::getIpv6RouteAddress,
-                fallbackAddress = NET_ANY6,
-                routeAll = options.routeAddress.isEmpty(),
-            )
-        }
-    }
-
-    // Flutter lists every family it routes, so a family missing from a
-    // non-empty list is one whose routes were all excluded.
-    private fun Builder.addRoutes(
-        routes: () -> List<CIDR>,
-        fallbackAddress: String,
-        routeAll: Boolean,
-    ) {
-        val routeList = runCatching(routes).getOrNull()
-        if (routeAll || routeList == null) {
-            addRoute(fallbackAddress, 0)
-            return
-        }
-        try {
-            routeList.forEach { route ->
-                addRoute(route.address, route.prefixLength)
-            }
-        } catch (_: Exception) {
-            addRoute(fallbackAddress, 0)
+            ipv6.forEach { addRoute(it.address, it.prefixLength) }
         }
     }
 
     private fun Builder.addDnsServers(options: VpnOptions) {
         val dns4 = options.addresses?.get("dns4") ?: DNS
         addDnsServer(dns4)
-        if (options.routeAddress.isNotEmpty()) addRoute(dns4, 32)
+        addRoute(dns4, 32)
         if (options.ipv6) {
             val dns6 = options.addresses?.get("dns6") ?: DNS6
             addDnsServer(dns6)
-            if (options.routeAddress.isNotEmpty()) addRoute(dns6, 128)
+            addRoute(dns6, 128)
         }
     }
 
@@ -236,8 +208,6 @@ class VpnService : SystemVpnService(), ManagedService {
         private const val IPV6_ADDRESS = "fdfe:dcba:9876::1"
         private const val DNS = "198.18.0.2"
         private const val DNS6 = "fdfe:dcba:9876::2"
-        private const val NET_ANY = "0.0.0.0"
-        private const val NET_ANY6 = "::"
         private const val LOCAL_HOST = "127.0.0.1"
     }
 }

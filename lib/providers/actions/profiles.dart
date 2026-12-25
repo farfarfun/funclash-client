@@ -90,6 +90,10 @@ class ProfilesAction extends _$ProfilesAction {
             commit: commit,
           );
         }
+        if (bytes != null || next.url != original.url || next.ageSecretKey != original.ageSecretKey) {
+          _rollback.remove(original.id);
+          _summaries.remove(original.id);
+        }
         await profiles.reload();
         return true;
       });
@@ -306,6 +310,10 @@ class ProfilesAction extends _$ProfilesAction {
         next, draft.previous, staged, authorized,
       );
       if (!ref.mounted) return;
+      if (staged != null) {
+        _rollback.remove(next.id);
+        _summaries.remove(next.id);
+      }
       if (ref.read(currentProfileIdProvider) == null) {
         await _transition(next.id, remove: false, authorized: authorized);
       } else if (reload && ref.read(currentProfileIdProvider) == next.id) {

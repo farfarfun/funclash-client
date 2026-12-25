@@ -129,7 +129,7 @@ Future<Object?> handlePanelHostAction(
     ('panel.updateSubscription', final String id) =>
       await read(profilesActionProvider.notifier).updateProfile(
         _panelProfile(read, id, remote: true), authorized: authorized,
-      ).then((_) => true),
+      ),
     ('panel.rollbackSubscription', {
       'profileId': final String id, 'updated': final int updated,
     }) when _panelProfile(read, id).lastUpdateDate?.millisecondsSinceEpoch == updated =>
