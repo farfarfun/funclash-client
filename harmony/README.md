@@ -46,7 +46,7 @@
 
 客户端 Actions 只输出未签名产物。产品仓库单独签署 HAP 和包含它的 APP，校验发布证书和 Profile 后，GitHub Release 提供签名 HAP。AppGallery 类型的 Profile 需通过华为分发渠道安装。
 
-在 [AppGallery Connect](https://developer.huawei.com/consumer/cn/service/josp/agc/index.html) 为 `com.farfarfun.funclash` 创建鸿蒙应用，按账号支持的测试渠道完成签名、上传和邀测。测试者使用获邀华为账号在手机上打开官方邀请，按页面提示安装。签名密钥、授权文件和账号凭据不得上传到公开附件或交给社区构建镜像。
+自 v3.0.23 起，GitHub Actions 继续编译并签名，GitHub Release 提供 HAP。项目不再向华为开发平台上传、邀测或提审。直接下载不保证可在零售设备安装。签名密钥、授权文件和账号凭据不得上传到公开附件或交给社区构建镜像。
 
 ### 切网与恢复
 
