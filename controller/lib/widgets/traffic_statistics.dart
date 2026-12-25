@@ -155,12 +155,16 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
           final time = row['time'] as int;
           final total = row['total'] as int;
           final label = _label(time);
+          final l = context.appLocalizations;
+          final value = row['damaged'] == true
+              ? l.usageDamaged
+              : row['recorded'] == false ? l.usageNoRecord : total.traffic.show;
           final selected = time == _focus;
           return Semantics(
             selected: selected,
-            label: '$label · ${total.traffic.show}',
+            label: '$label · $value',
             child: Tooltip(
-              message: '$label · ${total.traffic.show}',
+              message: '$label · $value',
               child: InkWell(
                 customBorder: AppShape.sm,
                 onTap: () {
@@ -179,14 +183,17 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
                             height: peak == 0 ? 2 : 2 + 86 * total / peak,
                             decoration: ShapeDecoration(
                               shape: AppShape.xs,
-                              color: selected ? colors.tertiary : total == 0
+                              color: row['damaged'] == true ? colors.error
+                                  : selected ? colors.tertiary : total == 0
                                   ? colors.outlineVariant : colors.primary,
                             ),
                           ),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(
+                        row['recorded'] == false ? '$label —' : label,
+                      )),
                     ],
                   ),
                 ),
@@ -207,6 +214,14 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     final proxy = data['proxy'] as int;
     final total = up + down;
     final days = data['days'] as int;
+    final rows = data['rows'] as List<dynamic>;
+    final first = data['first'] as int?;
+    final last = data['last'] as int?;
+    String stamp(int time) {
+      final at = DateTime.fromMillisecondsSinceEpoch(time * 1000);
+      final material = MaterialLocalizations.of(context);
+      return '${material.formatShortDate(at)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(at))}';
+    }
     String percent(int bytes) => total == 0 ? '—' : '${(100 * bytes / total).toStringAsFixed(1)}%';
     Widget rank(String name, int bytes) => ListTile(
       title: Text(name),
@@ -217,7 +232,13 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       if (data['storageError'] == true)
         Text(l.usageStorageError, style: TextStyle(color: colors.error)),
       Text(l.trafficHistoryNote),
-      _trend(data['rows'] as List<dynamic>),
+      if (rows.any((row) => row['damaged'] == true))
+        Text(l.usageDamaged, style: TextStyle(color: colors.error)),
+      if (first != null && last != null)
+        Text('${l.usageSamples} · ${stamp(first)} – ${stamp(last)}')
+      else if (data.containsKey('first'))
+        Text(l.usageNoRecord),
+      _trend(rows),
       if (_focus case final time?)
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -256,6 +277,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       ),
       const Divider(height: 32),
       Text(l.usageRanking, style: context.textTheme.titleMedium),
+      if (data['details'] == true) Text(l.usageApproximate),
       Wrap(spacing: 8, children: [
         for (final entry in dimensions.entries)
           ChoiceChip(
@@ -280,6 +302,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       ),
       ListTile(
         title: Text(l.usageRetention),
+        subtitle: Text(l.usageExtraHours),
         trailing: DropdownButton<int>(
           value: days,
           items: [

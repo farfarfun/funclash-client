@@ -37,7 +37,7 @@ void main() {
     await tester.pump();
     expect(requests, hasLength(2));
     final empty = <String, dynamic>{
-      'days': 7, 'rows': [{'time': 0, 'total': 0}],
+      'days': 7, 'first': null, 'rows': [{'time': 0, 'total': 0, 'recorded': false, 'damaged': true}],
       'direct': 0, 'proxy': 0, 'up': 0, 'down': 0, 'leaders': [],
     };
     requests.last.complete(empty);
@@ -45,6 +45,8 @@ void main() {
     requests.first.complete({...empty, 'up': 837, 'direct': 837});
     await tester.pumpAndSettle();
     expect(find.textContaining('837'), findsNothing);
+    expect(find.textContaining('Part of the history'), findsOneWidget);
+    expect(find.text('No samples recorded'), findsOneWidget);
     expect(find.textContaining('NaN'), findsNothing);
     expect(find.textContaining('Total traffic'), findsOneWidget);
     expect(tester.takeException(), isNull);
