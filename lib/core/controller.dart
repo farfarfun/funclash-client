@@ -106,11 +106,11 @@ class CoreController {
     return SubscriptionInfo.formHString(header);
   }
 
-  Future<String> validateConfig(String path, {bool syntaxOnly = false}) async {
-    if (!syntaxOnly) return _interface.validateConfig(path);
+  Future<String> validateConfig(String path, {bool syntaxOnly = false, bool runtime = false}) async {
+    if (!syntaxOnly && !runtime) return _interface.validateConfig(path);
     final result = await _interface.invokeMethod<String>(
       method: CoreMethod.validateConfig,
-      arguments: {'path': path, 'syntaxOnly': true},
+      arguments: {'path': path, if (syntaxOnly) 'syntaxOnly': true, if (runtime) 'runtime': true},
     );
     if (result == null) throw StateError('Missing validation result');
     return result;

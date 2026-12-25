@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:funclash/common/common.dart';
+import 'package:funclash/database/database.dart' show database;
 import 'package:funclash/enum/enum.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
@@ -72,6 +73,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late final TextEditingController _autoUpdateDurationController;
   late bool _autoUpdate;
   String? _rawText;
+  String? _fileRevision;
   late Profile _baseline = widget.profile;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
@@ -134,7 +136,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       }
     }
     final saved = await globalState.safeRun(
-      () => profilesAction.saveDraft(_baseline, profile, _fileData),
+      () => profilesAction.saveDraft(_baseline, profile, _fileData, fileRevision: _fileRevision),
       silence: false,
     );
     if (saved == null || !mounted) return;
@@ -162,6 +164,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           _baseline = latest;
           _fileData = null;
           _rawText = null;
+          _fileRevision = null;
           _labelController.text = latest.label;
           _urlController.text = latest.url;
           _airportUrlController.text = latest.airportUrl;
@@ -213,11 +216,12 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     ]);
     final editorPage = EditorPage(
       title: title,
-      load: () async => _rawText ??=
-          await readTextFileTask(
-            await appPath.getProfilePath(widget.profile.id.toString()),
-          ) ??
-          '',
+      load: () async {
+        if (_rawText case final String draft) return draft;
+        final file = await database.draftFile(_baseline.id, text: true);
+        _fileRevision = file.revision;
+        return _rawText = file.text;
+      },
       onSave: (context, _, content) => _handleSaveEdit(context, content),
       onPop: (context, _, content) async {
         if (content == _rawText) {
@@ -250,6 +254,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   Future<void> _uploadProfileFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
+    _fileRevision ??= (await database.draftFile(_baseline.id)).revision;
     _fileData = await platformFile.readBytes();
     _rawText = await globalState.safeRun(() => compute(_decodeDraft, _fileData!));
     if (!mounted) {

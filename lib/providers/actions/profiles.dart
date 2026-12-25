@@ -56,7 +56,7 @@ class ProfilesAction extends _$ProfilesAction {
     return '';
   }
 
-  Future<bool> saveDraft(Profile original, Profile draft, Uint8List? bytes) =>
+  Future<bool> saveDraft(Profile original, Profile draft, Uint8List? bytes, {String? fileRevision}) =>
       _fileWrites.run(() async {
         final profiles = ref.read(profilesProvider.notifier);
         await profiles.pendingWrites;
@@ -72,8 +72,11 @@ class ProfilesAction extends _$ProfilesAction {
           autoUpdateDuration: draft.autoUpdateDuration,
         ));
         Future<void> commit(Profile updated, String? path) async {
-          await database.saveSubscription(updated, previous, path, () =>
-              ref.mounted && ref.read(profilesProvider).getProfile(original.id) == latest);
+          await database.saveSubscription(
+            updated, previous, path,
+            () => ref.mounted && ref.read(profilesProvider).getProfile(original.id) == latest,
+            fileRevision: fileRevision,
+          );
         }
         if (bytes == null && (next.url != original.url || next.ageSecretKey != original.ageSecretKey)) {
           await next.update(
@@ -96,7 +99,7 @@ class ProfilesAction extends _$ProfilesAction {
         }
         await profiles.reload();
         return true;
-      });
+      }).onError<DraftConflict>((_, _) => false);
 
   @override
   void build() {

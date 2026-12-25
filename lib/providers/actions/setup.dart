@@ -444,8 +444,16 @@ class SetupAction extends _$SetupAction {
       candidate: path,
     );
     if (data == null) throw StateError('Missing profile');
+    final candidate = await appPath.tempFilePath;
     final prepared = await prepareProfileFileTask(data);
-    prepared.dispose?.call();
+    try {
+      await prepared.write(candidate);
+      final error = await _core.validateConfig(candidate, runtime: true);
+      if (error.isNotEmpty) throw Exception(error);
+    } finally {
+      prepared.dispose?.call();
+      await safeDeletePath(candidate);
+    }
   }
 
   Future<MakeRealProfileState?> _profileInputs(

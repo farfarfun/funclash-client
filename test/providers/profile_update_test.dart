@@ -101,6 +101,10 @@ void main() {
       arguments: 'total=1024',
     )).thenAnswer((_) async => {'total': 1024, 'upload': 7});
     when(() => core.validateConfig(any())).thenAnswer((_) async => '');
+    when(() => core.invokeMethod<String>(
+      method: CoreMethod.validateConfig,
+      arguments: any(named: 'arguments'),
+    )).thenAnswer((_) async => '');
     when(() => core.getConfig(any())).thenAnswer((_) async => {
       'rules': ['MATCH,DIRECT'],
     });
@@ -223,6 +227,30 @@ void main() {
     expect(await third, isTrue);
     expect(missing.headers.value('if-none-match'), isNull);
     expect(await file.readAsString(), body);
+  });
+
+  test('runtime validation failure leaves the previous file and quota intact', () async {
+    await safeWritePathAsString(await profile.path, 'rules: ["MATCH,DIRECT"]');
+    when(() => core.invokeMethod<String>(
+      method: CoreMethod.validateConfig,
+      arguments: any(named: 'arguments'),
+    )).thenAnswer((_) async => 'bad endpoint');
+    final pending = expectLater(action().updateProfile(profile), throwsA(isA<Exception>()));
+    await answer(await nextRequest(), 'proxies: []');
+    await pending;
+    expect(await readPathAsStringOrEmpty(await profile.path), 'rules: ["MATCH,DIRECT"]');
+    expect(container.read(profilesProvider).single.subscriptionInfo, isNull);
+  });
+
+  test('an external file edit invalidates the original draft even without metadata changes', () async {
+    await safeWritePathAsString(await profile.path, 'rules: ["MATCH,DIRECT"]');
+    final draft = await database.draftFile(profile.id, text: true);
+    await safeWritePathAsString(await profile.path, 'rules: ["MATCH,REJECT"]');
+    expect(
+      await action().saveDraft(profile, profile.copyWith(label: 'stale'), null, fileRevision: draft.revision),
+      isFalse,
+    );
+    expect(await readPathAsStringOrEmpty(await profile.path), 'rules: ["MATCH,REJECT"]');
   });
 
   test('a stale editor cannot replace a newer subscription', () async {

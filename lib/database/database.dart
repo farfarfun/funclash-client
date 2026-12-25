@@ -15,6 +15,8 @@ typedef IconRecord = ({String url, int lastAccessed});
 typedef RefreshResult = ({Profile profile, String apply, Set<int> history});
 typedef ProfileChanges = List<(Profile, Profile)>;
 
+class DraftConflict implements Exception {}
+
 class Database {
   Database([this.path]);
 
@@ -110,6 +112,13 @@ class Database {
     );
   }
 
+  Future<({String revision, String text})> draftFile(int id, {bool text = false}) async {
+    final result = await decodeJSONTask<Map<String, dynamic>>(await _read({
+      'op': 'draftFile', 'id': id, 'text': text,
+    }));
+    return (revision: result['revision'] as String, text: result['text'] as String);
+  }
+
   Future<Object?> editBase(Profile original) async {
     final rows = jsonDecode(await _read({
       'op': 'listProfiles', 'filter': 'id', 'arg': original.id,
@@ -130,10 +139,12 @@ class Database {
     Profile profile,
     Object? previous,
     String? staged,
-    bool Function()? authorized,
-  ) async {
+    bool Function()? authorized, {
+    String? fileRevision,
+  }) async {
     final result = await _write({
       'op': 'saveSubscription',
+      if (fileRevision != null) 'fileRevision': fileRevision,
       'profile': profile,
       'previous': previous,
       if (staged != null) ...{
@@ -141,6 +152,7 @@ class Database {
         'home': await appPath.homeDirPath,
       },
     }, authorized: authorized);
+    if (result == null) throw DraftConflict();
     return result['reload'] as bool;
   }
 
