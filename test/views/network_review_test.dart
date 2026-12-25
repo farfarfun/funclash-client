@@ -39,9 +39,19 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Start'));
     await tester.pumpAndSettle();
     expect(find.text('100.64.0.2'), findsOneWidget);
+    verify(() => core.tailnet(profile.id, 'status')).called(1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump(const Duration(seconds: 11));
+    verifyNever(() => core.tailnet(profile.id, 'status'));
+    when(() => core.tailnet(profile.id, 'status')).thenAnswer((_) async => {
+      'state': 'online', 'peers': [{'ip': '100.64.0.3', 'online': true}],
+    });
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('100.64.0.3'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign out and clear session'));
     await tester.pumpAndSettle();
-    expect(find.text('100.64.0.2'), findsNothing);
+    expect(find.text('100.64.0.3'), findsNothing);
   });
 
   testWidgets('diagnostic results exclude raw response and route data', (tester) async {

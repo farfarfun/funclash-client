@@ -288,6 +288,11 @@ void main() {
                     },
                   }),
                 );
+              } else if (frame['p']['method'] == 'panel.updateSubscription') {
+                socket.add(jsonEncode({
+                  'c': 'core',
+                  'p': {'id': frame['p']['id'], 'result': accept},
+                }));
               } else if (frame['p']['method'] == 'panel.delays') {
                 expect(frame['p']['arguments'], {
                   'profileId': '12',
@@ -366,6 +371,8 @@ void main() {
       }
 
       final hosts = await Future.wait([host(true), host(false)]);
+      await hosts.first.client.updateSubscription(12);
+      await expectLater(hosts.last.client.updateSubscription(12), throwsA(anything));
       for (final host in hosts) {
         final delays = await Future.wait([
           for (final name in ['A', 'B']) host.client.asyncTestDelay('', name),

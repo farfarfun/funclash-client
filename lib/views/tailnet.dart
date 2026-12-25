@@ -54,6 +54,7 @@ class _SessionState extends ConsumerState<_Session> with WidgetsBindingObserver 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_request('status'));
   }
 
   bool _current = false;

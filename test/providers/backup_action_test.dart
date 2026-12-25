@@ -42,13 +42,14 @@ void main() {
     if (home.existsSync()) home.deleteSync(recursive: true);
   });
 
-  setUp(() {
-    testDatabase = storeFixture();
+  setUp(() async {
+    testDatabase = Database(await appPath.databasePath);
     database = testDatabase;
   });
 
   tearDown(() async {
     await testDatabase.close();
+    await safeDeletePath(await appPath.databasePath);
   });
 
   ProviderContainer buildContainer() {
