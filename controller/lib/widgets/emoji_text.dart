@@ -88,7 +88,7 @@ class NameText extends StatelessWidget {
         final overflow = measure.didExceedMaxLines;
         measure.dispose();
         if (!overflow) return EmojiText(name, style: style, maxLines: maxLines);
-        final tail = name.characters.takeLast(4).toString();
+        final tail = name.characters.takeLast(constraints.maxWidth < 96 ? 2 : 4).toString();
         return Row(
           children: [
             Expanded(

@@ -45,6 +45,14 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   int _revision = 0;
   bool _loading = false;
 
+  int _range = 0;
+  int? _focus;
+  String _dimension = 'app';
+  late List<int> _edges;
+  _Map? _data;
+  bool _error = false;
+  bool _saving = false;
+
   String get _target {
     final l = context.appLocalizations;
     return widget.device == null ? l.hostLocal : '${l.remote} · ${widget.device}';
@@ -55,14 +63,6 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     _trendScroll.dispose();
     super.dispose();
   }
-
-  int _range = 0;
-  int? _focus;
-  String _dimension = 'app';
-  late List<int> _edges;
-  _Map? _data;
-  bool _error = false;
-  bool _saving = false;
 
   @override
   void initState() {

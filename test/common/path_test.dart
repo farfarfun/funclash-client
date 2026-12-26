@@ -76,11 +76,11 @@ void main() {
     final config = loadYaml(result.yaml) as YamlMap;
 
     expect(
-      config['proxy-providers']['a']['path'],
+      join(await appPath.homeDirPath, config['proxy-providers']['a']['path'] as String),
       join(proxiesDir, 'a@$proxiesUrl'.toMd5()),
     );
     expect(
-      config['rule-providers']['b']['path'],
+      join(await appPath.homeDirPath, config['rule-providers']['b']['path'] as String),
       join(rulesDir, 'b@$rulesUrl'.toMd5()),
     );
   });

@@ -233,7 +233,7 @@ void main() {
     final data = panelServiceSnapshot(container.read, version: '3.0.22');
     expect(data.keys, unorderedEquals([
       'serviceVersion', 'supportsTunRetry', 'supportsLiveSearch', 'supportsActivityPages',
-      'supportsAddedRules', 'supportsDnsOverrides', 'webDav',
+      'supportsAddedRules', 'supportsSubscriptionRevision', 'supportsDnsOverrides', 'webDav',
       'mode', 'active', 'startedAt', 'profiles', 'tunEnabled', 'tunAuthorization',
     ]));
     expect(data['serviceVersion'], '3.0.22');

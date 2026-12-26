@@ -885,7 +885,10 @@ void main() {
         ),
       );
       final config = loadYaml(result.yaml) as YamlMap;
-      expect(config['proxy-providers'][name]['path'], newPath);
+      expect(
+        config['proxy-providers'][name]['path'],
+        join('profiles', relative(newPath, from: tempDir.path)),
+      );
       return (legacyPath: legacyPath, newPath: newPath);
     }
 

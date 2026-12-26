@@ -51,4 +51,70 @@ void main() {
     expect(find.textContaining('Total traffic'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('delayed focus keeps the chart and separates zero from missing samples', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final requests = <Completer<Map<String, dynamic>>>[];
+    final writes = <Map<String, dynamic>>[];
+    const host = 'https://office.example:8080';
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [AppLocalizations.delegate],
+      home: Scaffold(
+        body: TrafficStatistics(
+          device: host,
+          padding: EdgeInsets.zero,
+          configure: (value) async {
+            writes.add(value);
+            return true;
+          },
+          read: (_) {
+            final pending = Completer<Map<String, dynamic>>();
+            requests.add(pending);
+            return pending.future;
+          },
+        ),
+      ),
+    ));
+    final rows = [
+      for (var hour = 0; hour < 24; hour++)
+        {'time': DateTime(2026, 1, 1, hour).millisecondsSinceEpoch ~/ 1000,
+         'total': 0, 'recorded': hour != 19},
+    ];
+    final report = <String, dynamic>{
+      'rows': rows, 'days': 7, 'details': true, 'captured': false,
+      'direct': 0, 'proxy': 0, 'up': 0, 'down': 0, 'leaders': [],
+    };
+    requests.single.complete(report);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Total traffic · 0'), findsOneWidget);
+    final chart = find.byWidgetPredicate((widget) =>
+        widget is ListView && widget.scrollDirection == Axis.horizontal);
+    await tester.drag(chart, const Offset(-900, 0));
+    await tester.pumpAndSettle();
+    final scroll = tester.widget<ListView>(chart).controller!;
+    final offset = scroll.offset;
+    final label = MaterialLocalizations.of(tester.element(chart)).formatTimeOfDay(
+      const TimeOfDay(hour: 19, minute: 0),
+    );
+    await tester.tap(find.text('$label —'));
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.textContaining('Total traffic · 0'), findsNothing);
+    requests.last.complete(report);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, offset);
+    expect(find.text('No samples recorded'), findsOneWidget);
+    expect(find.textContaining('No breakdown'), findsNothing);
+    await tester.drag(find.byType(TrafficStatistics), const Offset(0, -800));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Clear data'));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.textContaining(host)), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+  });
 }
