@@ -62,7 +62,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byTooltip(group), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is Tooltip && w.message == group),
+        findsOneWidget,
+      );
       final latency = tester.getRect(find.text('1234 ms'));
       expect(
         latency.left,

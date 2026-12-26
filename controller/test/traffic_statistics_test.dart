@@ -246,8 +246,6 @@ void main() {
   testWidgets(
     'narrow history keeps chart semantics and long ranked names at large scale',
     (tester) async {
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       final name = 'long-domain-name.' * 4;
       await _showHistory(
         tester,
@@ -327,13 +325,15 @@ void main() {
     expect(find.text('0B'), findsOneWidget);
     final chart = find.byWidgetPredicate((widget) =>
         widget is ListView && widget.scrollDirection == Axis.horizontal);
-    await tester.drag(chart, const Offset(-1050, 0));
-    await tester.pumpAndSettle();
     final scroll = tester.widget<ListView>(chart).controller!;
     final label = MaterialLocalizations.of(tester.element(chart)).formatTimeOfDay(
       const TimeOfDay(hour: 19, minute: 0),
     );
-    await tester.ensureVisible(find.text('$label —'));
+    await tester.scrollUntilVisible(
+      find.text('$label —'),
+      200,
+      scrollable: find.descendant(of: chart, matching: find.byType(Scrollable)).first,
+    );
     await tester.pumpAndSettle();
     final offset = scroll.offset;
     await tester.tap(find.text('$label —'));
@@ -342,6 +342,7 @@ void main() {
     expect(find.text('0B'), findsNothing);
     requests.last.complete(report);
     await tester.pumpAndSettle();
+    expect(offset, greaterThan(0));
     expect(scroll.offset, offset);
     expect(find.text('No samples recorded'), findsOneWidget);
     expect(find.textContaining('No breakdown'), findsNothing);
