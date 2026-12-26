@@ -82,6 +82,7 @@ void main() {
     expect(
       tester.renderObject(_canvas),
       paints
+        ..path(style: PaintingStyle.fill)
         ..path(color: _color, style: PaintingStyle.stroke)
         ..something((method, arguments) {
           if (method != #drawPath ||

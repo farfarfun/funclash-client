@@ -542,8 +542,10 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     final recorded = selected.any((row) => row['recorded'] != false);
     final first = data['first'] as int?;
     final last = data['last'] as int?;
-    String stamp(int time) =>
-        '${_date(time)} ${_time(DateTime.fromMillisecondsSinceEpoch(time * 1000))}';
+    String stamp(int time) {
+      final at = _time(DateTime.fromMillisecondsSinceEpoch(time * 1000));
+      return _edges[1] - _edges[0] <= 3600 ? at : '${_date(time)} $at';
+    }
     final dimensions = {
       'app': l.app,
       'domain': l.domain,
@@ -567,12 +569,16 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
         children: [
           Text(l.usageTrend, style: heading),
           if (_focus case final time?)
-            InputChip(
-              label: Text('${l.selected} · ${_label(time)}'),
-              onDeleted: () {
+            TextButton.icon(
+              onPressed: () {
                 _focus = null;
                 _refresh();
               },
+              icon: const GlyphIcon(AppGlyphs.close, size: 18),
+              label: Text(
+                '${l.selected} · ${_label(time)}',
+                semanticsLabel: '${_label(time)} · ${l.usageWholeRange}',
+              ),
             )
           else
             Text(l.usageWholeRange, style: note),

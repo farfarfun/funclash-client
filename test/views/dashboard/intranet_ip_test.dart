@@ -13,8 +13,6 @@ void main() {
     'hiding the local IP removes its tooltip and semantics immediately',
     (tester) async {
       const address = '2001:db8:1234:5678:1234:5678:abcd:1234';
-      final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       final container = ProviderContainer();
       addTearDown(container.dispose);
       container.read(localIpProvider.notifier).value = address;

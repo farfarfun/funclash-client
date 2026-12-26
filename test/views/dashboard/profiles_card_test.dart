@@ -22,6 +22,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart' show Override;
 
 import '../../helpers/test_app.dart';
 import '../../helpers/test_profiles.dart';
+import '../../plugins/code_forge/support.dart' show initEditorNative;
 
 const _gib = 1024 * 1024 * 1024;
 
@@ -74,6 +75,7 @@ Profile _profile(int id, {SubscriptionInfo? info}) => Profile(
 
 void main() {
   late ProviderContainer container;
+  setUpAll(initEditorNative);
 
   // appPath resolves its directories once per process; resolved inside a
   // test's fake async zone, later tests never see the future complete.

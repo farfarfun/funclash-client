@@ -85,67 +85,68 @@ class _CoreStatusButtonState extends ConsumerState<CoreStatusButton> {
   @override
   Widget build(BuildContext context) {
     final coreStatus = _holdTimer != null ? CoreStatus.connecting : _status;
-    final appLocalizations = context.appLocalizations;
-    return Tooltip(
-      message: appLocalizations.coreStatus,
-      child: FadeScaleBox(
-        alignment: Alignment.centerRight,
-        child: coreStatus == CoreStatus.connected
-            ? IconButton.filled(
-                style: ElasticPress.buttonStyle.merge(
-                  IconButton.styleFrom(
-                    backgroundColor: context.colorScheme.success.opacity12,
-                    foregroundColor: context.colorScheme.success,
-                  ),
+    final l = context.appLocalizations;
+    final compact =
+        MediaQuery.sizeOf(context).width <
+        600 * MediaQuery.textScalerOf(context).scale(14) / 14;
+    final label = switch (coreStatus) {
+      CoreStatus.connecting => l.connecting,
+      CoreStatus.connected => l.connected,
+      CoreStatus.disconnected => l.disconnected,
+    };
+    final colors = context.colorScheme;
+    final background = switch (coreStatus) {
+      CoreStatus.connecting => colors.primary,
+      CoreStatus.connected => colors.success.opacity12,
+      CoreStatus.disconnected => colors.error,
+    };
+    final foreground = switch (coreStatus) {
+      CoreStatus.connecting => colors.onPrimary,
+      CoreStatus.connected => colors.success,
+      CoreStatus.disconnected => colors.onError,
+    };
+    final icon = switch (coreStatus) {
+      CoreStatus.connecting => SizedBox.square(
+        dimension: globalState.measure.bodyMediumHeight,
+        child: Padding(
+          padding: const EdgeInsets.all(2),
+          child: CommonCircleLoading(color: foreground),
+        ),
+      ),
+      CoreStatus.connected => const GlyphIcon(AppGlyphs.check, fill: 1),
+      CoreStatus.disconnected => const GlyphIcon(AppGlyphs.refresh, fill: 1),
+    };
+    return FadeScaleBox(
+      key: ValueKey(compact),
+      alignment: Alignment.centerRight,
+      child: compact || coreStatus == CoreStatus.connected
+          ? IconButton.filled(
+              key: ValueKey(coreStatus),
+              tooltip: '${l.coreStatus} · $label',
+              style: ElasticPress.buttonStyle.merge(
+                IconButton.styleFrom(
+                  backgroundColor: background,
+                  foregroundColor: foreground,
                 ),
-                onPressed: _handleConnection,
-                icon: const GlyphIcon(AppGlyphs.check, fill: 1),
-              )
-            : FilledButton.icon(
-                key: ValueKey(coreStatus),
+              ),
+              onPressed: _handleConnection,
+              icon: icon,
+            )
+          : Tooltip(
+              key: ValueKey(coreStatus),
+              message: l.coreStatus,
+              child: FilledButton.icon(
                 onPressed: _handleConnection,
                 style: ElasticPress.buttonStyle.merge(
                   FilledButton.styleFrom(
-                    backgroundColor: switch (coreStatus) {
-                      CoreStatus.connecting => null,
-                      CoreStatus.connected =>
-                        context.colorScheme.success.opacity12,
-                      CoreStatus.disconnected => context.colorScheme.error,
-                    },
-                    foregroundColor: switch (coreStatus) {
-                      CoreStatus.connecting => null,
-                      CoreStatus.connected => context.colorScheme.success,
-                      CoreStatus.disconnected => context.colorScheme.onError,
-                    },
+                    backgroundColor: background,
+                    foregroundColor: foreground,
                   ),
                 ),
-                icon: SizedBox(
-                  height: globalState.measure.bodyMediumHeight,
-                  width: globalState.measure.bodyMediumHeight,
-                  child: switch (coreStatus) {
-                    CoreStatus.connecting => Padding(
-                      padding: const EdgeInsets.all(2),
-                      child: CommonCircleLoading(
-                        color: context.colorScheme.onPrimary,
-                      ),
-                    ),
-                    CoreStatus.connected => const GlyphIcon(
-                      AppGlyphs.check,
-                      fill: 1,
-                    ),
-                    CoreStatus.disconnected => const GlyphIcon(
-                      AppGlyphs.refresh,
-                      fill: 1,
-                    ),
-                  },
-                ),
-                label: Text(switch (coreStatus) {
-                  CoreStatus.connecting => appLocalizations.connecting,
-                  CoreStatus.connected => appLocalizations.connected,
-                  CoreStatus.disconnected => appLocalizations.disconnected,
-                }),
+                icon: icon,
+                label: Text(label),
               ),
-      ),
+            ),
     );
   }
 }

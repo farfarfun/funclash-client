@@ -52,6 +52,10 @@ void main() {
       overrides: [
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
+        for (final group in groups)
+          selectedProxyNameProvider(
+            group.name,
+          ).overrideWith((ref) => ref.watch(selectedMapProvider)[group.name]),
         currentGroupsStateProvider.overrideWithValue(
           GroupsState(value: groups),
         ),
@@ -137,6 +141,10 @@ void main() {
   ) async {
     await pumpList(tester, selectedMap: {'G1': 'G1-25'});
     await revealHeaderOf(tester, 'G1');
+    expect(
+      find.descendant(of: headerOf('G1'), matching: find.text('G1-25')),
+      findsOneWidget,
+    );
 
     await tester.tap(actionOf('G1', 'Scroll to selected'));
     await tester.pumpAndSettle();

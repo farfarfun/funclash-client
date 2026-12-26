@@ -1,8 +1,10 @@
+import 'package:funclash/core/lib.dart' show coreLib;
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/dashboard/dashboard.dart';
 import 'package:funclash/views/dashboard/widget_metrics.dart';
+import 'package:funclash/views/dashboard/widgets/core_status_button.dart';
 import 'package:funclash/widgets/super_grid.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,6 +112,17 @@ void main() {
     double unitHeight() =>
         tester.widget<DashboardWidgetMetrics>(metrics).unitHeight;
     expect(unitHeight(), 80);
+    expect(tester.takeException(), isNull);
+
+    tester.view.physicalSize = const Size(320, 1000);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    if (coreLib == null) {
+      final status = find.byType(CoreStatusButton);
+      expect(status, findsOneWidget);
+      expect(tester.getSize(status).width, lessThanOrEqualTo(48));
+      expect(find.byTooltip('Core status · Disconnected'), findsOneWidget);
+    }
 
     tester.view.physicalSize = const Size(511, 1000);
     await tester.pump();

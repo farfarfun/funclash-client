@@ -35,6 +35,9 @@ void main() {
       overrides: [
         currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
         profilesProvider.overrideWith(() => TestProfiles([profile])),
+        selectedProxyNameProvider(
+          'B',
+        ).overrideWith((ref) => ref.watch(selectedMapProvider)['B']),
         currentGroupsStateProvider.overrideWithValue(
           GroupsState(value: [_group('A'), _group('B'), _group('C')]),
         ),
@@ -153,6 +156,10 @@ void main() {
     Finder cardName(String name) => find.descendant(
       of: find.byType(ProxyCard),
       matching: find.text(name, findRichText: true),
+    );
+    expect(
+      find.descendant(of: find.byType(TabBar), matching: find.text('B-41')),
+      findsOneWidget,
     );
     final firstRowTop = tester.getRect(cardName('B-0')).top;
 

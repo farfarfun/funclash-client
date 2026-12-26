@@ -78,6 +78,10 @@ void main() {
         .formatTimeOfDay(const TimeOfDay(hour: 0, minute: 0));
     await tap('$label —');
     expect(query['focus'], DateTime(2026, 12, 26).millisecondsSinceEpoch ~/ 1000);
+    await tap('Selected · $label');
+    expect(query['focus'], isNull);
+    await tap('$label —');
+    expect(query['focus'], isNotNull);
     now = DateTime(2026, 12, 27, 0, 3);
     await tap('Update');
     expect(query['bounds'], trafficBounds(now, now));

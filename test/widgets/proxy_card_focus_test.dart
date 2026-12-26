@@ -155,8 +155,6 @@ void main() {
   testWidgets('busy delay controls consume taps without selecting the node', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await pumpCards(tester, ProxyCardType.min, count: 3);
     final idle = find.bySemanticsLabel('Delay test · proxy 2');
     final target = tester.getRect(idle);
