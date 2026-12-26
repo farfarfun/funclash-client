@@ -64,6 +64,9 @@ with ZipFile(BytesIO(package)) as archive:
     blocked = ('.c', '.h', '.cpp', '.cs', '.java', '.rs', '.py', '.go', '.ets', '.ts', '.dart',
                '.p12', '.p7b', '.key', '.map', '.symbols', '.debug')
     panel = 'resources/rawfile/panel/'
+    version = json.loads(archive.read(panel + 'version.json'))
+    assert version['version'] == module['app']['versionName']
+    assert version['build_number'] == str(module['app']['versionCode'])
     scripts = {'funclash-worker.js', 'main.dart.js', 'flutter.js', 'flutter_bootstrap.js', 'flutter_service_worker.js',
                'canvaskit/canvaskit.js', 'canvaskit/chromium/canvaskit.js',
                'canvaskit/webparagraph/canvaskit.js', 'canvaskit/skwasm.js',

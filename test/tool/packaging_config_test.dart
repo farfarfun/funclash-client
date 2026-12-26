@@ -9,6 +9,13 @@ import '../../tool/setup.dart';
 import '../../tool/build_panel.dart';
 
 void main() {
+  test('the panel ships the native version and build number', () {
+    final native = loadYaml(File('pubspec.yaml').readAsStringSync());
+    final panel = loadYaml(File('controller/pubspec.yaml').readAsStringSync());
+    expect(panel['version'], matches(r'^\d+\.\d+\.\d+\+\d+$'));
+    expect(panel['version'], native['version']);
+  });
+
   test(
     'Windows ZIP compression preserves the complete release bundle',
     () async {
