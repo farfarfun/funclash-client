@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.farfarfun.funclash",
     "vendor": "farfarfun",
-    "versionCode": 2026122501,
-    "versionName": "3.0.23",
+    "versionCode": 2026122601,
+    "versionName": "3.0.24",
     "icon": "$media:icon",
     "label": "$string:app_name"
   }
