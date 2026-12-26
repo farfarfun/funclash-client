@@ -7,6 +7,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/common.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:funclash_controller/views/proxies/group_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -295,26 +296,8 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
                           tabs: [
                             for (final group in groups)
                               Tab(
-                                child: Builder(
-                                  builder: (context) {
-                                    final l = context.appLocalizations;
-                                    final kind = switch (group.type) {
-                                      GroupType.URLTest => l.groupAutomatic,
-                                      GroupType.Smart => 'Smart',
-                                      GroupType.Fallback => l.groupFailover,
-                                      _ => null,
-                                    };
-                                    return ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 260),
-                                      child: EmojiText(
-                                        [group.name, ?kind, group.all.length].join(' · '),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: DefaultTextStyle.of(context).style,
-                                      ),
-                                    );
-                                  },
-                                ),
+                                height: max(48.0, 44.ap),
+                                child: _GroupTab(group: group),
                               ),
                           ],
                         ),
@@ -353,6 +336,35 @@ class ProxiesTabViewState extends ConsumerState<ProxiesTabView>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _GroupTab extends ConsumerWidget {
+  const _GroupTab({required this.group});
+
+  final Group group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.appLocalizations;
+    final kind = switch (group.type) {
+      GroupType.URLTest => l.groupAutomatic,
+      GroupType.Smart => 'Smart',
+      GroupType.Fallback => l.groupFailover,
+      _ => null,
+    };
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: min(260.0, MediaQuery.sizeOf(context).width * 0.62),
+      ),
+      child: ProxyGroupLabel(
+        name: group.name,
+        count: group.all.length,
+        selected: ref.watch(selectedProxyNameProvider(group.name)),
+        selectionLabel: l.selected,
+        kind: kind,
       ),
     );
   }

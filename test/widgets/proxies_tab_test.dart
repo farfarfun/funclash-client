@@ -6,6 +6,7 @@ import 'package:funclash/providers/database.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/proxies/tab.dart';
+import 'package:funclash/views/proxies/card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -149,17 +150,16 @@ void main() {
         .set(_tabState([_group('A'), group]));
     final key = await pumpTabView(tester);
     await tester.pumpAndSettle();
-    final firstRowTop = tester
-        .getRect(find.text('B-0', findRichText: true).first)
-        .top;
+    Finder cardName(String name) => find.descendant(
+      of: find.byType(ProxyCard),
+      matching: find.text(name, findRichText: true),
+    );
+    final firstRowTop = tester.getRect(cardName('B-0')).top;
 
     key.currentState?.scrollToGroupSelected();
     await tester.pumpAndSettle();
 
-    expect(
-      tester.getRect(find.text('B-41', findRichText: true).first).top,
-      firstRowTop,
-    );
+    expect(tester.getRect(cardName('B-41')).top, firstRowTop);
   });
 
   testWidgets('rebuilds the tab bar when groups return', (tester) async {

@@ -13,10 +13,12 @@ import 'package:funclash/providers/core.dart';
 import 'package:funclash/providers/database.dart';
 import 'package:funclash/providers/state.dart';
 import 'package:funclash/l10n/l10n.dart';
+import 'package:funclash_controller/common/node_favorites.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:riverpod/riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_profiles.dart';
 import '../plugins/code_forge/support.dart' show initEditorNative;
@@ -638,7 +640,7 @@ void main() {
     );
 
     test(
-      'a group tested away from the proxies page ignores its search',
+      'the page tests matching favorites, while the dashboard tests all nodes',
       () async {
         when(() => core.asyncTestDelay(_testUrl, any())).thenAnswer(
           (invocation) async => Delay(
@@ -654,18 +656,34 @@ void main() {
               (_) => [
                 _group('Proxy', const [
                   _proxy,
+                  Proxy(name: 'HK-02', type: 'ss'),
                   Proxy(name: 'JP-01', type: 'ss'),
                 ]),
               ],
             );
+        container.listen(appSettingProvider, (_, _) {});
+        SharedPreferences.setMockInitialValues({});
+        final favorites = nodeFavorites(container.read(favoriteScopeProvider));
+        container.listen(favorites, (_, _) {});
+        final actions = container.read(favorites.notifier);
+        await actions.toggle('HK-02');
+        await actions.toggle('JP-01');
+        actions.filter();
         container.listen(queryProvider(QueryTag.proxies), (_, _) {});
         container.read(queryProvider(QueryTag.proxies).notifier).value = 'HK';
+
+        await actionOf(container).delayTestPageGroup('Proxy');
+
+        verify(() => core.asyncTestDelay(_testUrl, 'HK-02')).called(1);
+        verifyNever(() => core.asyncTestDelay(_testUrl, 'HK-01'));
+        verifyNever(() => core.asyncTestDelay(_testUrl, 'JP-01'));
 
         await actionOf(
           container,
         ).delayTestPageGroup('Proxy', matchSearch: false);
 
         verify(() => core.asyncTestDelay(_testUrl, 'HK-01')).called(1);
+        verify(() => core.asyncTestDelay(_testUrl, 'HK-02')).called(1);
         verify(() => core.asyncTestDelay(_testUrl, 'JP-01')).called(1);
       },
     );

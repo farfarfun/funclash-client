@@ -5,13 +5,11 @@ import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/views/dashboard/widget_metrics.dart';
+import 'package:funclash_controller/views/dashboard/widgets/profile_usage.dart';
 import 'package:funclash_controller/views/profiles/add.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-
-const _usageGap = 8.0;
 
 class ProfilesCard extends ConsumerWidget {
   const ProfilesCard({super.key});
@@ -26,6 +24,9 @@ class ProfilesCard extends ConsumerWidget {
     final colorScheme = context.colorScheme;
     final textScale = DashboardWidgetMetrics.textScaleOf(context);
     final padding = DashboardWidgetMetrics.paddingOf(context);
+    final info = profile?.subscriptionInfo;
+    final usage = info?.usage;
+    final inset = usage == null ? padding.top : padding.top / 2;
     return SizedBox(
       height: DashboardWidgetMetrics.heightOf(context, 1),
       child: CommonCard(
@@ -38,11 +39,11 @@ class ProfilesCard extends ConsumerWidget {
                 .toPage(PageLabel.profiles),
         },
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Container(
-              height: globalState.measure.titleMediumHeight * textScale + 16,
-              padding: padding.copyWith(bottom: 0),
+              height:
+                  globalState.measure.titleMediumHeight * textScale + inset + 2,
+              padding: padding.copyWith(top: inset, bottom: 0),
               child: Row(
                 children: [
                   GlyphIcon(AppGlyphs.profiles, color: colorScheme.primary),
@@ -76,71 +77,42 @@ class ProfilesCard extends ConsumerWidget {
                 ],
               ),
             ),
-            Container(
-              padding: padding.copyWith(top: 0),
-              height:
-                  globalState.measure.bodyMediumHeight * textScale +
-                  2 +
-                  padding.bottom,
-              alignment: AlignmentDirectional.centerStart,
-              child: profile == null
-                  ? Text(
-                      appLocalizations.addProfile,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.bodyMedium?.toLight.adjustSize(
-                        1,
+            Expanded(
+              child: Container(
+                padding: padding.copyWith(
+                  top: 0,
+                  bottom: usage == null ? inset : 0,
+                ),
+                alignment: usage == null
+                    ? AlignmentDirectional.bottomStart
+                    : AlignmentDirectional.centerStart,
+                child: profile == null
+                    ? Text(
+                        appLocalizations.addProfile,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.textTheme.bodyMedium?.toLight.adjustSize(
+                          1,
+                        ),
+                      )
+                    : NameText(
+                        profile.realLabel,
+                        style: context.textTheme.bodyMedium?.adjustSize(1),
                       ),
-                    )
-                  : _ProfileLine(profile: profile),
+              ),
             ),
+            if (usage != null && info != null)
+              Padding(
+                padding: padding.copyWith(top: 0, bottom: inset),
+                child: ProfileUsage(
+                  usage: usage,
+                  label: appLocalizations.quotaUsed,
+                  amount:
+                      '${(info.upload + info.download).traffic.show} / '
+                      '${info.total.traffic.show}',
+                ),
+              ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ProfileLine extends StatelessWidget {
-  const _ProfileLine({required this.profile});
-
-  final Profile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final info = profile.subscriptionInfo;
-    return Row(
-      spacing: _usageGap,
-      children: [
-        Expanded(
-          child: NameText(
-            profile.realLabel,
-            style: context.textTheme.bodyMedium?.adjustSize(1),
-          ),
-        ),
-        if (info != null && info.total > 0) _UsageText(info: info),
-      ],
-    );
-  }
-}
-
-class _UsageText extends StatelessWidget {
-  const _UsageText({required this.info});
-
-  final SubscriptionInfo info;
-
-  @override
-  Widget build(BuildContext context) {
-    final used = info.upload + info.download;
-    final percent = (used * 100 / info.total).clamp(0, 100).round();
-    return Tooltip(
-      message: '${used.traffic.show} / ${info.total.traffic.show}',
-      child: Text(
-        '${context.appLocalizations.quotaUsed} $percent%',
-        maxLines: 1,
-        style: context.textTheme.labelMedium?.copyWith(
-          color: context.colorScheme.onSurfaceVariant,
-          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );

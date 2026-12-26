@@ -332,76 +332,86 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     final l = context.appLocalizations;
     final service = device.online ? client.service : null;
     final blocked = device.rejected || device.fingerprintChanged;
-    return Semantics(
-      selected: _current == address,
-      child: ListItem(
-        color: _current == address
-            ? context.colorScheme.secondaryContainer
-            : null,
-        leading: Checkbox(
-          value: _selected.contains(address),
-          semanticLabel: '${l.selected} $address',
-          onChanged: !client.isLinked || _pending.contains(address)
-              ? null
-              : (checked) => setState(
-                  () => checked == true
-                      ? _selected.add(address)
-                      : _selected.remove(address),
+    final colors = context.colorScheme;
+    final title = device.local ? l.hostLocal : address;
+    return ListItem(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      horizontalTitleGap: 4,
+      leading: Checkbox(
+        value: _selected.contains(address),
+        semanticLabel: '${l.hostBatchSelect} · $title',
+        onChanged: !client.isLinked || _pending.contains(address)
+            ? null
+            : (checked) => setState(
+                () => checked == true
+                    ? _selected.add(address)
+                    : _selected.remove(address),
+              ),
+      ),
+      title: Text(title, style: context.textTheme.titleSmall),
+      subtitle: StreamBuilder(
+        key: ObjectKey(device),
+        stream: client.traffic,
+        builder: (_, sample) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (_current == address)
+                TonalChip(
+                  label: l.hostViewing,
+                  color: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
                 ),
-        ),
-        title: Text(
-          device.local ? l.hostLocal : address,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: StreamBuilder(
-          key: ObjectKey(device),
-          stream: client.traffic,
-          builder: (_, sample) => Text(
-            [
-              if (device == devices.active) l.dashboard,
-              if (_current == address) l.hostViewing,
-              _status(device),
-              if (service?.tunAuthorization == 'denied') l.tunAuthorizationFailed,
-              if (service?.webDav?.failed == true) l.webDavFailed,
-              ?_results[device],
+              if (device == devices.active)
+                TonalChip(
+                  label: l.dashboard,
+                  color: colors.secondaryContainer,
+                  foregroundColor: colors.onSecondaryContainer,
+                ),
+              Text(_status(device)),
+              if (service?.tunAuthorization == 'denied') Text(l.tunAuthorizationFailed),
+              if (service?.webDav?.failed == true) Text(l.webDavFailed),
+              if (_results[device] case final result?) Text(result),
               if (!device.online && device.lastSeen != null)
-                '${l.hostLastSeen} · ${device.lastSeen!.showFull}',
+                Text('${l.hostLastSeen} · ${device.lastSeen!.showFull}'),
               if (!device.online && !device.connecting)
-                blocked ? l.hostAdd : l.retry,
+                Text(blocked ? l.hostAdd : l.retry),
               if (client.service?.running == true && sample.hasData)
-                sample.data!.rate.speedText,
-            ].join(' · '),
+                Text(sample.data!.rate.speedText),
+            ],
           ),
         ),
-        trailing: _pending.contains(address) || device.connecting
-            ? const CircularProgressIndicator()
-            : device.local
-            ? null
-            : IconButton(
-                tooltip: l.hostUnpair,
-                onPressed: () async {
-                  if (await dialogs.showMessage(
-                            title: l.hostUnpair,
-                            message: TextSpan(text: address),
-                          ) ==
-                          true &&
-                      mounted) {
-                    devices.forget(device);
-                    _results.remove(device);
-                  }
-                },
-                icon: const GlyphIcon(AppGlyphs.close),
-              ),
-        onTap: () {
-          setState(() => _current = address);
-          if (blocked) {
-            if (!_connecting) unawaited(_connect());
-          } else if (!device.online) {
-            unawaited(device.local ? devices.startLocal() : device.open());
-          }
-        },
       ),
+      trailing: _pending.contains(address) || device.connecting
+          ? const CircularProgressIndicator()
+          : device.local
+          ? null
+          : IconButton(
+              tooltip: l.hostUnpair,
+              onPressed: () async {
+                if (await dialogs.showMessage(
+                          title: l.hostUnpair,
+                          message: TextSpan(text: address),
+                        ) ==
+                        true &&
+                    mounted) {
+                  devices.forget(device);
+                  _results.remove(device);
+                }
+              },
+              icon: const GlyphIcon(AppGlyphs.close),
+            ),
+      onTap: () {
+        setState(() => _current = address);
+        if (blocked) {
+          if (!_connecting) unawaited(_connect());
+        } else if (!device.online) {
+          unawaited(device.local ? devices.startLocal() : device.open());
+        }
+      },
     );
   }
 
@@ -522,7 +532,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                       showExtend(
                         context,
                         builder: (context) => CommonScaffold(
-                          title: '${l.trafficHistoryTitle} · ${device.endpoint.name}',
+                          title: l.trafficHistoryTitle,
                           body: ListenableBuilder(
                             listenable: devices,
                             builder: (context, _) {

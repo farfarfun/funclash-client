@@ -15,6 +15,7 @@ class ConnectionSummary extends StatelessWidget {
     required this.profile,
     required this.onProfile,
     required this.group,
+    this.delay,
     required this.node,
     required this.onNode,
   });
@@ -28,6 +29,7 @@ class ConnectionSummary extends StatelessWidget {
   final String? profile;
   final VoidCallback onProfile;
   final String? group;
+  final String? delay;
   final String? node;
   final VoidCallback onNode;
 
@@ -41,8 +43,8 @@ class ConnectionSummary extends StatelessWidget {
         : colors.onSurface;
     final base = running
         ? (dark
-            ? Color.lerp(colors.primaryContainer, colors.surface, 0.45)!
-            : colors.primary)
+              ? Color.lerp(colors.primaryContainer, colors.surface, 0.45)!
+              : colors.primary)
         : colors.surfaceContainerHigh;
     final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final toggle = FilledButton(
@@ -55,26 +57,49 @@ class ConnectionSummary extends StatelessWidget {
     final identity = Row(
       spacing: 12,
       children: [
-        GlyphIcon(running ? AppGlyphs.checkCircle : AppGlyphs.devices,
-            size: 32, color: ink),
+        GlyphIcon(
+          running ? AppGlyphs.checkCircle : AppGlyphs.devices,
+          size: 32,
+          color: ink,
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Semantics(
                 liveRegion: true,
-                child: Text(status, style: theme.textTheme.titleLarge?.copyWith(
-                  color: ink, fontWeight: FontWeight.w700,
-                )),
+                child: Text(
+                  status,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    color: ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-              Text(device, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(color: ink)),
+              Text(
+                device,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(color: ink),
+              ),
             ],
           ),
         ),
       ],
     );
-    Widget link(Glyph icon, String label, String value, VoidCallback onTap) {
+    Widget link(
+      Glyph icon,
+      String label,
+      String value,
+      VoidCallback onTap, {
+      String? latency,
+    }) {
+      final caption = Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelMedium?.copyWith(color: ink),
+      );
       return Material(
         color: ink.withValues(alpha: running ? 0.08 : 0.06),
         shape: AppShape.md,
@@ -92,10 +117,51 @@ class ConnectionSummary extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(color: ink)),
-                      NameText(value,
-                          style: theme.textTheme.titleSmall?.copyWith(color: ink)),
+                      if (latency == null)
+                        caption
+                      else
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          spacing: 6,
+                          children: [
+                            Expanded(
+                              child: Tooltip(
+                                message: label,
+                                excludeFromSemantics: true,
+                                child: caption,
+                              ),
+                            ),
+                            Flexible(
+                              child: DecoratedBox(
+                                decoration: ShapeDecoration(
+                                  shape: AppShape.full,
+                                  color: ink.withValues(alpha: 0.12),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                  ),
+                                  child: Text(
+                                    latency,
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: ink,
+                                          fontWeight: FontWeight.w700,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      NameText(
+                        value,
+                        style: theme.textTheme.titleSmall?.copyWith(color: ink),
+                      ),
                     ],
                   ),
                 ),
@@ -108,15 +174,19 @@ class ConnectionSummary extends StatelessWidget {
     }
 
     final links = [
-      if (profile != null) link(AppGlyphs.profiles, profileLabel, profile!, onProfile),
+      if (profile != null)
+        link(AppGlyphs.profiles, profileLabel, profile!, onProfile),
       if (group != null && node != null)
-        link(AppGlyphs.proxies, group!, node!, onNode),
+        link(AppGlyphs.proxies, group!, node!, onNode, latency: delay),
     ];
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: AppShape.xl,
         gradient: LinearGradient(
-          colors: [base, Color.lerp(base, colors.secondary, dark ? 0.08 : 0.2)!],
+          colors: [
+            base,
+            Color.lerp(base, colors.secondary, dark ? 0.08 : 0.2)!,
+          ],
           end: Alignment.bottomRight,
         ),
       ),
@@ -127,23 +197,38 @@ class ConnectionSummary extends StatelessWidget {
             final wide = box.maxWidth >= 850 * scale;
             final stack = box.maxWidth < 290 * scale;
             final controls = stack
-                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 12, children: [identity, toggle])
-                : Row(spacing: 12, children: [
-                    Expanded(child: identity),
-                    ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * 0.45), child: toggle),
-                  ]);
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [identity, toggle],
+                  )
+                : Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: identity),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: box.maxWidth * 0.45,
+                        ),
+                        child: toggle,
+                      ),
+                    ],
+                  );
             if (links.isEmpty) return controls;
-            final details = box.maxWidth < 288 * scale
+            final details = box.maxWidth < 320 * scale
                 ? Column(spacing: 8, children: links)
-                : Row(spacing: 10, children: [
-                    for (final item in links) Expanded(child: item),
-                  ]);
+                : Row(
+                    spacing: 10,
+                    children: [for (final item in links) Expanded(child: item)],
+                  );
             if (wide) {
-              return Row(spacing: 24, children: [
-                Expanded(flex: 2, child: controls),
-                Expanded(flex: 3, child: details),
-              ]);
+              return Row(
+                spacing: 24,
+                children: [
+                  Expanded(flex: 2, child: controls),
+                  Expanded(flex: 3, child: details),
+                ],
+              );
             }
             return Column(spacing: 14, children: [controls, details]);
           },

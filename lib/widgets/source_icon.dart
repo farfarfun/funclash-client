@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:funclash/common/common.dart';
-import 'package:funclash/icons/icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum SourceKind { remote, file, custom }
@@ -46,7 +45,9 @@ class SourceIcon extends StatelessWidget {
       height: size,
       clipBehavior: Clip.antiAlias,
       decoration: ShapeDecoration(
-        color: kind.tintOf(colorScheme).opacity15,
+        color: kind == SourceKind.remote && usage == null
+            ? colorScheme.surfaceContainerHighest
+            : kind.tintOf(colorScheme).opacity15,
         shape: _sourceIconShape,
       ),
       child: TweenAnimationBuilder<double>(
@@ -89,12 +90,6 @@ class _SourceArtPainter extends CustomPainter {
   static const _waveAmplitude = 1.2;
   static const _cloudBounds = Rect.fromLTRB(5.5, 9.5, 34.5, 30);
   static final _cloud = _cloudPath(_cloudBounds);
-  static const _badgeCenter = Offset(30.5, 27);
-  static final _badgedCloud = Path.combine(
-    PathOperation.difference,
-    _cloud,
-    Path()..addOval(Rect.fromCircle(center: _badgeCenter, radius: 7.4)),
-  );
 
   final SourceKind kind;
   final ColorScheme colorScheme;
@@ -157,12 +152,9 @@ class _SourceArtPainter extends CustomPainter {
 
   void _paintRemote(Canvas canvas) {
     final primary = colorScheme.primary;
-    final tertiary = colorScheme.tertiary;
     final level = this.level;
-    // A solid cloud is what a gauge with nothing used looks like.
     if (level == null) {
-      canvas.drawPath(_badgedCloud, Paint()..color = primary);
-      _paintGlyph(canvas, AppGlyphs.removeCircle, _badgeCenter, 14, tertiary);
+      canvas.drawPath(_cloud, Paint()..color = colorScheme.onSurfaceVariant);
       return;
     }
     canvas
@@ -266,24 +258,6 @@ class _SourceArtPainter extends CustomPainter {
     canvas
       ..drawLine(center.translate(-arm, 0), center.translate(arm, 0), plus)
       ..drawLine(center.translate(0, -arm), center.translate(0, arm), plus);
-  }
-
-  void _paintGlyph(
-    Canvas canvas,
-    Glyph glyph,
-    Offset center,
-    double extent,
-    Color color,
-  ) {
-    canvas
-      ..save()
-      ..translate(center.dx - extent / 2, center.dy - extent / 2);
-    GlyphPainter(
-      glyph: glyph,
-      fill: 1,
-      color: color,
-    ).paint(canvas, Size.square(extent));
-    canvas.restore();
   }
 
   void _paintWater(Canvas canvas, Rect bounds, double level, Color color) {

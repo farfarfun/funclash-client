@@ -10,7 +10,7 @@ typedef _Map = Map<String, dynamic>;
 Future<void> _showHistory(
   WidgetTester tester, {
   required _Map Function(_Map) read,
-  required bool Function(_Map) configure,
+  required FutureOr<bool> Function(_Map) configure,
   DateTime Function()? now,
 }) async {
   tester.view.physicalSize = const Size(800, 1200);
@@ -199,6 +199,94 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'hidden breakdown omits names, filters and unsafe write retries',
+    (tester) async {
+      final save = Completer<bool>();
+      var writes = 0;
+      await _showHistory(
+        tester,
+        read: (args) => {
+          'settingsPatch': true,
+          'rows': [
+            {'time': args['bounds'][0], 'total': 64},
+          ],
+          'up': 64,
+          'proxy': 64,
+          'leaders': [
+            {'name': 'private-name', 'bytes': 64},
+          ],
+        },
+        configure: (_) {
+          writes++;
+          return save.future;
+        },
+      );
+      expect(find.text('Breakdown recording is off'), findsOneWidget);
+      expect(find.text('private-name'), findsNothing);
+      expect(find.byType(ChoiceChip), findsNWidgets(4));
+      final toggle = find.byType(SwitchListTile);
+      await tester.ensureVisible(toggle);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(find.text('Saving changes…'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(toggle).onChanged, isNull);
+      save.completeError(StateError('write failed'));
+      await tester.pumpAndSettle();
+      final failure = find.textContaining('Could not save.');
+      expect(failure, findsOneWidget);
+      await tester.tap(failure);
+      await tester.pumpAndSettle();
+      expect(failure, findsNothing);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(writes, 1);
+    },
+  );
+
+  testWidgets(
+    'narrow history keeps chart semantics and long ranked names at large scale',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      addTearDown(semantics.dispose);
+      final name = 'long-domain-name.' * 4;
+      await _showHistory(
+        tester,
+        read: (args) => {
+          'details': true,
+          'captured': true,
+          'rows': [
+            {'time': args['bounds'][0], 'total': 1024},
+          ],
+          'down': 1024,
+          'proxy': 1024,
+          'leaders': [
+            {'name': name, 'bytes': 768},
+          ],
+        },
+        configure: (_) => false,
+      );
+      tester.view.physicalSize = const Size(320, 2300);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+      final time = MaterialLocalizations.of(
+        tester.element(find.byType(TrafficStatistics)),
+      ).formatTimeOfDay(const TimeOfDay(hour: 0, minute: 0));
+      expect(find.bySemanticsLabel('$time · 1KB'), findsOneWidget);
+      expect(find.text(name), findsOneWidget);
+      expect(find.text('768B · 75.0%'), findsOneWidget);
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byType(LinearProgressIndicator),
+            )
+            .value,
+        .75,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('delayed focus keeps the chart and separates zero from missing samples', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -236,20 +324,22 @@ void main() {
     };
     requests.single.complete(report);
     await tester.pumpAndSettle();
-    expect(find.textContaining('Total traffic · 0'), findsOneWidget);
+    expect(find.text('0B'), findsOneWidget);
     final chart = find.byWidgetPredicate((widget) =>
         widget is ListView && widget.scrollDirection == Axis.horizontal);
-    await tester.drag(chart, const Offset(-900, 0));
+    await tester.drag(chart, const Offset(-1050, 0));
     await tester.pumpAndSettle();
     final scroll = tester.widget<ListView>(chart).controller!;
-    final offset = scroll.offset;
     final label = MaterialLocalizations.of(tester.element(chart)).formatTimeOfDay(
       const TimeOfDay(hour: 19, minute: 0),
     );
+    await tester.ensureVisible(find.text('$label —'));
+    await tester.pumpAndSettle();
+    final offset = scroll.offset;
     await tester.tap(find.text('$label —'));
     await tester.pump(const Duration(milliseconds: 800));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.textContaining('Total traffic · 0'), findsNothing);
+    expect(find.text('0B'), findsNothing);
     requests.last.complete(report);
     await tester.pumpAndSettle();
     expect(scroll.offset, offset);

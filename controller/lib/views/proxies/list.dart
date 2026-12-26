@@ -7,6 +7,7 @@ import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/views/proxies/group_label.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -34,6 +35,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   late final ScrollController _controller;
   GroupOffsets _groupOffsets = GroupOffsets.empty;
   double containerHeight = 0;
+  final _collapsedMatches = <String>{};
   String? _enterGroupName;
   Timer? _enterTimer;
 
@@ -41,6 +43,10 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
   void initState() {
     super.initState();
     _controller = sheetScrollController(context);
+    ref.listenManual(queryProvider(QueryTag.proxies), (_, _) {
+      _collapsedMatches.clear();
+      _stopEnterAnimated();
+    });
   }
 
   @override
@@ -64,17 +70,29 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
 
   void _handleChange(Set<String> currentUnfoldSet, String groupName) {
     _autoScrollToGroup(groupName);
-    final tempUnfoldSet = Set<String>.from(currentUnfoldSet);
-    if (tempUnfoldSet.contains(groupName)) {
-      tempUnfoldSet.remove(groupName);
+    final collapse = currentUnfoldSet.contains(groupName);
+    if (collapse) {
       _stopEnterAnimated();
     } else {
-      tempUnfoldSet.add(groupName);
       _startEnterAnimated(groupName);
     }
-    ref
-        .read(proxiesActionProvider.notifier)
-        .updateCurrentUnfoldSet(tempUnfoldSet);
+    if (SearchQuery(ref.read(queryProvider(QueryTag.proxies))).isNotEmpty) {
+      setState(() {
+        if (collapse) {
+          _collapsedMatches.add(groupName);
+        } else {
+          _collapsedMatches.remove(groupName);
+        }
+      });
+      return;
+    }
+    final next = {...currentUnfoldSet};
+    if (collapse) {
+      next.remove(groupName);
+    } else {
+      next.add(groupName);
+    }
+    ref.read(proxiesActionProvider.notifier).updateCurrentUnfoldSet(next);
   }
 
   GroupOffsets _getGroupOffsets({
@@ -284,11 +302,14 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
         final proxiesLayout = ref.watch(
           proxiesStyleSettingProvider.select((state) => state.layout),
         );
-        final isSearching = ref.watch(
-          queryProvider(
-            QueryTag.proxies,
-          ).select((query) => SearchQuery(query).isNotEmpty),
-        );
+        final query = ref.watch(queryProvider(QueryTag.proxies));
+        final isSearching = SearchQuery(query).isNotEmpty;
+        final unfolded = isSearching
+            ? {
+                for (final group in state.groups)
+                  if (!_collapsedMatches.contains(group.name)) group.name,
+              }
+            : state.currentUnfoldSet;
         return NullStatusSwitcher(
           isEmpty: state.groups.isEmpty,
           isSearching: isSearching,
@@ -305,7 +326,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
               );
               _groupOffsets = _getGroupOffsets(
                 groups: state.groups,
-                currentUnfoldSet: state.currentUnfoldSet,
+                currentUnfoldSet: unfolded,
                 columns: columns,
                 cardType: state.proxyCardType,
               );
@@ -328,7 +349,7 @@ class _ProxiesListViewState extends ConsumerState<ProxiesListView> {
                       _buildGroup(
                         context,
                         group: group,
-                        currentUnfoldSet: state.currentUnfoldSet,
+                        currentUnfoldSet: unfolded,
                         columns: columns,
                         cardType: state.proxyCardType,
                       ),
@@ -387,7 +408,15 @@ class ListHeader extends ConsumerWidget {
               child: Row(
                 children: [
                   _GroupIcon(src: group.icon, name: groupName),
-                  Flexible(child: _GroupSummary(groupName: groupName)),
+                  Flexible(
+                    child: ProxyGroupLabel(
+                      name: groupName,
+                      count: group.all.length,
+                      selected: ref.watch(selectedProxyNameProvider(groupName)),
+                      selectionLabel: context.appLocalizations.selected,
+                      style: context.textTheme.titleSmall,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -478,47 +507,6 @@ class _GroupIcon extends ConsumerWidget {
       // row inset plus the card padding.
       ProxiesIconStyle.hidden => const SizedBox(width: 4),
     };
-  }
-}
-
-class _GroupSummary extends StatelessWidget {
-  const _GroupSummary({required this.groupName});
-
-  final String groupName;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        EmojiText(groupName, style: context.textTheme.titleSmall),
-        const SizedBox(height: 2),
-        Flexible(flex: 1, child: _SelectedProxyName(groupName: groupName)),
-      ],
-    );
-  }
-}
-
-class _SelectedProxyName extends ConsumerWidget {
-  const _SelectedProxyName({required this.groupName});
-
-  final String groupName;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final proxyName = ref
-        .watch(selectedProxyNameProvider(groupName))
-        .takeFirstValid([]);
-    if (proxyName.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return EmojiText(
-      proxyName,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: context.textTheme.labelSmall?.toLight,
-    );
   }
 }
 

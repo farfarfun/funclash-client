@@ -133,22 +133,30 @@ final favoriteScopeProvider = Provider<String>((ref) {
 
 final _proxySearch = SearchRefinement<Proxy>((proxy) => proxy.searchFields);
 
+final favoriteFilterProvider = Provider.autoDispose<Set<String>?>((ref) {
+  final favorites = nodeFavorites(ref.watch(favoriteScopeProvider));
+  return ref.watch(favorites.select((s) => s.only ? s.names : null));
+});
+
+List<Proxy> matchingProxyNodes(
+  Group group,
+  SearchQuery query,
+  Set<String>? favorites,
+) {
+  final matches = _proxySearch.filter(group, group.all, query);
+  if (favorites == null) return matches;
+  return matches.where((node) => favorites.contains(node.name)).toList();
+}
+
 @riverpod
 GroupsState filterGroupsState(Ref ref, String query) {
   final currentGroups = ref.watch(visibleGroupsStateProvider);
   final searchQuery = SearchQuery(query);
-  final favorites = ref.watch(
-    nodeFavorites(ref.watch(favoriteScopeProvider)).select(
-      (state) => state.only ? state.names : null,
-    ),
-  );
+  final favorites = ref.watch(favoriteFilterProvider);
   if (searchQuery.isEmpty && favorites == null) return currentGroups;
   final groups = <Group>[];
   for (final group in currentGroups.value) {
-    final matches = _proxySearch.filter(group, group.all, searchQuery);
-    final visible = favorites == null
-        ? matches
-        : matches.where((node) => favorites.contains(node.name)).toList();
+    final visible = matchingProxyNodes(group, searchQuery, favorites);
     if (visible.isNotEmpty) groups.add(group.copyWith(all: visible));
   }
   return currentGroups.copyWith(value: groups);

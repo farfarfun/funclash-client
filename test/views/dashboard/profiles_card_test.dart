@@ -146,7 +146,7 @@ void main() {
     expect(find.byTooltip('Switch profile'), findsNothing);
   });
 
-  testWidgets('shows the current profile and its usage in one row', (
+  testWidgets('shows the current profile with a separate quota meter', (
     tester,
   ) async {
     setUpProfiles([
@@ -168,12 +168,64 @@ void main() {
     expect(find.text('42%'), findsOneWidget);
     expect(
       tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0.42,
+    );
+    expect(
+      tester.getBottomLeft(label('P1')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(find.text('42%')).dy),
+    );
+    expect(
+      tester
           .widget<Tooltip>(
             find.ancestor(of: find.text('42%'), matching: find.byType(Tooltip)),
           )
           .message,
       '${(42 * _gib).traffic.show} / ${(100 * _gib).traffic.show}',
     );
+  });
+
+  testWidgets('a narrow quota meter leaves the full row for a long name', (
+    tester,
+  ) async {
+    const name = '家庭与办公的共享订阅组 01';
+    setUpProfiles([
+      _profile(
+        1,
+        info: const SubscriptionInfo(download: 999, total: 1000),
+      ).copyWith(label: name),
+      _profile(2),
+    ]);
+    for (final width in [138.0, 173.0]) {
+      await pumpCard(tester, width: width);
+      expect(tester.takeException(), isNull);
+      expect(find.text('99%'), findsOneWidget);
+      expect(find.byTooltip(name), findsOneWidget);
+      expect(find.byTooltip('Switch profile'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(NameText)).width,
+        greaterThanOrEqualTo(width - 32),
+      );
+      expect(
+        tester.getBottomLeft(find.byType(NameText)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('99%')).dy),
+      );
+    }
+    await tester.tap(find.byTooltip(name));
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectableText), findsOneWidget);
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      name,
+    );
+  });
+
+  testWidgets('unknown quota has no meter', (tester) async {
+    setUpProfiles([_profile(1, info: const SubscriptionInfo(download: 1024))]);
+    await pumpCard(tester, width: 138);
+    expect(label('P1'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
   testWidgets('hides the switch button with a single profile', (tester) async {

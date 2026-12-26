@@ -18,8 +18,9 @@ class IntranetIP extends StatelessWidget {
       height: DashboardWidgetMetrics.heightOf(context, 1),
       child: CommonCard(
         radius: DashboardWidgetMetrics.radiusOf(context),
-        infoPadding: DashboardWidgetMetrics.paddingOf(context)
-            .copyWith(bottom: 0),
+        infoPadding: DashboardWidgetMetrics.paddingOf(
+          context,
+        ).copyWith(bottom: 0),
         info: Info(
           label: appLocalizations.intranetIP,
           glyph: AppGlyphs.devices,
@@ -38,12 +39,20 @@ class IntranetIP extends StatelessWidget {
                     2,
                 child: Consumer(
                   builder: (_, ref, _) {
-                    final hide = ref.watch(
+                    final hideIp = ref.watch(
                       appSettingProvider.select((state) => state.hideIp),
                     );
-                    final localIp = hide
-                        ? '••••'
-                        : ref.watch(localIpProvider) ?? '';
+                    if (hideIp) {
+                      return Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          '••••',
+                          semanticsLabel: appLocalizations.hideIp,
+                          style: DashboardWidgetMetrics.valueStyleOf(context),
+                        ),
+                      );
+                    }
+                    final localIp = ref.watch(localIpProvider) ?? '';
                     return FadeThroughBox(
                       child: TooltipText(
                         text: Text(

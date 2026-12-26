@@ -168,10 +168,67 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
             level: result == false ? MessageLevel.error : MessageLevel.info,
           );
         },
-        child: switch (proxiesType) {
-          ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
-          ProxiesType.list => const ProxiesListView(),
-        },
+        child: _ProxyResults(
+          child: switch (proxiesType) {
+            ProxiesType.tab => ProxiesTabView(key: _proxiesTabKey),
+            ProxiesType.list => const ProxiesListView(),
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _ProxyResults extends ConsumerWidget {
+  const _ProxyResults({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(favoriteFilterProvider) == null) return child;
+    final query = ref.watch(queryProvider(QueryTag.proxies));
+    final count = ref.watch(
+      filterGroupsStateProvider(query).select(
+        (state) => {
+          for (final group in state.value)
+            for (final node in group.all) node.name,
+        }.length,
+      ),
+    );
+    final l = context.appLocalizations;
+    final favorites = nodeFavorites(ref.watch(favoriteScopeProvider));
+    return AppBarClearance(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Tooltip(
+              message: l.allNodes,
+              child: FilledButton.tonal(
+                onPressed: () => ref.read(favorites.notifier).filter(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    const GlyphIcon(AppGlyphs.star, size: 18, fill: 1),
+                    Flexible(
+                      child: Text(
+                        l.favoriteNodes,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Text('$count'),
+                    const GlyphIcon(AppGlyphs.close, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Expanded(child: child),
+        ],
       ),
     );
   }

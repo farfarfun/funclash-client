@@ -49,6 +49,7 @@ class NetworkSpeed extends StatelessWidget {
                             glyph: AppGlyphs.arrowUp,
                             color: context.colorScheme.tertiary,
                             rate: current.up.traffic,
+                            dashed: true,
                           ),
                         ),
                       ],
@@ -58,8 +59,15 @@ class NetworkSpeed extends StatelessWidget {
                     child: LineChart(
                       values: [
                         for (final traffic in traffics.list)
-                          traffic.speed.toDouble(),
+                          traffic.down.toDouble(),
                       ],
+                      secondary: (
+                        values: [
+                          for (final traffic in traffics.list)
+                            traffic.up.toDouble(),
+                        ],
+                        color: context.colorScheme.tertiary,
+                      ),
                       revision: traffics.revision,
                       capacity: traffics.maxLength,
                       minScale: _minSpeedScale,
@@ -82,12 +90,14 @@ class _Speed extends StatelessWidget {
     required this.glyph,
     required this.color,
     required this.rate,
+    this.dashed = false,
   });
 
   final String label;
   final Glyph glyph;
   final Color color;
   final TrafficShow rate;
+  final bool dashed;
 
   @override
   Widget build(BuildContext context) {
@@ -111,6 +121,7 @@ class _Speed extends StatelessWidget {
                   style: context.textTheme.labelMedium?.copyWith(color: color),
                 ),
               ),
+              LineSample(color: color, dashed: dashed),
             ],
           ),
           FittedBox(
@@ -128,6 +139,7 @@ class _Speed extends StatelessWidget {
                 ],
               ),
               style: context.textTheme.headlineSmall?.copyWith(
+                color: color,
                 height: 1.1,
                 fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],

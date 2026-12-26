@@ -93,17 +93,22 @@ class ProxyCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final favorites = nodeFavorites(ref.watch(favoriteScopeProvider));
-    final favorite = ref.watch(favorites.select((s) => s.names.contains(proxy.name)));
+    final favorite = ref.watch(
+      favorites.select((s) => s.names.contains(proxy.name)),
+    );
     final measure = globalState.measure;
-    final delayText = _DelayText(proxy: proxy, testUrl: testUrl, type: type);
     final nameLines = type == ProxyCardType.min ? 1 : 2;
     final isSelected = ref.watch(
       selectedProxyNameProvider(groupName).select((name) => name == proxy.name),
     );
     final marked = groupType == GroupType.Smart
-        ? isSelected && ref.watch(groupsProvider.select(
-            (groups) => groups.getGroup(groupName)?.smart?['until'] != null,
-          ))
+        ? isSelected &&
+              ref.watch(
+                groupsProvider.select(
+                  (groups) =>
+                      groups.getGroup(groupName)?.smart?['until'] != null,
+                ),
+              )
         : groupType.isComputedSelected
         ? ref.watch(
             proxyNameProvider(groupName).select((name) => name == proxy.name),
@@ -130,7 +135,7 @@ class ProxyCard extends ConsumerWidget {
         isSelected: isSelected,
         child: Container(
           alignment: AlignmentDirectional.centerStart,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsetsDirectional.only(start: 10, end: 8, top: 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,13 +149,14 @@ class ProxyCard extends ConsumerWidget {
                       child: NameText(
                         proxy.name,
                         maxLines: nameLines,
-                        style: context.textTheme.bodyMedium?.toSoftBold.copyWith(
-                          color: isSelected ? context.colorScheme.primary : null,
-                        ),
+                        style: context.textTheme.bodyMedium?.toSoftBold
+                            .copyWith(
+                              color: isSelected
+                                  ? context.colorScheme.primary
+                                  : null,
+                            ),
                       ),
                     ),
-                    if (favorite)
-                      GlyphIcon(AppGlyphs.star, size: 16, color: context.colorScheme.primary),
                     if (isSelected || marked)
                       GlyphIcon(
                         isSelected ? AppGlyphs.checkCircle : AppGlyphs.check,
@@ -160,34 +166,63 @@ class ProxyCard extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
-              if (type == ProxyCardType.expand) ...[
+              if (type == ProxyCardType.expand)
                 SizedBox(
-                  height: measure.bodySmallHeight,
+                  height: measure.bodySmallHeight + 6,
                   child: _ProxyDesc(proxy: proxy),
                 ),
-                const SizedBox(height: 6),
-                delayText,
-              ] else
-                Row(
-                  spacing: 6,
+              SizedBox(
+                height:
+                    22 +
+                    (type == ProxyCardType.expand
+                        ? measure.labelSmallHeight
+                        : measure.bodySmallHeight),
+                child: Row(
                   children: [
                     Expanded(
                       flex: 2,
-                      child: TooltipText(
-                        text: Text(
-                          proxy.type,
-                          maxLines: 1,
-                          style: context.textTheme.bodySmall?.copyWith(
-                            overflow: TextOverflow.ellipsis,
-                            color: context.colorScheme.onSurfaceVariant,
-                          ),
+                      child: Row(
+                        spacing: 4,
+                        children: [
+                          if (favorite)
+                            Semantics(
+                              label: context.appLocalizations.favoriteNodes,
+                              child: GlyphIcon(
+                                AppGlyphs.star,
+                                size: 15,
+                                color: context.colorScheme.primary,
+                              ),
+                            ),
+                          if (type != ProxyCardType.expand)
+                            Flexible(
+                              child: TooltipText(
+                                text: Text(
+                                  proxy.type,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: context.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: _DelayText(
+                          key: ValueKey((proxy.name, testUrl)),
+                          proxy: proxy,
+                          testUrl: testUrl,
                         ),
                       ),
                     ),
-                    Flexible(flex: 3, child: delayText),
                   ],
                 ),
+              ),
             ],
           ),
         ),
@@ -197,15 +232,10 @@ class ProxyCard extends ConsumerWidget {
 }
 
 class _DelayText extends ConsumerStatefulWidget {
-  const _DelayText({
-    required this.proxy,
-    required this.testUrl,
-    required this.type,
-  });
+  const _DelayText({super.key, required this.proxy, required this.testUrl});
 
   final Proxy proxy;
   final String? testUrl;
-  final ProxyCardType type;
 
   @override
   ConsumerState<_DelayText> createState() => _DelayTextState();
@@ -214,6 +244,7 @@ class _DelayText extends ConsumerStatefulWidget {
 class _DelayTextState extends ConsumerState<_DelayText> {
   final FocusNode _focusNode = SkipTraversalFocusNode();
   bool _isFocused = false;
+  bool _dispatching = false;
 
   @override
   void initState() {
@@ -238,56 +269,77 @@ class _DelayTextState extends ConsumerState<_DelayText> {
     });
   }
 
-  void _handleTestCurrentDelay() {
-    ref
-        .read(proxiesActionProvider.notifier)
-        .proxyDelayTest(widget.proxy, widget.testUrl);
+  Future<void> _handleTestCurrentDelay() async {
+    if (_dispatching || ref.read(_phase) != null) return;
+    _dispatching = true;
+    try {
+      await ref
+          .read(proxiesActionProvider.notifier)
+          .proxyDelayTest(widget.proxy, widget.testUrl);
+    } catch (_) {
+      if (mounted) {
+        dialogs.showNotifier(
+          context.appLocalizations.delayFailed,
+          level: MessageLevel.error,
+        );
+      }
+    } finally {
+      _dispatching = false;
+    }
   }
 
-  Widget _withFocusRing(BuildContext context, Widget child) {
-    if (!_isFocused) {
-      return child;
-    }
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        child,
-        Positioned(
-          top: -2,
-          right: -3,
-          bottom: -2,
-          left: -3,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: ShapeDecoration(
-                shape: RoundedSuperellipseBorder(
-                  borderRadius: AppRadius.xs,
-                  side: BorderSide(
-                    color: context.colorScheme.primary,
-                    width: 2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  DelayTestPhaseProvider get _phase => delayTestPhaseProvider(
+    proxyName: widget.proxy.name,
+    testUrl: widget.testUrl,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final measure = globalState.measure;
+    final l = context.appLocalizations;
+    final scheme = context.colorScheme;
     final delay = ref.watch(
       delayProvider(proxyName: widget.proxy.name, testUrl: widget.testUrl),
     );
-    final phase = ref.watch(
-      delayTestPhaseProvider(
-        proxyName: widget.proxy.name,
-        testUrl: widget.testUrl,
+    final phase = ref.watch(_phase);
+    final result = delay == null
+        ? null
+        : delay > 0
+        ? '$delay ms'
+        : delayFailureText(delay, l);
+    final status = switch (phase) {
+      DelayTestPhase.running => l.delayRunning,
+      DelayTestPhase.queued => l.delayQueued,
+      null => result,
+    };
+    final label = [l.delayTest, widget.proxy.name, ?status].join(' · ');
+    final color = phase == null
+        ? scheme.delayColor(delay) ?? scheme.primary
+        : scheme.primary;
+    final content = switch (phase) {
+      DelayTestPhase.running => const SizedBox.square(
+        dimension: 20,
+        child: CommonCircleLoading(),
       ),
-    );
-    final delayColor = context.colorScheme.delayColor(delay);
+      DelayTestPhase.queued => GlyphIcon(
+        AppGlyphs.clock,
+        size: 18,
+        color: color,
+      ),
+      null when result == null => GlyphIcon(
+        AppGlyphs.bolt,
+        size: 18,
+        color: color,
+      ),
+      null => Text(
+        result!,
+        maxLines: 1,
+        style: context.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    };
     return Actions(
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(
@@ -299,75 +351,47 @@ class _DelayTextState extends ConsumerState<_DelayText> {
       },
       child: Focus(
         focusNode: _focusNode,
-        child: SizedBox(
-          height: measure.labelMediumHeight + 4,
-          child: FadeBox(
-            alignment: widget.type == ProxyCardType.expand
-                ? Alignment.centerLeft
-                : Alignment.centerRight,
-            child: phase != null || delay == null
-                ? SizedBox(
-                    height: measure.labelSmallHeight,
-                    width: measure.labelSmallHeight,
-                    child: _withFocusRing(context, switch (phase) {
-                      DelayTestPhase.running => const CommonCircleLoading(),
-                      DelayTestPhase.queued => GlyphIcon(
-                        AppGlyphs.clock,
-                        size: measure.labelSmallHeight,
-                        color: context.colorScheme.onSurfaceVariant.opacity38,
+        child: Semantics(
+          container: true,
+          excludeSemantics: true,
+          button: true,
+          enabled: phase == null,
+          label: label,
+          onTap: phase == null ? _handleTestCurrentDelay : null,
+          child: Tooltip(
+            message: label,
+            excludeFromSemantics: true,
+            child: MouseRegion(
+              cursor: phase == null
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _handleTestCurrentDelay,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: 48, maxWidth: 84.ap),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 40),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                      null => IconButton(
-                        tooltip: context.appLocalizations.delayTest,
-                        icon: const GlyphIcon(AppGlyphs.bolt),
-                        iconSize: measure.labelSmallHeight,
-                        padding: EdgeInsets.zero,
-                        onPressed: _handleTestCurrentDelay,
-                      ),
-                    }),
-                  )
-                : Semantics(
-                    button: true,
-                    label: context.appLocalizations.delayTest,
-                    child: MouseRegion(
-                      cursor: SystemMouseCursors.click,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: _handleTestCurrentDelay,
-                        child: _withFocusRing(
-                          context,
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: ShapeDecoration(
-                              shape: AppShape.full,
-                              color: delayColor?.opacity10,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                delay > 0
-                                    ? '$delay ms'
-                                    : delayFailureText(
-                                        delay,
-                                        context.appLocalizations,
-                                      ),
-                                maxLines: 1,
-                                style: context.textTheme.labelMedium?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: delayColor,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                      decoration: ShapeDecoration(
+                        shape: AppShape.full.copyWith(
+                          side: _isFocused
+                              ? BorderSide(color: scheme.primary, width: 2)
+                              : BorderSide.none,
                         ),
+                        color: color.opacity10,
                       ),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: content),
                     ),
                   ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -385,6 +409,7 @@ class _ProxyDesc extends ConsumerWidget {
     final desc = ref.watch(proxyDescProvider(proxy));
     return EmojiText(
       desc,
+      maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: context.textTheme.bodySmall?.copyWith(
         color: context.colorScheme.onSurfaceVariant,

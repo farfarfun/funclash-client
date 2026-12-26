@@ -1,6 +1,7 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/providers/app.dart';
+import 'package:funclash/providers/config.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/dashboard/widget_metrics.dart';
 import 'package:funclash/widgets/widgets.dart';
@@ -24,7 +25,7 @@ class IntranetIP extends StatelessWidget {
           label: appLocalizations.intranetIP,
           glyph: AppGlyphs.devices,
         ),
-        onPressed: () {},
+        inert: true,
         child: Container(
           padding: DashboardWidgetMetrics.paddingOf(context).copyWith(top: 0),
           child: Column(
@@ -38,6 +39,19 @@ class IntranetIP extends StatelessWidget {
                     2,
                 child: Consumer(
                   builder: (_, ref, _) {
+                    final hideIp = ref.watch(
+                      appSettingProvider.select((state) => state.hideIp),
+                    );
+                    if (hideIp) {
+                      return Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          '••••',
+                          semanticsLabel: appLocalizations.hideIp,
+                          style: DashboardWidgetMetrics.valueStyleOf(context),
+                        ),
+                      );
+                    }
                     final localIp = ref.watch(localIpProvider);
                     return FadeThroughBox(
                       child: localIp != null

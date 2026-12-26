@@ -203,13 +203,14 @@ class ProxiesAction extends _$ProxiesAction {
       return;
     }
     try {
-      final query = SearchQuery(
-        matchSearch ? ref.read(queryProvider(QueryTag.proxies)) : '',
-      );
-      await delayTest(
-        group.all.whereMatches(query, (proxy) => proxy.searchFields).toList(),
-        group.testUrl,
-      );
+      final nodes = matchSearch
+          ? matchingProxyNodes(
+              group,
+              SearchQuery(ref.read(queryProvider(QueryTag.proxies))),
+              ref.read(favoriteFilterProvider),
+            )
+          : group.all;
+      await delayTest(nodes, group.testUrl);
     } finally {
       testing.stop(groupName);
     }

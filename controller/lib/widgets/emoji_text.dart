@@ -88,20 +88,28 @@ class NameText extends StatelessWidget {
         final overflow = measure.didExceedMaxLines;
         measure.dispose();
         if (!overflow) return EmojiText(name, style: style, maxLines: maxLines);
-        final tail = name.characters.takeLast(constraints.maxWidth < 96 ? 2 : 4).toString();
+        final twoLines = maxLines == 2 && constraints.hasBoundedHeight;
+        final suffixLength = constraints.maxWidth < 96 ? 2 : 4;
+        final tail = name.characters
+            .takeLast(twoLines ? suffixLength + 1 : suffixLength)
+            .toString();
         return Row(
           children: [
             Expanded(
               child: Semantics(
                 label: name,
                 excludeSemantics: true,
-                child: Row(
+                child: Flex(
+                  direction: twoLines ? Axis.vertical : Axis.horizontal,
+                  crossAxisAlignment: twoLines
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.center,
                   children: [
                     Expanded(
                       child: EmojiText(
                         name.substring(0, name.length - tail.length),
                         style: style,
-                        maxLines: maxLines,
+                        maxLines: twoLines ? 1 : maxLines,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

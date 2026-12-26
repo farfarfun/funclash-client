@@ -105,7 +105,10 @@ class SubscriptionInfoDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final used = subscriptionInfo.upload + subscriptionInfo.download;
-    final forecast = quotaEstimate(subscriptionInfo.sample, used, DateTime.now());
+    final hasQuota = subscriptionInfo.total > 0;
+    final forecast = hasQuota
+        ? quotaEstimate(subscriptionInfo.sample, used, DateTime.now())
+        : null;
     final expire =
         subscriptionInfo.expireDate?.show ?? appLocalizations.infiniteTime;
     return SelectionArea(
@@ -115,13 +118,16 @@ class SubscriptionInfoDetailView extends StatelessWidget {
           generateSectionV3(
             title: appLocalizations.trafficUsage,
             items: [
-              _buildItem(
-                label: appLocalizations.usedTraffic,
-                value: used.traffic.show,
-              ),
+              if (hasQuota || used > 0)
+                _buildItem(
+                  label: appLocalizations.usedTraffic,
+                  value: used.traffic.show,
+                ),
               _buildItem(
                 label: appLocalizations.totalTraffic,
-                value: subscriptionInfo.total.traffic.show,
+                value: hasQuota
+                    ? subscriptionInfo.total.traffic.show
+                    : appLocalizations.unknown,
               ),
               if (forecast != null) ...[
                 _buildItem(

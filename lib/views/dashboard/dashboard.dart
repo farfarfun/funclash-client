@@ -81,7 +81,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               ? context.appLocalizations.expandDashboard
               : context.appLocalizations.compactDashboard,
           onPressed: () => setState(() => _compact = !_compact),
-          icon: GlyphIcon(_compact ? AppGlyphs.chevronDown : AppGlyphs.chevronUp),
+          icon: GlyphIcon(
+            _compact ? AppGlyphs.chevronDown : AppGlyphs.chevronUp,
+          ),
         ),
       if (!isEdit)
         IconButton(
@@ -89,7 +91,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
           onPressed: () => showExtend<void>(
             context,
             props: const ExtendProps(forceFull: true),
-            builder: (_) => system.isWeb ? const RemotePanelView() : const ControllerView(),
+            builder: (_) =>
+                system.isWeb ? const RemotePanelView() : const ControllerView(),
           ),
           icon: const GlyphIcon(AppGlyphs.devices),
         ),
@@ -207,15 +210,21 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               // SingleChildScrollView snaps a bounce back to its edge whenever a
               // card's refresh relays it out; a sliver viewport keeps the overscroll.
               child: CustomScrollView(
-                key: PageStorageKey(_compact && !isEdit ? 'summary' : 'dashboard'),
+                key: PageStorageKey(
+                  _compact && !isEdit ? 'summary' : 'dashboard',
+                ),
                 slivers: [
                   if (!isEdit)
                     SliverPadding(
-                      padding: padding.copyWith(bottom: spacing),
+                      padding: _compact
+                          ? padding
+                          : padding.copyWith(bottom: spacing),
                       sliver: SliverToBoxAdapter(
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: dashboardMaxGridWidth),
+                            constraints: BoxConstraints(
+                              maxWidth: dashboardMaxGridWidth,
+                            ),
                             child: const _SessionOverview(),
                           ),
                         ),
@@ -223,50 +232,50 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                     ),
                   if (!_compact || isEdit)
                     SliverPadding(
-                    padding: padding.copyWith(top: isEdit ? padding.top : 0),
-                    sliver: SliverToBoxAdapter(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: dashboardMaxGridWidth,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (_, constraints) {
-                              final band = DashboardGridBand.of(
-                                constraints.maxWidth,
-                              );
-                              final columns = band.columns;
-                              final grid = SuperGrid(
-                                key: key,
-                                editing: isEdit,
-                                crossAxisCount: columns,
-                                crossAxisSpacing: spacing,
-                                mainAxisSpacing: spacing,
-                                onChanged: _saveDashboardWidgets,
-                                revealPadding: padding.copyWith(
-                                  left: 0,
-                                  right: 0,
-                                ),
-                                children: children,
-                              );
-                              return DashboardWidgetMetrics(
-                                unitHeight: dashboardUnitHeight(
+                      padding: padding.copyWith(top: isEdit ? padding.top : 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: dashboardMaxGridWidth,
+                            ),
+                            child: LayoutBuilder(
+                              builder: (_, constraints) {
+                                final band = DashboardGridBand.of(
                                   constraints.maxWidth,
-                                ),
-                                child: isEdit
-                                    ? BackLayerScope(
-                                        onBack: _handleExitEdit,
-                                        child: grid,
-                                      )
-                                    : grid,
-                              );
-                            },
+                                );
+                                final columns = band.columns;
+                                final grid = SuperGrid(
+                                  key: key,
+                                  editing: isEdit,
+                                  crossAxisCount: columns,
+                                  crossAxisSpacing: spacing,
+                                  mainAxisSpacing: spacing,
+                                  onChanged: _saveDashboardWidgets,
+                                  revealPadding: padding.copyWith(
+                                    left: 0,
+                                    right: 0,
+                                  ),
+                                  children: children,
+                                );
+                                return DashboardWidgetMetrics(
+                                  unitHeight: dashboardUnitHeight(
+                                    constraints.maxWidth,
+                                  ),
+                                  child: isEdit
+                                      ? BackLayerScope(
+                                          onBack: _handleExitEdit,
+                                          child: grid,
+                                        )
+                                      : grid,
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             );
@@ -284,26 +293,35 @@ class _SessionOverview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
-    final canSelect = profile == null &&
+    final canSelect =
+        profile == null &&
         ref.watch(profilesProvider.select((items) => items.isNotEmpty));
     final groups = ref.watch(currentGroupsStateProvider).value;
-    final group = groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
+    final group =
+        groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
         groups.firstOrNull;
-    final node = group == null ? null : ref.watch(selectedProxyNameProvider(group.name));
+    final node = group == null
+        ? null
+        : ref.watch(selectedProxyNameProvider(group.name));
     final running = ref.watch(isStartProvider);
     final suspended = running && ref.watch(suspendProvider);
-    final delay = node == null ? null : ref.watch(
-      delayProvider(proxyName: node, testUrl: group?.testUrl),
-    );
+    final delay = node == null
+        ? null
+        : ref.watch(delayProvider(proxyName: node, testUrl: group?.testUrl));
     final quota = profile?.subscriptionInfo;
     final notice = quota == null
         ? null
-        : ref.watch(subscriptionNotice((
-            expires: quota.expireDate,
-            usage: quota.usage,
-          ))).value;
+        : ref
+              .watch(
+                subscriptionNotice((
+                  expires: quota.expireDate,
+                  usage: quota.usage,
+                )),
+              )
+              .value;
     final profileLabel = switch (notice) {
       'expired' => l.subscriptionExpired,
+      _ when quota?.usage == 1 => l.quotaExhausted,
       'soon' => l.expiresSoon,
       'low' => l.quotaLow,
       _ => l.profile,
@@ -314,15 +332,20 @@ class _SessionOverview extends ConsumerWidget {
       device: [
         l.hostLocal,
         if (running && !suspended) ...[
-          if (system.isAndroid && ref.watch(vpnSettingProvider.select((s) => s.enable)))
-            '${l.settings} · VPN',
-          if (system.isDesktop && ref.watch(networkSettingProvider.select((s) => s.systemProxy)))
-            '${l.settings} · ${l.systemProxy}',
-          if (system.isDesktop && ref.watch(effectiveTunProvider))
-            '${l.settings} · ${l.tun}',
+          if (system.isAndroid &&
+              ref.watch(vpnSettingProvider.select((s) => s.enable)))
+            'VPN',
+          if (system.isDesktop &&
+              ref.watch(networkSettingProvider.select((s) => s.systemProxy)))
+            l.systemProxy,
+          if (system.isDesktop && ref.watch(effectiveTunProvider)) l.tun,
         ],
       ].join(' · '),
-      status: suspended ? l.suspended : running ? l.sessionRunning : l.sessionStopped,
+      status: suspended
+          ? l.suspended
+          : running
+          ? l.sessionRunning
+          : l.sessionStopped,
       running: running && !suspended,
       action: running
           ? l.stop
@@ -337,7 +360,8 @@ class _SessionOverview extends ConsumerWidget {
       profileLabel: profileLabel,
       profile: profile?.realLabel,
       onProfile: pages.toProfiles,
-      group: delay != null && delay > 0 ? '${group?.name} · $delay ms' : group?.name,
+      group: group?.name,
+      delay: delay != null && delay > 0 ? '$delay ms' : null,
       node: node == null || node.isEmpty ? l.proxies : node,
       onNode: () => pages.toPage(PageLabel.proxies),
     );

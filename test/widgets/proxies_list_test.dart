@@ -3,6 +3,7 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/proxies/list.dart';
+import 'package:funclash/views/proxies/card.dart';
 import 'package:funclash/widgets/widgets.dart' hide ListHeader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,7 @@ void main() {
   Future<void> pumpList(
     WidgetTester tester, {
     Map<String, String> selectedMap = const {},
+    Set<String> unfolded = const {'G0', 'G1', 'G2'},
   }) async {
     tester.view.physicalSize = const Size(900, 700);
     tester.view.devicePixelRatio = 1;
@@ -43,7 +45,7 @@ void main() {
     final groups = [_group('G0', 40), _group('G1', 30), _group('G2', 60)];
     final profile = Profile.normal().copyWith(
       selectedMap: selectedMap,
-      unfoldSet: {'G0', 'G1', 'G2'},
+      unfoldSet: unfolded,
     );
     _RecordingProxiesAction.tested.clear();
     container = ProviderContainer(
@@ -103,6 +105,32 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('search unfolds matches without editing the saved groups', (
+    tester,
+  ) async {
+    await pumpList(tester, unfolded: {'G2'});
+    final query = container.read(queryProvider(QueryTag.proxies).notifier);
+    expect(actionOf('G1', 'Expand'), findsOneWidget);
+    query.value = 'G1-21';
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProxyCard), findsOneWidget);
+    expect(find.text('1'), findsOneWidget);
+    await tester.tap(actionOf('G1', 'Collapse'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxyCard), findsNothing);
+    expect(container.read(unfoldSetProvider), {'G2'});
+
+    query.value = 'G1-22';
+    await tester.pumpAndSettle();
+    expect(find.byType(ProxyCard), findsOneWidget);
+    query.value = '';
+    await tester.pumpAndSettle();
+    expect(actionOf('G1', 'Expand'), findsOneWidget);
+    expect(actionOf('G2', 'Collapse'), findsOneWidget);
+    expect(container.read(unfoldSetProvider), {'G2'});
+  });
 
   testWidgets('scroll to selected lands the row under the pinned header', (
     tester,

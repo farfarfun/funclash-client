@@ -81,7 +81,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               ? context.appLocalizations.expandDashboard
               : context.appLocalizations.compactDashboard,
           onPressed: () => setState(() => _compact = !_compact),
-          icon: GlyphIcon(_compact ? AppGlyphs.chevronDown : AppGlyphs.chevronUp),
+          icon: GlyphIcon(
+            _compact ? AppGlyphs.chevronDown : AppGlyphs.chevronUp,
+          ),
         ),
       if (!isEdit)
         IconButton(
@@ -205,15 +207,21 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
               // SingleChildScrollView snaps a bounce back to its edge whenever a
               // card's refresh relays it out; a sliver viewport keeps the overscroll.
               child: CustomScrollView(
-                key: PageStorageKey(_compact && !isEdit ? 'summary' : 'dashboard'),
+                key: PageStorageKey(
+                  _compact && !isEdit ? 'summary' : 'dashboard',
+                ),
                 slivers: [
                   if (!isEdit)
                     SliverPadding(
-                      padding: padding.copyWith(bottom: spacing),
+                      padding: _compact
+                          ? padding
+                          : padding.copyWith(bottom: spacing),
                       sliver: SliverToBoxAdapter(
                         child: Center(
                           child: ConstrainedBox(
-                            constraints: BoxConstraints(maxWidth: dashboardMaxGridWidth),
+                            constraints: BoxConstraints(
+                              maxWidth: dashboardMaxGridWidth,
+                            ),
                             child: const _SessionOverview(),
                           ),
                         ),
@@ -221,50 +229,50 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                     ),
                   if (!_compact || isEdit)
                     SliverPadding(
-                    padding: padding.copyWith(top: isEdit ? padding.top : 0),
-                    sliver: SliverToBoxAdapter(
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: dashboardMaxGridWidth,
-                          ),
-                          child: LayoutBuilder(
-                            builder: (_, constraints) {
-                              final band = DashboardGridBand.of(
-                                constraints.maxWidth,
-                              );
-                              final columns = band.columns;
-                              final grid = SuperGrid(
-                                key: key,
-                                editing: isEdit,
-                                crossAxisCount: columns,
-                                crossAxisSpacing: spacing,
-                                mainAxisSpacing: spacing,
-                                onChanged: _saveDashboardWidgets,
-                                revealPadding: padding.copyWith(
-                                  left: 0,
-                                  right: 0,
-                                ),
-                                children: children,
-                              );
-                              return DashboardWidgetMetrics(
-                                unitHeight: dashboardUnitHeight(
+                      padding: padding.copyWith(top: isEdit ? padding.top : 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: dashboardMaxGridWidth,
+                            ),
+                            child: LayoutBuilder(
+                              builder: (_, constraints) {
+                                final band = DashboardGridBand.of(
                                   constraints.maxWidth,
-                                ),
-                                child: isEdit
-                                    ? BackLayerScope(
-                                        onBack: _handleExitEdit,
-                                        child: grid,
-                                      )
-                                    : grid,
-                              );
-                            },
+                                );
+                                final columns = band.columns;
+                                final grid = SuperGrid(
+                                  key: key,
+                                  editing: isEdit,
+                                  crossAxisCount: columns,
+                                  crossAxisSpacing: spacing,
+                                  mainAxisSpacing: spacing,
+                                  onChanged: _saveDashboardWidgets,
+                                  revealPadding: padding.copyWith(
+                                    left: 0,
+                                    right: 0,
+                                  ),
+                                  children: children,
+                                );
+                                return DashboardWidgetMetrics(
+                                  unitHeight: dashboardUnitHeight(
+                                    constraints.maxWidth,
+                                  ),
+                                  child: isEdit
+                                      ? BackLayerScope(
+                                          onBack: _handleExitEdit,
+                                          child: grid,
+                                        )
+                                      : grid,
+                                );
+                              },
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             );
@@ -282,37 +290,52 @@ class _SessionOverview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.appLocalizations;
     final profile = ref.watch(currentProfileProvider);
-    final canSelect = profile == null &&
+    final canSelect =
+        profile == null &&
         ref.watch(profilesProvider.select((items) => items.isNotEmpty));
     final groups = ref.watch(currentGroupsStateProvider).value;
-    final group = groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
+    final group =
+        groups.where((g) => g.name == profile?.currentGroupName).firstOrNull ??
         groups.firstOrNull;
-    final node = group == null ? null : ref.watch(selectedProxyNameProvider(group.name));
+    final node = group == null
+        ? null
+        : ref.watch(selectedProxyNameProvider(group.name));
     final running = ref.watch(isStartProvider);
     final suspended = running && ref.watch(suspendProvider);
-    final delay = node == null ? null : ref.watch(
-      delayProvider(proxyName: node, testUrl: group?.testUrl),
-    );
+    final delay = node == null
+        ? null
+        : ref.watch(delayProvider(proxyName: node, testUrl: group?.testUrl));
     final quota = profile?.subscriptionInfo;
     final notice = quota == null
         ? null
-        : ref.watch(subscriptionNotice((
-            expires: quota.expireDate,
-            usage: quota.usage,
-          ))).value;
+        : ref
+              .watch(
+                subscriptionNotice((
+                  expires: quota.expireDate,
+                  usage: quota.usage,
+                )),
+              )
+              .value;
     final profileLabel = switch (notice) {
       'expired' => l.subscriptionExpired,
+      _ when quota?.usage == 1 => l.quotaExhausted,
       'soon' => l.expiresSoon,
       'low' => l.quotaLow,
       _ => l.profile,
     };
     final pages = ref.watch(currentPageLabelProvider.notifier);
     void add() => showAddProfilePage();
+    final device = devices.active;
+    final hideIp = ref.watch(appSettingProvider.select((s) => s.hideIp));
     return ConnectionSummary(
-      device: devices.active?.local == false
-          ? '${l.remotePanel} · ${devices.active!.endpoint.address.authority}'
-          : l.hostLocal,
-      status: suspended ? l.suspended : running ? l.sessionRunning : l.sessionStopped,
+      device: device == null || device.local
+          ? l.hostLocal
+          : '${l.remotePanel} · ${hideIp ? '••••' : device.endpoint.address.authority}',
+      status: suspended
+          ? l.suspended
+          : running
+          ? l.sessionRunning
+          : l.sessionStopped,
       running: running && !suspended,
       action: running
           ? l.stop
@@ -327,7 +350,8 @@ class _SessionOverview extends ConsumerWidget {
       profileLabel: profileLabel,
       profile: profile?.realLabel,
       onProfile: pages.toProfiles,
-      group: delay != null && delay > 0 ? '${group?.name} · $delay ms' : group?.name,
+      group: group?.name,
+      delay: delay != null && delay > 0 ? '$delay ms' : null,
       node: node == null || node.isEmpty ? l.proxies : node,
       onNode: () => pages.toPage(PageLabel.proxies),
     );
@@ -352,8 +376,9 @@ class _AddDashboardWidgetModal extends StatelessWidget {
     return DeferredPointerHandler(
       child: SingleChildScrollView(
         controller: scrollController,
-        padding: const EdgeInsets.all(16)
-            .copyWith(top: context.contentTopPadding),
+        padding: const EdgeInsets.all(
+          16,
+        ).copyWith(top: context.contentTopPadding),
         child: Grid(
           crossAxisCount: 8,
           crossAxisSpacing: 16,

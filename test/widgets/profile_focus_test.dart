@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:funclash/common/common.dart';
 import 'package:funclash/common/theme.dart';
 import 'package:funclash/l10n/l10n.dart';
@@ -6,6 +8,7 @@ import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/profiles/profiles.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:funclash_controller/common/subscription_quota.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
@@ -29,14 +32,29 @@ Profile urlProfile(String label) =>
 class _RecordingProfilesAction extends ProfilesAction {
   final List<Profile> users;
   final deleted = <int>[];
+  final updates = <(String, Completer<bool>)>[];
 
   _RecordingProfilesAction(this.users);
+
+  @override
+  Future<bool> updateProfile(
+    Profile profile, {
+    bool showLoading = false,
+    bool apply = true,
+    Future<bool> Function(Map<String, dynamic> summary)? confirmChanges,
+    bool Function()? authorized,
+  }) {
+    final response = Completer<bool>();
+    updates.add((profile.label, response));
+    return response.future;
+  }
 
   @override
   Future<List<Profile>> providerUsers(Profile profile) async => users;
 
   @override
-  Future<void> deleteProfile(int id, {bool Function()? authorized}) async => deleted.add(id);
+  Future<void> deleteProfile(int id, {bool Function()? authorized}) async =>
+      deleted.add(id);
 }
 
 Future<ProviderContainer> pumpProfiles(
@@ -44,15 +62,19 @@ Future<ProviderContainer> pumpProfiles(
   required List<Profile> profiles,
   int? currentProfileId,
   ValueListenable<bool>? isActive,
+  Size size = const Size(900, 800),
+  double scale = 1,
+  String notice = 'normal',
   List<Override> overrides = const [],
 }) async {
-  tester.view.physicalSize = const Size(900, 800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
   final container = ProviderContainer(
     overrides: [
+      subscriptionNotice.overrideWith((_, _) async => notice),
       profilesProvider.overrideWith(() => TestProfiles(profiles)),
       currentProfileIdProvider.overrideWithBuild(
         (_, _) => currentProfileId ?? profiles.first.id,
@@ -62,7 +84,7 @@ Future<ProviderContainer> pumpProfiles(
   );
   addTearDown(container.dispose);
   globalState.container = container;
-  container.read(viewSizeProvider.notifier).value = const Size(900, 800);
+  container.read(viewSizeProvider.notifier).value = size;
 
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -75,9 +97,14 @@ Future<ProviderContainer> pumpProfiles(
         ],
         supportedLocales: AppLocalizations.delegate.supportedLocales,
         builder: (context, child) {
-          globalState.measure = Measure.of(context, 1);
-          globalState.theme = CommonTheme.of(context, 1);
-          return child!;
+          globalState.measure = Measure.of(context, scale);
+          globalState.theme = CommonTheme.of(context, scale);
+          return MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          );
         },
         home: isActive == null
             ? const ProfilesView()
@@ -205,6 +232,130 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'narrow cards keep the name, expiry and low quota at large text',
+    (tester) async {
+      final profile = urlProfile('Work subscription for remote office 1024')
+          .copyWith(
+            lastUpdateDate: DateTime.now().subtract(const Duration(minutes: 5)),
+            subscriptionInfo: const SubscriptionInfo(
+              download: 96,
+              total: 100,
+              expire: 4102444800,
+            ),
+          );
+      await pumpProfiles(
+        tester,
+        profiles: [profile],
+        size: const Size(320, 800),
+        scale: maxTextScale,
+        notice: 'low',
+      );
+      await tester.pumpAndSettle();
+
+      final expiry = profile.subscriptionInfo!.expireDate!.show;
+      expect(find.byTooltip(profile.label), findsOneWidget);
+      expect(find.text('1024'), findsOneWidget);
+      expect(find.text(currentAppLocalizations.quotaLow), findsOneWidget);
+      expect(find.text(expiry), findsOneWidget);
+      expect(find.text('5m ago'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(expiry)).dy,
+        greaterThan(tester.getBottomLeft(find.text('96B / 100B')).dy),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('an expired subscription without a quota still opens details', (
+    tester,
+  ) async {
+    final profile = urlProfile(
+      'Expired subscription',
+    ).copyWith(subscriptionInfo: const SubscriptionInfo(expire: 1234567890));
+    await pumpProfiles(tester, profiles: [profile], notice: 'expired');
+    await tester.pumpAndSettle();
+
+    final l = currentAppLocalizations;
+    expect(find.text(l.quotaUnknown), findsOneWidget);
+    expect(find.text(l.subscriptionExpired), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.tap(find.byTooltip(l.subscriptionInfo));
+    await tester.pumpAndSettle();
+
+    final details = find.byType(SubscriptionInfoDetailView);
+    expect(
+      find.descendant(of: details, matching: find.text(l.unknown)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: details,
+        matching: find.text(profile.subscriptionInfo!.expireDate!.show),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('0B'), findsNothing);
+  });
+
+  testWidgets('a spent quota replaces the low warning with a distinct label', (
+    tester,
+  ) async {
+    final profile = urlProfile('Work').copyWith(
+      subscriptionInfo: const SubscriptionInfo(download: 110, total: 100),
+    );
+    await pumpProfiles(tester, profiles: [profile], notice: 'low');
+    await tester.pumpAndSettle();
+
+    final l = currentAppLocalizations;
+    expect(find.text(l.quotaExhausted), findsOneWidget);
+    expect(find.text(l.quotaLow), findsNothing);
+    final bar = find.byType(LinearProgressIndicator);
+    final indicator = tester.widget<LinearProgressIndicator>(bar);
+    expect(indicator.value, 1);
+    expect(indicator.color, Theme.of(tester.element(bar)).colorScheme.error);
+  });
+
+  testWidgets(
+    'bulk refresh shows pending subscriptions and only retries failures',
+    (tester) async {
+      final action = _RecordingProfilesAction([]);
+      await pumpProfiles(
+        tester,
+        profiles: [
+          urlProfile('Work'),
+          Profile.normal(label: 'File'),
+          urlProfile('Home'),
+        ],
+        overrides: [profilesActionProvider.overrideWith(() => action)],
+      );
+      final l = currentAppLocalizations;
+      await tester.tap(find.byTooltip(l.update));
+      await tester.pump();
+      expect(find.text(l.refreshRemaining(2)), findsOneWidget);
+
+      action.updates.first.$2.complete(true);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(l.refreshRemaining(1)), findsOneWidget);
+
+      action.updates.last.$2.completeError(StateError('offline'));
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text(l.retry));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(action.updates.map((item) => item.$1), ['Work', 'Home', 'Home']);
+      expect(find.text(l.refreshRemaining(1)), findsOneWidget);
+
+      action.updates.last.$2.complete(true);
+      await tester.pumpAndSettle();
+      expect(find.text(l.refreshRemaining(1)), findsNothing);
+      expect(find.text(l.profiles), findsOneWidget);
+    },
+  );
 
   testWidgets('the usage icon opens the subscription dialog', (tester) async {
     await pumpProfiles(tester, profiles: [urlProfile('url')]);

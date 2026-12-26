@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
@@ -10,26 +9,12 @@ import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/state.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:funclash_controller/common/refresh_subscriptions.dart';
+import 'package:funclash_controller/widgets/profile_card_content.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'add.dart';
 import 'edit.dart';
-
-const _infoGap = 4.0;
-const _usageHeight = 4.0;
-
-double get _profileItemHeight {
-  final measure = globalState.measure;
-  return max(
-        SourceIcon.size,
-        measure.titleMediumHeight +
-            measure.bodySmallHeight +
-            _infoGap * 2 +
-            _usageHeight,
-      ) +
-      2 * listRowVerticalPadding;
-}
 
 class ProfilesView extends ConsumerStatefulWidget {
   const ProfilesView({super.key});
@@ -39,7 +24,6 @@ class ProfilesView extends ConsumerStatefulWidget {
 }
 
 class _ProfilesViewState extends ConsumerState<ProfilesView> {
-  Function? applyConfigDebounce;
   int? _remaining;
 
   Future<void> _updateProfiles(List<Profile> profiles) async {
@@ -99,11 +83,10 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
               IconButtonData(
                 glyph: AppGlyphs.sync,
                 isLoading: _remaining != null,
-                onPressed: _remaining == null ? () => _updateProfiles(profiles) : null,
-                tooltip: [
-                  context.appLocalizations.update,
-                  if (_remaining != null) '$_remaining',
-                ].join(' · '),
+                onPressed: _remaining == null
+                    ? () => _updateProfiles(profiles)
+                    : null,
+                tooltip: context.appLocalizations.update,
               ),
             IconButtonData(
               glyph: AppGlyphs.sort,
@@ -132,6 +115,17 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
         return CommonScaffold(
           isLoading: isLoading,
           title: appLocalizations.profiles,
+          titleWidget: (_remaining ?? 0) == 0
+              ? null
+              : Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    appLocalizations.refreshRemaining(_remaining!),
+                    style: context.textTheme.titleSmall,
+                    softWrap: true,
+                    maxLines: 2,
+                  ),
+                ),
           primaryAction: state.profiles.isEmpty
               ? null
               : IconButtonData(
@@ -165,6 +159,19 @@ class _ProfilesViewState extends ConsumerState<ProfilesView> {
       },
     );
   }
+}
+
+ProfileCardLabels _profileLabels(BuildContext context) {
+  final l = context.appLocalizations;
+  return (
+    used: l.quotaUsed,
+    expired: l.subscriptionExpired,
+    soon: l.expiresSoon,
+    low: l.quotaLow,
+    exhausted: l.quotaExhausted,
+    expiry: l.expireTime,
+    updated: l.lastUpdated,
+  );
 }
 
 class _ProfilesGrid extends ConsumerStatefulWidget {
@@ -223,6 +230,24 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     minItemWidth: profileItemMinWidth.ap,
   );
 
+  double _heightFor(double width) {
+    final columns = _columnsFor(width);
+    final cardWidth =
+        (width - _horizontalPadding * 2 - (columns - 1) * widget.spacing) /
+        columns;
+    return 2 * listRowVerticalPadding +
+        ProfileCardContent.heightFor(
+          width: cardWidth - 2 * SourceIcon.inset,
+          measure: globalState.measure.computeTextSize,
+          style: context.textTheme.bodySmall,
+          labels: _profileLabels(context),
+          ageSample: context.appLocalizations.minutesAgoShort(59),
+          hasSubscriptions: widget.profiles.any(
+            (p) => p.type == ProfileType.url,
+          ),
+        );
+  }
+
   void _revealSelected() {
     if (!mounted || !_controller.hasClients) {
       return;
@@ -235,7 +260,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
     }
     final position = _controller.position;
     final padding = _padding;
-    final height = _profileItemHeight;
+    final height = _heightFor(context.size!.width);
     final row = index ~/ _columnsFor(context.size!.width);
     final atTop = row * (height + widget.spacing);
     final atBottom =
@@ -264,7 +289,7 @@ class _ProfilesGridState extends ConsumerState<_ProfilesGrid> {
             crossAxisCount: _columnsFor(constraints.maxWidth),
             mainAxisSpacing: widget.spacing,
             crossAxisSpacing: widget.spacing,
-            mainAxisExtent: _profileItemHeight,
+            mainAxisExtent: _heightFor(constraints.maxWidth),
           ),
           itemCount: profiles.length,
           itemBuilder: (context, index) {
@@ -429,6 +454,12 @@ class ProfileItem extends ConsumerWidget {
     final isUpdating = ref.watch(isUpdatingProvider(profile.updatingKey));
     final subscriptionInfo = _subscriptionInfo;
     final usage = subscriptionInfo?.usage;
+    final hasDetails =
+        subscriptionInfo != null &&
+        (usage != null ||
+            subscriptionInfo.expireDate != null ||
+            subscriptionInfo.upload + subscriptionInfo.download > 0);
+    final l = context.appLocalizations;
     final selected = profile.id == groupValue;
     return ContextMenuRegion(
       menuItems: isUpdating ? null : _menuItems(context, ref),
@@ -443,119 +474,55 @@ class ProfileItem extends ConsumerWidget {
           },
           child: ListItem(
             key: Key(profile.id.toString()),
-            horizontalTitleGap: 12,
-            minTileHeight: _profileItemHeight,
-            minVerticalPadding: listRowVerticalPadding,
-            padding: const EdgeInsets.only(left: SourceIcon.inset, right: 16),
-            leading: SourceIcon(
-              kind: switch (profile.type) {
-                ProfileType.url => SourceKind.remote,
-                ProfileType.file => SourceKind.file,
-                ProfileType.custom => SourceKind.custom,
-              },
-              usage: usage,
-              tooltip: context.appLocalizations.subscriptionInfo,
-              onPressed: usage == null
-                  ? null
-                  : () => _handleShowSubscriptionInfo(context),
-            ),
-            trailing: profile.airportUrl.isEmpty
-                ? profile.type == ProfileType.url
-                    ? IconButton(
-                        tooltip: context.appLocalizations.sync,
-                        onPressed: isUpdating ? null : () => updateProfile(ref),
-                        icon: const GlyphIcon(AppGlyphs.sync),
-                      )
-                    : null
-                : IconButton(
-                    tooltip: context.appLocalizations.visitAirport,
-                    icon: const GlyphIcon(AppGlyphs.openExternal),
-                    onPressed: () => dialogs.openUrl(profile.airportUrl),
-                  ),
-            title: _ProfileCardTitle(
+            padding: const EdgeInsets.symmetric(horizontal: SourceIcon.inset),
+            title: ProfileCardContent(
               selected: selected,
-              label: profile.realLabel,
-              info: subscriptionInfo,
-              status: isUpdating || profile.lastUpdateDate != null
+              source: SourceIcon(
+                kind: switch (profile.type) {
+                  ProfileType.url => SourceKind.remote,
+                  ProfileType.file => SourceKind.file,
+                  ProfileType.custom => SourceKind.custom,
+                },
+                usage: usage,
+                tooltip: l.subscriptionInfo,
+                onPressed: hasDetails
+                    ? () => _handleShowSubscriptionInfo(context)
+                    : null,
+              ),
+              title: ChipTitle(
+                showSuffix: true,
+                title: profile.realLabel,
+                style: context.textTheme.titleMedium,
+              ),
+              action: switch (profile.type) {
+                _ when profile.airportUrl.isNotEmpty => IconButton(
+                  tooltip: l.visitAirport,
+                  icon: const GlyphIcon(AppGlyphs.openExternal),
+                  onPressed: () => dialogs.openUrl(profile.airportUrl),
+                ),
+                ProfileType.url => IconButton(
+                  tooltip: l.sync,
+                  onPressed: isUpdating ? null : () => updateProfile(ref),
+                  icon: const GlyphIcon(AppGlyphs.sync),
+                ),
+                _ => null,
+              },
+              updated: isUpdating || profile.lastUpdateDate != null
                   ? _buildUpdateStatus(context, isUpdating: isUpdating)
                   : null,
+              amount: switch (subscriptionInfo) {
+                final info? when info.total > 0 =>
+                  '${(info.upload + info.download).traffic.show} / ${info.total.traffic.show}',
+                _ when profile.type == ProfileType.url => l.quotaUnknown,
+                _ => null,
+              },
+              usage: usage,
+              expires: subscriptionInfo?.expireDate,
+              labels: _profileLabels(context),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _ProfileCardTitle extends StatelessWidget {
-  const _ProfileCardTitle({
-    required this.selected,
-    required this.label,
-    required this.info,
-    required this.status,
-  });
-
-  final bool selected;
-  final String label;
-  final SubscriptionInfo? info;
-  final Widget? status;
-
-  @override
-  Widget build(BuildContext context) {
-    final info = this.info;
-    final status = this.status;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: _infoGap,
-      children: [
-        Row(
-          spacing: 6,
-          children: [
-            if (selected)
-              GlyphIcon(AppGlyphs.checkCircle, size: 18, color: context.colorScheme.primary),
-            Expanded(
-              child: ChipTitle(
-                showSuffix: true,
-                title: label,
-                expire: info?.expireDate,
-                style: context.textTheme.titleMedium,
-              ),
-            ),
-          ],
-        ),
-        if (info != null && info.total > 0) ...[
-          Row(
-            spacing: 8,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                flex: 3,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '${(info.upload + info.download).traffic.show} / ${info.total.traffic.show}',
-                    style: context.textTheme.bodySmall?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-              ),
-              if (status != null)
-                Flexible(
-                  flex: 2,
-                  child: FittedBox(fit: BoxFit.scaleDown, child: status),
-                ),
-            ],
-          ),
-          LinearProgressIndicator(
-            minHeight: _usageHeight,
-            value: info.usage,
-            backgroundColor: context.colorScheme.primary.opacity15,
-          ),
-        ] else
-          ?status,
-      ],
     );
   }
 }

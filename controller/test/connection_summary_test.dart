@@ -24,13 +24,16 @@ void main() {
     expect(await container.read(notice.future), 'soon');
   });
 
-  testWidgets('session actions remain reachable at enlarged text sizes', (tester) async {
+  testWidgets('session actions remain reachable at enlarged text sizes', (
+    tester,
+  ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
     for (final width in [320.0, 800.0, 1280.0]) {
       tester.view.physicalSize = Size(width, 1024);
       final taps = <String>[];
+      final group = 'Automatic' * 20;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -48,7 +51,8 @@ void main() {
                 profileLabel: '配置',
                 profile: 'Profile' * 50,
                 onProfile: () => taps.add('profile'),
-                group: 'Automatic',
+                group: group,
+                delay: '1234 ms',
                 node: '東京' * 100,
                 onNode: () => taps.add('node'),
               ),
@@ -58,7 +62,14 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      for (final label in ['Добавить профиль', '配置', 'Automatic']) {
+      expect(find.byTooltip(group), findsOneWidget);
+      final latency = tester.getRect(find.text('1234 ms'));
+      expect(
+        latency.left,
+        greaterThan(tester.getTopRight(find.text(group)).dx),
+      );
+      expect(latency.right, lessThan(width));
+      for (final label in ['Добавить профиль', '配置', '1234 ms']) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
       }

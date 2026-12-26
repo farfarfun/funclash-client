@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../helpers/test_app.dart';
 
 void main() {
-  testWidgets('a narrow card separates both rates and charts their sum', (
+  testWidgets('a narrow card matches each rate to its own chart line', (
     tester,
   ) async {
     final container = ProviderContainer();
@@ -34,7 +34,18 @@ void main() {
     expect(find.text('2 MB/s'), findsOneWidget);
     expect(find.text('1 KB/s'), findsOneWidget);
     final chart = tester.widget<LineChart>(find.byType(LineChart));
-    expect(chart.values.last, 2098176);
+    expect(chart.values.last, 2097152);
+    expect(chart.secondary?.values.last, 1024);
+    final samples = tester.widgetList<LineSample>(find.byType(LineSample));
+    expect(samples.first.dashed, isFalse);
+    expect(samples.first.color, chart.color);
+    expect(samples.last.dashed, isTrue);
+    expect(samples.last.color, chart.secondary?.color);
+    expect(tester.widget<Text>(find.text('2 MB/s')).style?.color, chart.color);
+    expect(
+      tester.widget<Text>(find.text('1 KB/s')).style?.color,
+      chart.secondary?.color,
+    );
     expect(tester.takeException(), isNull);
   });
 }

@@ -3,13 +3,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _color = Color(0xFF3366FF);
+const _secondary = Color(0xFF995522);
 
 final _canvas = find.descendant(
   of: find.byType(LineChart),
   matching: find.byType(CustomPaint),
 );
 
-Widget _chart(List<double> values, {required int revision}) {
+Widget _chart(
+  List<double> values, {
+  required int revision,
+  List<double>? secondary,
+}) {
   return Center(
     child: SizedBox(
       width: 290,
@@ -20,6 +25,9 @@ Widget _chart(List<double> values, {required int revision}) {
         capacity: 30,
         minScale: 1,
         color: _color,
+        secondary: secondary == null
+            ? null
+            : (values: secondary, color: _secondary),
       ),
     ),
   );
@@ -59,6 +67,39 @@ void main() {
         ..path(style: PaintingStyle.fill)
         ..path(color: _color, style: PaintingStyle.stroke),
     );
+  });
+
+  testWidgets('a dashed second line shares the scale and repaint revision', (
+    tester,
+  ) async {
+    final down = List.filled(30, 10.0);
+    final up = List.filled(30, 20.0);
+    await tester.pumpWidget(_chart(down, revision: 30));
+    final top = _lineBounds(tester).top;
+    await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
+    final painter = tester.widget<CustomPaint>(_canvas).painter!;
+    expect(_lineBounds(tester).top, closeTo((70 + top) / 2, 0.01));
+    expect(
+      tester.renderObject(_canvas),
+      paints
+        ..path(color: _color, style: PaintingStyle.stroke)
+        ..something((method, arguments) {
+          if (method != #drawPath ||
+              (arguments[1] as Paint).color != _secondary) {
+            return false;
+          }
+          final dashes = arguments[0] as Path;
+          return dashes.computeMetrics().length > 1 &&
+              (dashes.getBounds().top - top).abs() < 0.01;
+        }),
+    );
+
+    await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
+    final unchanged = tester.widget<CustomPaint>(_canvas).painter!;
+    expect(unchanged.shouldRepaint(painter), isFalse);
+    await tester.pumpWidget(_chart(down, revision: 30));
+    expect(_lineBounds(tester).top, closeTo(top, 0.01));
+    expect(tester.hasRunningAnimations, isFalse);
   });
 
   testWidgets('a spike stays below the top', (tester) async {

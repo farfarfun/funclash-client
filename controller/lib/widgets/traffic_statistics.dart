@@ -1,4 +1,5 @@
 import 'package:funclash_controller/common/common.dart';
+import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/models/common.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +8,8 @@ import 'donut_chart.dart';
 typedef _Map = Map<String, dynamic>;
 
 List<int> trafficBounds(DateTime start, DateTime end) {
-  DateTime day(DateTime at, [int delta = 0]) => DateTime(at.year, at.month, at.day + delta);
+  DateTime day(DateTime at, [int delta = 0]) =>
+      DateTime(at.year, at.month, at.day + delta);
   final first = day(start);
   final stop = day(end, 1);
   final hourly = first == day(end);
@@ -45,8 +47,8 @@ class TrafficStatistics extends StatefulWidget {
     required this.padding,
   });
 
-  final Future<_Map> Function(_Map) read;
-  final Future<bool> Function(_Map) configure;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic>) read;
+  final Future<bool> Function(Map<String, dynamic>) configure;
   final EdgeInsets padding;
   final String? device;
   final DateTime Function()? now;
@@ -67,10 +69,13 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   _Map? _data;
   bool _error = false;
   bool _saving = false;
+  bool _saveFailed = false;
 
   String get _target {
     final l = context.appLocalizations;
-    return widget.device == null ? l.hostLocal : '${l.remote} · ${widget.device}';
+    return widget.device == null
+        ? l.hostLocal
+        : '${l.remote} · ${widget.device}';
   }
 
   @override
@@ -118,8 +123,11 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     if (_focus case final time?) {
       final old = _edges.indexOf(time);
       final next = edges.indexOf(time);
-      if (old < 0 || old + 1 >= _edges.length ||
-          next < 0 || next + 1 >= edges.length || _edges[old + 1] != edges[next + 1]) {
+      if (old < 0 ||
+          old + 1 >= _edges.length ||
+          next < 0 ||
+          next + 1 >= edges.length ||
+          _edges[old + 1] != edges[next + 1]) {
         _focus = null;
       }
     }
@@ -127,7 +135,11 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     return true;
   }
 
-  _Map get _query => {'bounds': _edges, 'dimension': _dimension, 'focus': _focus};
+  _Map get _query => {
+    'bounds': _edges,
+    'dimension': _dimension,
+    'focus': _focus,
+  };
 
   Future<void> _refresh({bool reset = false}) async {
     final revision = ++_revision;
@@ -137,6 +149,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       if (changed) _data = null;
       _loading = true;
       _error = false;
+      _saveFailed = false;
     });
     try {
       final result = await widget.read(_query);
@@ -156,9 +169,12 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     }
   }
 
+  bool get _current => !_loading && !_error && !_saveFailed;
+  bool get _ready => !_saving && _current;
+
   Future<void> _save({bool? details, int? days, bool clear = false}) async {
     final data = _data;
-    if (data == null || _saving || _loading || _error) return;
+    if (data == null || !_ready) return;
     if (days != null && days == data['days']) return;
     final l = context.appLocalizations;
     final damaged = data['settingsError'] == true;
@@ -167,18 +183,33 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(clear ? l.usageClear : details == false ? l.usageForget
-              : days != null ? l.usageRetention : l.usageDetails),
-          content: Text([
-            _target,
-            if (clear) l.usageClearScope,
-            if (!clear && damaged) l.usageSettingsDamaged,
-            if (shorten) '${data['days']} → $days · ${l.usageShorten}',
-            if (details == false) l.usageTotalsKept,
-          ].join('\n\n')),
+          title: Text(
+            clear
+                ? l.usageClear
+                : details == false
+                ? l.usageForget
+                : days != null
+                ? l.usageRetention
+                : l.usageDetails,
+          ),
+          content: Text(
+            [
+              _target,
+              if (clear) l.usageClearScope,
+              if (!clear && damaged) l.usageSettingsDamaged,
+              if (shorten) '${data['days']} → $days · ${l.usageShorten}',
+              if (details == false) l.usageTotalsKept,
+            ].join('\n\n'),
+          ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.confirm)),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.confirm),
+            ),
           ],
         ),
       );
@@ -187,17 +218,19 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     setState(() => _saving = true);
     try {
       final ok = await _configure(data, {
-        if (days != null) 'days': days,
-        if (details != null) 'details': details,
+        'days': ?days,
+        'details': ?details,
         if (clear) 'clear': true,
       });
       if (!mounted) return;
       await _refresh(reset: !ok || clear || details == false || days != null);
       if (!ok && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.usageSettingsChanged)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.usageSettingsChanged)));
       }
     } catch (_) {
-      if (mounted) setState(() => _error = true);
+      if (mounted) setState(() => _saveFailed = true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -213,7 +246,8 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       return widget.configure({'expected': expected, ...changes});
     }
     final current = await widget.read(_query);
-    if (!mounted || current['settingsPatch'] == true ||
+    if (!mounted ||
+        current['settingsPatch'] == true ||
         expected.entries.any((e) => current[e.key] != e.value)) {
       return false;
     }
@@ -223,7 +257,9 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   String _time(DateTime at) {
     const hour = Duration(hours: 1);
     return trafficTimeLabel(
-      MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at)),
+      MaterialLocalizations.of(
+        context,
+      ).formatTimeOfDay(TimeOfDay.fromDateTime(at)),
       at.timeZoneOffset,
       before: at.subtract(hour).timeZoneOffset,
       after: at.add(hour).timeZoneOffset,
@@ -238,10 +274,13 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   }
 
   Widget _trend(List<dynamic> rows) {
-    final peak = rows.fold<int>(0, (max, item) => item['total'] > max ? item['total'] as int : max);
+    final peak = rows.fold<int>(
+      0,
+      (max, item) => item['total'] > max ? item['total'] as int : max,
+    );
     final colors = context.colorScheme;
     return SizedBox(
-      height: 128,
+      height: 108 + MediaQuery.textScalerOf(context).scale(20),
       child: ListView.separated(
         controller: _trendScroll,
         scrollDirection: Axis.horizontal,
@@ -258,40 +297,60 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
             if (row['damaged'] == true) l.usageDamaged,
           ].join(' · ');
           final selected = time == _focus;
+          void select() {
+            _focus = selected ? null : time;
+            _refresh();
+          }
+
           return Semantics(
+            button: true,
             selected: selected,
+            excludeSemantics: true,
             label: '$label · $value',
+            onTap: select,
             child: Tooltip(
               message: '$label · $value',
               child: InkWell(
                 customBorder: AppShape.sm,
-                onTap: () {
-                  _focus = selected ? null : time;
-                  _refresh();
-                },
-                child: SizedBox(
-                  width: label.contains('UTC') ? 128 : 52,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Container(
-                            width: 24,
-                            height: peak == 0 ? 2 : 2 + 86 * total / peak,
-                            decoration: ShapeDecoration(
-                              shape: AppShape.xs,
-                              color: row['damaged'] == true ? colors.error
-                                  : selected ? colors.tertiary : total == 0
-                                  ? colors.outlineVariant : colors.primary,
-                            ),
+                onTap: select,
+                child: Container(
+                  constraints: const BoxConstraints(minWidth: 52),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  decoration: selected
+                      ? ShapeDecoration(
+                          shape: AppShape.sm.copyWith(
+                            side: BorderSide(color: colors.primary, width: 2),
                           ),
+                          color: colors.primaryContainer,
+                        )
+                      : null,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 6,
+                    children: [
+                      Container(
+                        width: 24,
+                        height: peak == 0 ? 2 : 2 + 86 * total / peak,
+                        decoration: ShapeDecoration(
+                          shape: AppShape.xs,
+                          color: row['damaged'] == true
+                              ? colors.error
+                              : total == 0
+                              ? colors.outline
+                              : colors.primary,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      FittedBox(fit: BoxFit.scaleDown, child: Text(
+                      Text(
                         row['recorded'] == false ? '$label —' : label,
-                      )),
+                        style: context.textTheme.labelMedium?.copyWith(
+                          color: selected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -303,125 +362,287 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     );
   }
 
-  List<Widget> _snapshot(_Map data) {
+  String _date(int time) => MaterialLocalizations.of(
+    context,
+  ).formatShortDate(DateTime.fromMillisecondsSinceEpoch(time * 1000));
+
+  String _percent(int bytes, int total) =>
+      total == 0 ? '—' : '${(100 * bytes / total).toStringAsFixed(1)}%';
+
+  Widget _overview(_Map data, bool recorded) {
     final l = context.appLocalizations;
     final colors = context.colorScheme;
+    final text = context.textTheme;
     final up = data['up'] as int;
     final down = data['down'] as int;
     final direct = data['direct'] as int;
     final proxy = data['proxy'] as int;
     final total = up + down;
+    final first = _date(_edges.first);
+    final last = _date(_edges.last - 1);
+    final range = switch (_focus) {
+      final time? => first == last ? '$first · ${_label(time)}' : _label(time),
+      null => first == last ? first : '$first – $last',
+    };
+    final visible = _current && recorded;
+    Widget legend(String label, int bytes, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: [
+        DecoratedBox(
+          decoration: ShapeDecoration(shape: AppShape.full, color: color),
+          child: const SizedBox.square(dimension: 10),
+        ),
+        Flexible(
+          child: Text(
+            visible
+                ? '$label  ${bytes.traffic.show} · ${_percent(bytes, total)}'
+                : '$label  —',
+          ),
+        ),
+      ],
+    );
+    return Material(
+      shape: AppShape.xl,
+      color: colors.surfaceContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Text('${l.totalTraffic} · $range', style: text.titleSmall),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                visible ? total.traffic.show : '—',
+                style: text.headlineLarge?.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            if (_loading)
+              const SizedBox(
+                height: 20,
+                child: Center(child: LinearProgressIndicator()),
+              )
+            else if (_error)
+              TextButton(
+                onPressed: _refresh,
+                child: Text('${l.serviceFailed} · ${l.retry}'),
+              )
+            else if (!recorded)
+              Semantics(liveRegion: true, child: Text(l.usageNoRecord))
+            else
+              Wrap(
+                spacing: 20,
+                runSpacing: 4,
+                children: [
+                  for (final (icon, label, bytes) in [
+                    (AppGlyphs.arrowUp, l.upload, up),
+                    (AppGlyphs.arrowDown, l.download, down),
+                  ])
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 4,
+                      children: [
+                        GlyphIcon(
+                          icon,
+                          size: 16,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        Flexible(
+                          child: Text(
+                            visible
+                                ? '$label  ${bytes.traffic.show}'
+                                : '$label  —',
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            const Divider(height: 12),
+            Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox.square(
+                  dimension: 64,
+                  child: DonutChart(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : commonDuration,
+                    data: [
+                      DonutChartData(
+                        value: visible ? proxy.toDouble() : 0,
+                        color: colors.primary,
+                      ),
+                      DonutChartData(
+                        value: visible ? direct.toDouble() : 0,
+                        color: colors.tertiary,
+                      ),
+                    ],
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    legend(l.usageProxy, proxy, colors.primary),
+                    legend(l.direct, direct, colors.tertiary),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _rank(String name, int bytes, int total) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 6,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 8,
+          children: [
+            Text(name, style: context.textTheme.titleSmall),
+            Text('${bytes.traffic.show} · ${_percent(bytes, total)}'),
+          ],
+        ),
+        ExcludeSemantics(
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : (bytes / total).clamp(0.0, 1.0),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> _snapshot(_Map data) {
+    final l = context.appLocalizations;
+    final colors = context.colorScheme;
+    final heading = context.textTheme.titleMedium;
+    final note = context.textTheme.bodySmall?.copyWith(
+      color: colors.onSurfaceVariant,
+    );
+    final total = (data['up'] as int) + (data['down'] as int);
     final days = data['days'] as int;
     final rows = data['rows'] as List<dynamic>;
-    final selected = rows.where((row) => _focus == null || row['time'] == _focus);
+    final selected = rows.where(
+      (row) => _focus == null || row['time'] == _focus,
+    );
     final recorded = selected.any((row) => row['recorded'] != false);
-    final ready = !_loading && !_error;
     final first = data['first'] as int?;
     final last = data['last'] as int?;
-    String stamp(int time) {
-      final at = DateTime.fromMillisecondsSinceEpoch(time * 1000);
-      final material = MaterialLocalizations.of(context);
-      return '${material.formatShortDate(at)} ${_time(at)}';
-    }
-    String percent(int bytes) => total == 0 ? '—' : '${(100 * bytes / total).toStringAsFixed(1)}%';
-    Widget rank(String name, int bytes) => ListTile(
-      title: Text(name),
-      subtitle: Text('${bytes.traffic.show} · ${percent(bytes)}'),
-    );
-    final dimensions = {'app': l.app, 'domain': l.domain, 'node': l.proxies, 'group': l.proxyGroup};
+    String stamp(int time) =>
+        '${_date(time)} ${_time(DateTime.fromMillisecondsSinceEpoch(time * 1000))}';
+    final dimensions = {
+      'app': l.app,
+      'domain': l.domain,
+      'node': l.proxies,
+      'group': l.proxyGroup,
+    };
     return [
       if (data['settingsError'] == true)
         Text(l.usageSettingsDamaged, style: TextStyle(color: colors.error))
       else if (data['storageError'] == true)
         Text(l.usageStorageError, style: TextStyle(color: colors.error)),
-      Text(l.trafficHistoryNote),
       if (rows.any((row) => row['damaged'] == true))
         Text(l.usageDamaged, style: TextStyle(color: colors.error)),
-      if (first != null && last != null)
-        Text('${l.usageSamples} · ${stamp(first)} – ${stamp(last)}'),
-      _trend(rows),
-      if (_focus case final time?)
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: InputChip(label: Text('${l.selected} · ${_label(time)}'), onDeleted: () {
-            _focus = null;
-            _refresh();
-          }),
-        ),
-      if (_focus == null) Text(l.usageWholeRange),
-      const SizedBox(height: 12),
-      if (_loading)
-        const LinearProgressIndicator()
-      else if (_error)
-        TextButton(onPressed: _refresh, child: Text('${l.serviceFailed} · ${l.retry}'))
-      else if (!recorded) ...[
-        Text('${l.totalTraffic} · —'),
-        Semantics(liveRegion: true, child: Text(l.usageNoRecord)),
-      ] else
-        Row(
+      const SizedBox(height: 8),
+      _overview(data, recorded),
+      const SizedBox(height: 16),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
         children: [
-          SizedBox.square(
-            dimension: 92,
-            child: DonutChart(
-              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : commonDuration,
-              data: [
-                DonutChartData(value: proxy.toDouble(), color: colors.primary),
-                DonutChartData(value: direct.toDouble(), color: colors.tertiary),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text([
-                '${l.totalTraffic} · ${total.traffic.show}',
-                '${l.upload} · ${up.traffic.show}',
-                '${l.download} · ${down.traffic.show}',
-                '${l.usageProxy} · ${proxy.traffic.show} · ${percent(proxy)}',
-                '${l.direct} · ${direct.traffic.show} · ${percent(direct)}',
-              ].join('\n')),
-            ),
-          ),
+          Text(l.usageTrend, style: heading),
+          if (_focus case final time?)
+            InputChip(
+              label: Text('${l.selected} · ${_label(time)}'),
+              onDeleted: () {
+                _focus = null;
+                _refresh();
+              },
+            )
+          else
+            Text(l.usageWholeRange, style: note),
         ],
       ),
+      Text(l.trafficHistoryNote, style: note),
+      _trend(rows),
+      if (first != null && last != null)
+        Text(
+          '${l.usageSamples} · ${stamp(first)} – ${stamp(last)}',
+          style: note,
+        ),
       const Divider(height: 32),
-      Text(l.usageRanking, style: context.textTheme.titleMedium),
-      if (data['details'] == true) Text(l.usageApproximate),
-      Wrap(spacing: 8, children: [
-        for (final entry in dimensions.entries)
-          ChoiceChip(
-            label: Text(entry.value),
-            selected: _dimension == entry.key,
-            onSelected: (_) {
-              _dimension = entry.key;
-              _refresh();
-            },
+      Text(l.usageRanking, style: heading),
+      if (data['details'] == true) ...[
+        Text(l.usageApproximate, style: note),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final entry in dimensions.entries)
+              ChoiceChip(
+                label: Text(entry.value),
+                selected: _dimension == entry.key,
+                onSelected: (_) {
+                  _dimension = entry.key;
+                  _refresh();
+                },
+              ),
+          ],
+        ),
+        if (_current && recorded) ...[
+          if (data['captured'] != true) Text(l.usageMissing),
+          for (final row in data['leaders'] as List)
+            _rank(row['name'] as String, row['bytes'] as int, total),
+          if (data['other'] case final int value when value > 0)
+            _rank(l.other, value, total),
+          if (data['unknown'] case final int value when value > 0)
+            _rank(l.usageUnassigned, value, total),
+        ],
+      ] else
+        Text(l.usageDisabled, style: note),
+      const Divider(height: 32),
+      Text(l.usageRecording, style: heading),
+      if (_saving)
+        Semantics(liveRegion: true, child: Text(l.usageSaving))
+      else if (_saveFailed)
+        Semantics(
+          liveRegion: true,
+          child: TextButton(
+            onPressed: _refresh,
+            child: Text(
+              '${l.usageSaveFailed} · ${l.update}',
+              style: TextStyle(color: colors.error),
+            ),
           ),
-      ]),
-      if (ready && recorded) ...[
-        if (data['details'] == false)
-          Text(l.usageDisabled)
-        else if (data['captured'] != true)
-          Text(l.usageMissing),
-        for (final row in data['leaders'] as List)
-          rank(row['name'] as String, row['bytes'] as int),
-        if (data['other'] case final int value when value > 0) rank(l.other, value),
-        if (data['unknown'] case final int value when value > 0) rank(l.usageUnassigned, value),
-      ],
-      const Divider(),
+        ),
       if (data['settingsError'] == true)
         TextButton(
-          onPressed: ready ? () => _save(details: false) : null,
+          onPressed: _ready ? () => _save(details: false) : null,
           child: Text(l.usageSettingsRecover),
         ),
       SwitchListTile(
+        contentPadding: EdgeInsets.zero,
         title: Text(l.usageDetails),
         subtitle: Text(_target),
         value: data['details'] == true,
-        onChanged: ready ? (v) => _save(details: v) : null,
+        onChanged: _ready ? (v) => _save(details: v) : null,
       ),
       ListTile(
+        contentPadding: EdgeInsets.zero,
         title: Text(l.usageRetention),
         subtitle: Text(l.usageExtraHours),
         trailing: DropdownButton<int>(
@@ -430,10 +651,19 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
             for (final d in {1, 7, 14, 31, days})
               DropdownMenuItem(value: d, child: Text('$d')),
           ],
-          onChanged: ready ? (v) => _save(days: v) : null,
+          onChanged: _ready ? (v) => _save(days: v) : null,
         ),
       ),
-      TextButton(onPressed: ready ? () => _save(clear: true) : null, child: Text(l.clearData)),
+      const Divider(),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: _ready ? () => _save(clear: true) : null,
+          style: TextButton.styleFrom(foregroundColor: colors.error),
+          icon: const GlyphIcon(AppGlyphs.delete),
+          label: Text(l.clearData),
+        ),
+      ),
     ];
   }
 
@@ -449,28 +679,44 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
           child: ListView(
             padding: widget.padding.copyWith(top: 0),
             children: [
-            Text(_target, style: context.textTheme.titleSmall),
-            Wrap(spacing: 8, children: [
-              for (var i = 0; i < labels.length; i++)
-                ChoiceChip(
-                  label: Text(labels[i]),
-                  selected: _range == i,
-                  onSelected: (_) {
-                    if (i == 3) {
-                      _choose();
-                    } else {
-                      _preset(i);
-                    }
-                  },
-                ),
-              TextButton(onPressed: _refresh, child: Text(l.update)),
-            ]),
-            if (_data case final data?)
-              ..._snapshot(data)
-            else if (_error)
-              TextButton(onPressed: _refresh, child: Text('${l.serviceFailed} · ${l.retry}'))
-            else
-              const LinearProgressIndicator(),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(_target, style: context.textTheme.titleSmall),
+                  TextButton.icon(
+                    onPressed: _refresh,
+                    icon: const GlyphIcon(AppGlyphs.refresh, size: 18),
+                    label: Text(l.update),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (var i = 0; i < labels.length; i++)
+                    ChoiceChip(
+                      label: Text(labels[i]),
+                      selected: _range == i,
+                      onSelected: (_) {
+                        if (i == 3) {
+                          _choose();
+                        } else {
+                          _preset(i);
+                        }
+                      },
+                    ),
+                ],
+              ),
+              if (_data case final data?)
+                ..._snapshot(data)
+              else if (_error)
+                TextButton(
+                  onPressed: _refresh,
+                  child: Text('${l.serviceFailed} · ${l.retry}'),
+                )
+              else
+                const LinearProgressIndicator(),
             ],
           ),
         ),

@@ -51,7 +51,8 @@ class _NetworkDetectionState extends ConsumerState<NetworkDetection>
       height: DashboardWidgetMetrics.heightOf(context, 1),
       child: CommonCard(
         radius: DashboardWidgetMetrics.radiusOf(context),
-        onPressed: failed ? () => _probe.retry(routedOutbound) : () {},
+        inert: !failed,
+        onPressed: failed ? () => _probe.retry(routedOutbound) : null,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
