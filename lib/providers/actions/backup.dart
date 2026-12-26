@@ -290,29 +290,38 @@ class BackupAction extends _$BackupAction {
         authentication: ref.read(networkSettingProvider).authentication,
       ),
       davProps: ref.read(davSettingProvider),
+      // A desktop backup carries no package lists; the apps picked here stay.
+      vpnProps: config.vpnProps.accessControlProps.hasPackages
+          ? config.vpnProps
+          : config.vpnProps.copyWith(
+              accessControlProps: ref.read(vpnSettingProvider).accessControlProps,
+            ),
     );
-    if (restoredConfig != null) {
-      await database.saveSettings(restoredConfig, validateOnly: true);
-    }
     final isOverride =
         ref.read(appSettingProvider).restoreStrategy ==
         RestoreStrategy.override;
     final previousProviders = await database.clashProvidersDao.query().get();
-    await database.restore(
-      data.profiles,
-      data.scripts,
-      data.rules,
-      data.disabledRules,
-      data.proxyGroups,
-      clashProviders: data.clashProviders,
-      customProxies: data.customProxies,
-      proxyDialers: data.proxyDialers,
-      iconSets: option == RestoreOption.all ? data.iconSets : null,
-      isOverride: isOverride,
-      expectedRevision: expectedRevision,
-      staging: stagingDirPath,
-      beforeWrite: checkUnchanged,
-    );
+    final int? restored;
+    try {
+      restored = await database.restore(
+        data.profiles,
+        data.scripts,
+        data.rules,
+        data.disabledRules,
+        data.proxyGroups,
+        clashProviders: data.clashProviders,
+        customProxies: data.customProxies,
+        proxyDialers: data.proxyDialers,
+        iconSets: option == RestoreOption.all ? data.iconSets : null,
+        isOverride: isOverride,
+        expectedRevision: expectedRevision,
+        staging: stagingDirPath,
+        beforeWrite: checkUnchanged,
+        settings: restoredConfig,
+      );
+    } on Exception {
+      throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+    }
     ref.read(profilesActionProvider.notifier).clearRollbackHistory();
     await _clearReplacedProviderCaches(previousProviders);
     await _clearOutdatedCompiledRuleSets(data.clashProviders);
@@ -321,19 +330,7 @@ class BackupAction extends _$BackupAction {
       if (ref.mounted) ref.read(currentProfileIdProvider.notifier).value = active;
       return;
     }
-    // A desktop backup carries no package lists; the apps picked here stay.
-    final accessControlProps = restoredConfig.vpnProps.accessControlProps.hasPackages
-        ? restoredConfig.vpnProps.accessControlProps
-        : ref.read(vpnSettingProvider).accessControlProps;
-    final restored = await database.resumeSubscriptions(
-      restoredConfig.currentProfileId, reset: true,
-    );
-    final saved = restoredConfig.copyWith(
-      currentProfileId: restored,
-      vpnProps: restoredConfig.vpnProps.copyWith(accessControlProps: accessControlProps),
-    );
-    await database.saveSettings(saved);
-    writeConfig(ref.read, saved);
+    writeConfig(ref.read, restoredConfig.copyWith(currentProfileId: restored));
   }
 
   Future<void> _clearReplacedProviderCaches(

@@ -542,13 +542,15 @@ class _AutoUpdateIntervalField extends StatelessWidget {
           if (value == null || value.isEmpty) {
             return appLocalizations.profileAutoUpdateIntervalNullValidationDesc;
           }
-          try {
-            int.parse(value);
-          } catch (_) {
-            return appLocalizations
-                .profileAutoUpdateIntervalInvalidValidationDesc;
-          }
-          return null;
+          final minutes = int.tryParse(value) ?? 0;
+          const max = TextInputLimits.maxIntervalMinutes;
+          return minutes > 0 && minutes <= max
+              ? null
+              : appLocalizations.numberRangeTip(
+                  appLocalizations.autoUpdateInterval,
+                  '1',
+                  '$max',
+                );
         },
       ),
     );

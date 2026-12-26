@@ -22,10 +22,24 @@ List<int> trafficBounds(DateTime start, DateTime end) {
   return [...result, stop.millisecondsSinceEpoch ~/ 1000];
 }
 
+String trafficTimeLabel(
+  String label,
+  Duration offset, {
+  required Duration before,
+  required Duration after,
+}) {
+  if (before <= offset && offset <= after) return label;
+  final minutes = offset.inMinutes.abs();
+  final hour = (minutes ~/ 60).toString().padLeft(2, '0');
+  final minute = (minutes % 60).toString().padLeft(2, '0');
+  return '$label UTC${offset.isNegative ? '-' : '+'}$hour:$minute';
+}
+
 class TrafficStatistics extends StatefulWidget {
   const TrafficStatistics({
     super.key,
     this.device,
+    this.now,
     required this.read,
     required this.configure,
     required this.padding,
@@ -35,6 +49,7 @@ class TrafficStatistics extends StatefulWidget {
   final Future<bool> Function(_Map) configure;
   final EdgeInsets padding;
   final String? device;
+  final DateTime Function()? now;
 
   @override
   State<TrafficStatistics> createState() => _TrafficStatisticsState();
@@ -48,7 +63,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   int _range = 0;
   int? _focus;
   String _dimension = 'app';
-  late List<int> _edges;
+  List<int> _edges = const [];
   _Map? _data;
   bool _error = false;
   bool _saving = false;
@@ -71,20 +86,13 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
   }
 
   void _preset(int index) {
-    final now = DateTime.now();
-    final first = switch (index) {
-      1 => DateTime(now.year, now.month, now.day - 6),
-      2 => DateTime(now.year, now.month),
-      _ => now,
-    };
     _range = index;
-    _edges = trafficBounds(first, now);
     _focus = null;
     _refresh(reset: true);
   }
 
   Future<void> _choose() async {
-    final now = DateTime.now();
+    final now = widget.now?.call() ?? DateTime.now();
     final dates = await showDateRangePicker(
       context: context,
       firstDate: DateTime(now.year, now.month, now.day - 30),
@@ -97,20 +105,41 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     await _refresh(reset: true);
   }
 
+  bool _updateRange() {
+    if (_range == 3) return false;
+    final now = widget.now?.call() ?? DateTime.now();
+    final first = switch (_range) {
+      1 => DateTime(now.year, now.month, now.day - 6),
+      2 => DateTime(now.year, now.month),
+      _ => now,
+    };
+    final edges = trafficBounds(first, now);
+    if (intListEquality.equals(edges, _edges)) return false;
+    if (_focus case final time?) {
+      final old = _edges.indexOf(time);
+      final next = edges.indexOf(time);
+      if (old < 0 || old + 1 >= _edges.length ||
+          next < 0 || next + 1 >= edges.length || _edges[old + 1] != edges[next + 1]) {
+        _focus = null;
+      }
+    }
+    _edges = edges;
+    return true;
+  }
+
+  _Map get _query => {'bounds': _edges, 'dimension': _dimension, 'focus': _focus};
+
   Future<void> _refresh({bool reset = false}) async {
     final revision = ++_revision;
-    if (reset && _trendScroll.hasClients) _trendScroll.jumpTo(0);
+    final changed = _updateRange() || reset;
+    if (changed && _trendScroll.hasClients) _trendScroll.jumpTo(0);
     setState(() {
-      if (reset) _data = null;
+      if (changed) _data = null;
       _loading = true;
       _error = false;
     });
     try {
-      final result = await widget.read({
-        'bounds': _edges,
-        'dimension': _dimension,
-        'focus': _focus,
-      });
+      final result = await widget.read(_query);
       if (mounted && revision == _revision) {
         setState(() {
           _loading = false;
@@ -129,18 +158,23 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
 
   Future<void> _save({bool? details, int? days, bool clear = false}) async {
     final data = _data;
-    if (data == null || _saving) return;
+    if (data == null || _saving || _loading || _error) return;
+    if (days != null && days == data['days']) return;
     final l = context.appLocalizations;
-    if (clear || details == false || (days != null && days < (data['days'] as int))) {
+    final damaged = data['settingsError'] == true;
+    final shorten = days != null && days < (data['days'] as int);
+    if (clear || details == false || shorten || damaged) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(clear ? l.usageClear : details == false ? l.usageForget : l.usageRetention),
+          title: Text(clear ? l.usageClear : details == false ? l.usageForget
+              : days != null ? l.usageRetention : l.usageDetails),
           content: Text([
             _target,
-            if (clear) l.usageClearScope
-            else if (days != null) '${data['days']} → $days · ${l.usageShorten}'
-            else l.usageTotalsKept,
+            if (clear) l.usageClearScope,
+            if (!clear && damaged) l.usageSettingsDamaged,
+            if (shorten) '${data['days']} → $days · ${l.usageShorten}',
+            if (details == false) l.usageTotalsKept,
           ].join('\n\n')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
@@ -152,13 +186,16 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     }
     setState(() => _saving = true);
     try {
-      final ok = await widget.configure({
-        'days': days ?? data['days'],
-        'details': details ?? data['details'],
-        'clear': clear,
+      final ok = await _configure(data, {
+        if (days != null) 'days': days,
+        if (details != null) 'details': details,
+        if (clear) 'clear': true,
       });
-      if (!ok) throw StateError('traffic settings');
-      if (mounted) await _refresh(reset: clear || details == false || days != null);
+      if (!mounted) return;
+      await _refresh(reset: !ok || clear || details == false || days != null);
+      if (!ok && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l.usageSettingsChanged)));
+      }
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -166,12 +203,38 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     }
   }
 
+  Future<bool> _configure(_Map data, _Map changes) async {
+    final expected = {
+      'days': data['days'],
+      'details': data['details'],
+      if (data['settingsError'] == true) 'settingsError': true,
+    };
+    if (data['settingsPatch'] == true) {
+      return widget.configure({'expected': expected, ...changes});
+    }
+    final current = await widget.read(_query);
+    if (!mounted || current['settingsPatch'] == true ||
+        expected.entries.any((e) => current[e.key] != e.value)) {
+      return false;
+    }
+    return widget.configure({...expected, 'clear': false, ...changes});
+  }
+
+  String _time(DateTime at) {
+    const hour = Duration(hours: 1);
+    return trafficTimeLabel(
+      MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at)),
+      at.timeZoneOffset,
+      before: at.subtract(hour).timeZoneOffset,
+      after: at.add(hour).timeZoneOffset,
+    );
+  }
+
   String _label(int time) {
     final at = DateTime.fromMillisecondsSinceEpoch(time * 1000);
-    final material = MaterialLocalizations.of(context);
     return _edges[1] - _edges[0] <= 3600
-        ? material.formatTimeOfDay(TimeOfDay.fromDateTime(at))
-        : material.formatShortDate(at);
+        ? _time(at)
+        : MaterialLocalizations.of(context).formatShortDate(at);
   }
 
   Widget _trend(List<dynamic> rows) {
@@ -207,7 +270,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
                   _refresh();
                 },
                 child: SizedBox(
-                  width: 52,
+                  width: label.contains('UTC') ? 128 : 52,
                   child: Column(
                     children: [
                       Expanded(
@@ -258,7 +321,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     String stamp(int time) {
       final at = DateTime.fromMillisecondsSinceEpoch(time * 1000);
       final material = MaterialLocalizations.of(context);
-      return '${material.formatShortDate(at)} ${material.formatTimeOfDay(TimeOfDay.fromDateTime(at))}';
+      return '${material.formatShortDate(at)} ${_time(at)}';
     }
     String percent(int bytes) => total == 0 ? '—' : '${(100 * bytes / total).toStringAsFixed(1)}%';
     Widget rank(String name, int bytes) => ListTile(
@@ -267,7 +330,9 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     );
     final dimensions = {'app': l.app, 'domain': l.domain, 'node': l.proxies, 'group': l.proxyGroup};
     return [
-      if (data['storageError'] == true)
+      if (data['settingsError'] == true)
+        Text(l.usageSettingsDamaged, style: TextStyle(color: colors.error))
+      else if (data['storageError'] == true)
         Text(l.usageStorageError, style: TextStyle(color: colors.error)),
       Text(l.trafficHistoryNote),
       if (rows.any((row) => row['damaged'] == true))
@@ -345,11 +410,16 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
         if (data['unknown'] case final int value when value > 0) rank(l.usageUnassigned, value),
       ],
       const Divider(),
+      if (data['settingsError'] == true)
+        TextButton(
+          onPressed: ready ? () => _save(details: false) : null,
+          child: Text(l.usageSettingsRecover),
+        ),
       SwitchListTile(
         title: Text(l.usageDetails),
         subtitle: Text(_target),
         value: data['details'] == true,
-        onChanged: (v) => _save(details: v),
+        onChanged: ready ? (v) => _save(details: v) : null,
       ),
       ListTile(
         title: Text(l.usageRetention),
@@ -360,10 +430,10 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
             for (final d in {1, 7, 14, 31, days})
               DropdownMenuItem(value: d, child: Text('$d')),
           ],
-          onChanged: (v) => _save(days: v),
+          onChanged: ready ? (v) => _save(days: v) : null,
         ),
       ),
-      TextButton(onPressed: () => _save(clear: true), child: Text(l.clearData)),
+      TextButton(onPressed: ready ? () => _save(clear: true) : null, child: Text(l.clearData)),
     ];
   }
 

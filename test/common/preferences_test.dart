@@ -130,7 +130,7 @@ void main() {
     );
   });
 
-  test('clearPreferences empties every stored key', () async {
+  test('clearPreferences removes the saved version and config', () async {
     await preferences.setVersion(9);
     await preferences.saveConfig(const Config(themeProps: defaultThemeProps));
 

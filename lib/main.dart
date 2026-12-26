@@ -98,7 +98,7 @@ void main(List<String> args) {
           InitErrorApp(
             error: e,
             stack: s,
-            onClearData: clearAppData,
+            onClearData: _clearAfterInitFailure,
             onExit: _exitAfterInitFailure,
           ),
         );
@@ -111,6 +111,13 @@ void main(List<String> args) {
       );
     },
   );
+}
+
+Future<void> _clearAfterInitFailure() async {
+  if (system.isDesktop && !await singleInstanceLock.acquire()) {
+    throw StateError('Could not lock the data directory');
+  }
+  await clearAppData();
 }
 
 Future<void> _exitAfterInitFailure() async {

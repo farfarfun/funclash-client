@@ -634,7 +634,7 @@ packages:
       path: controller
       relative: true
     source: path
-    version: "3.0.26+2026122603"
+    version: "3.0.27+2026122604"
   glob:
     dependency: transitive
     description:

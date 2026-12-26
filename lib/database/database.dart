@@ -385,7 +385,7 @@ class Database {
     return result is Map ? result['active'] as int? : null;
   }
 
-  Future<void> restore(
+  Future<int?> restore(
     List<Profile> profiles,
     List<Script> scripts,
     List<Rule> rules,
@@ -398,22 +398,28 @@ class Database {
     bool isOverride = false,
     String? expectedRevision,
     String? staging,
+    Config? settings,
     Future<void> Function()? beforeWrite,
   }) async {
-    if (profiles.isEmpty && scripts.isEmpty && rules.isEmpty &&
+    final empty = profiles.isEmpty && scripts.isEmpty && rules.isEmpty &&
         disabledRules.isEmpty && proxyGroups.isEmpty && clashProviders.isEmpty &&
-        customProxies.isEmpty && proxyDialers.isEmpty && iconSets == null) {
+        customProxies.isEmpty && proxyDialers.isEmpty && iconSets == null;
+    if (empty && settings == null) {
       await beforeWrite?.call();
-      return;
+      return null;
     }
     final expected = expectedRevision ?? await revision();
     await beforeWrite?.call();
-    await _write({
+    final result = await _write({
       'op': 'restore',
+      if (settings != null) ...{
+        'settings': settings.businessSettings,
+        'active': settings.currentProfileId,
+      },
       'staging': staging,
       if (staging != null) 'home': await appPath.homeDirPath,
       'revision': expected,
-      'overwrite': isOverride,
+      'overwrite': isOverride && !empty,
       'Profiles': profiles,
       'Scripts': scripts,
       'Rules': rules,
@@ -424,6 +430,7 @@ class Database {
       'ProxyDialers': proxyDialers,
       'IconSets': iconSets,
     }, large: true);
+    return result['active'] as int?;
   }
 }
 

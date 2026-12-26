@@ -45,6 +45,7 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             "syncState" -> syncState(call, result)
             "start" -> start(call, result)
             "stop" -> stop(call, result)
+            "stopForReset" -> stopForReset(call, result)
             else -> result.notImplemented()
         }
     }
@@ -107,6 +108,17 @@ class ServicePlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         commandRevision = call.arguments as? Int ?: commandRevision
         ServiceState.requestStop()
         result.success(true)
+    }
+
+    private fun stopForReset(call: MethodCall, result: MethodChannel.Result) {
+        commandRevision = call.arguments as? Int ?: commandRevision
+        val stopped = ServiceState.requestStop()
+        scope.launch {
+            val confirmed = runCatching {
+                stopped.await() && !ServiceState.isRunRequested && ServiceController.runtime == null
+            }.getOrDefault(false)
+            result.success(confirmed)
+        }
     }
 
     // Read on the platform thread, where start and stop arrive: revision and intent are one instant.

@@ -106,6 +106,28 @@ void main() {
       expect(await Service().stop(), isFalse);
     });
 
+    test('reset waits for the service and shuts down native storage', () async {
+      mockChannel((call) async {
+        if (call.method == 'stopForReset') return true;
+        final data = jsonDecode(call.arguments as String) as Map;
+        expect(data['method'], 'shutdown');
+        return utf8.encode('{"result":true}');
+      });
+      await Service().stopForReset();
+      expect(calls.map((call) => call.method), ['stopForReset', 'invokeMethod']);
+    });
+
+    test('reset fails when a later intent keeps the service alive', () async {
+      mockChannel((_) async => false);
+      await expectLater(Service().stopForReset(), throwsStateError);
+      expect(calls.single.method, 'stopForReset');
+    });
+
+    test('reset requires an acknowledgement from the native core', () async {
+      mockChannel((call) async => call.method == 'stopForReset' ? true : null);
+      await expectLater(Service().stopForReset(), throwsStateError);
+    });
+
     test('an absent shutdown result is treated as success', () async {
       mockChannel((_) async => null);
 

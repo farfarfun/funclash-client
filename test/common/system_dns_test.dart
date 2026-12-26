@@ -1,4 +1,6 @@
+import 'package:funclash/common/preferences.dart';
 import 'package:funclash/common/system_dns.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../plugins/code_forge/support.dart' show initEditorNative;
@@ -89,6 +91,23 @@ SystemDnsCoordinator _coordinator(_FakePort port, _FakeStore store) =>
 
 void main() {
   setUpAll(initEditorNative);
+
+  test('reset preserves DNS recovery until startup checks current settings', () async {
+    SharedPreferences.setMockInitialValues({});
+    const store = PreferencesSystemDnsStore();
+    for (final changed in [false, true]) {
+      final port = _FakePort();
+      await SystemDnsCoordinator(port: port, store: store).sync(true);
+      if (changed) port.servers = ['8.8.8.8', '223.5.5.5'];
+      await preferences.clearPreferences();
+      await (await preferences.sharedPreferencesCompleter.future)!.reload();
+      await SystemDnsCoordinator(port: port, store: store).sync(false);
+      expect(port.servers, changed ? ['8.8.8.8', '223.5.5.5'] : ['1.1.1.1']);
+      expect(port.writes, hasLength(changed ? 1 : 2));
+      expect(await store.read(), isNull);
+    }
+  });
+
   test(
     'appends the fallback resolver and records the untouched servers',
     () async {

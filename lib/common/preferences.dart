@@ -209,8 +209,14 @@ class Preferences {
   }
 
   Future<void> clearPreferences() async {
-    final sharedPreferencesIns = await sharedPreferencesCompleter.future;
-    await sharedPreferencesIns?.clear();
+    final store = await sharedPreferencesCompleter.future;
+    if (store == null) throw StateError('Preferences unavailable');
+    for (final key in store.getKeys()) {
+      if (key == systemProxyRecordKey || key == systemDnsRecordKey) continue;
+      if (!await store.remove(key)) {
+        throw StateError('Could not remove preference $key');
+      }
+    }
   }
 }
 

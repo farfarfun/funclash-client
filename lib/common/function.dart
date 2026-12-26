@@ -64,6 +64,8 @@ class Debouncer {
 class SerialTaskScheduler {
   Future<void> _serialTail = Future<void>.value();
 
+  Future<void> get drained => _serialTail;
+
   Future<T> run<T>(Future<T> Function() task) {
     final completer = Completer<T>();
     _serialTail = _serialTail.then((_) async {

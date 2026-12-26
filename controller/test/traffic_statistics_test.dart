@@ -5,12 +5,159 @@ import 'package:funclash_controller/l10n/l10n.dart';
 import 'package:funclash_controller/widgets/traffic_statistics.dart';
 import 'package:material_ui/material_ui.dart';
 
+typedef _Map = Map<String, dynamic>;
+
+Future<void> _showHistory(
+  WidgetTester tester, {
+  required _Map Function(_Map) read,
+  required bool Function(_Map) configure,
+  DateTime Function()? now,
+}) async {
+  tester.view.physicalSize = const Size(800, 1200);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: const [AppLocalizations.delegate],
+    home: Scaffold(
+      body: TrafficStatistics(
+        padding: EdgeInsets.zero,
+        now: now,
+        configure: (changes) async => configure(changes),
+        read: (args) async => {
+          'days': 7, 'details': false,
+          'direct': 0, 'proxy': 0, 'up': 0, 'down': 0, 'leaders': [],
+          'rows': [
+            {'time': (args['bounds'] as List).first, 'total': 0, 'recorded': false},
+          ],
+          ...read(args),
+        },
+      ),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   test('local calendar selection includes the last date and rejects oversized ranges', () {
     final start = DateTime(2026, 1, 31);
     expect(trafficBounds(start, DateTime(2026, 2, 2)), hasLength(4));
     expect(trafficBounds(start, start).last * 1000, DateTime(2026, 2).millisecondsSinceEpoch);
     expect(() => trafficBounds(start, DateTime(2026, 4)), throwsRangeError);
+  });
+
+  test('fall back distinguishes the two local hours without changing ordinary times', () {
+    const early = Duration(hours: -4);
+    const late = Duration(hours: -5);
+    String label(Duration offset, Duration before, Duration after) =>
+        trafficTimeLabel('1:00 AM', offset, before: before, after: after);
+    expect(label(early, early, late), '1:00 AM UTC-04:00');
+    expect(label(late, early, late), '1:00 AM UTC-05:00');
+    expect(label(late, late, late), '1:00 AM');
+    expect(label(late, late, early), '1:00 AM');
+  });
+
+  testWidgets('refresh follows local dates, drops expired focus and keeps fixed dates', (tester) async {
+    var now = DateTime(2026, 12, 26, 23, 59);
+    late _Map query;
+    await _showHistory(
+      tester,
+      now: () => now,
+      read: (args) {
+        query = args;
+        return {};
+      },
+      configure: (_) => false,
+    );
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    final label = MaterialLocalizations.of(tester.element(find.byType(TrafficStatistics)))
+        .formatTimeOfDay(const TimeOfDay(hour: 0, minute: 0));
+    await tap('$label —');
+    expect(query['focus'], DateTime(2026, 12, 26).millisecondsSinceEpoch ~/ 1000);
+    now = DateTime(2026, 12, 27, 0, 3);
+    await tap('Update');
+    expect(query['bounds'], trafficBounds(now, now));
+    expect(query['focus'], isNull);
+    await tap('7 days');
+    now = DateTime(2026, 12, 28);
+    await tap('Update');
+    expect(query['bounds'], trafficBounds(DateTime(2026, 12, 22), now));
+    await tap('This month');
+    now = DateTime(2027);
+    await tap('Update');
+    expect(query['bounds'], trafficBounds(now, now));
+    await tap('Custom');
+    final fixed = DateTimeRange(start: DateTime(2026, 12, 26), end: DateTime(2026, 12, 27));
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop(fixed);
+    await tester.pumpAndSettle();
+    now = DateTime(2027, 1, 2);
+    await tap('Update');
+    expect(query['bounds'], trafficBounds(fixed.start, fixed.end));
+  });
+
+  for (final patch in [true, false]) {
+    testWidgets('stale retention needs fresh confirmation (settingsPatch=$patch)', (tester) async {
+      final writes = <_Map>[];
+      final settings = {'days': 7, 'details': true, 'settingsPatch': patch};
+      await _showHistory(
+        tester,
+        read: (_) => settings,
+        configure: (changes) {
+          writes.add(changes);
+          return !patch || writes.length > 1;
+        },
+      );
+      Future<void> selectRetention() async {
+        tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>)).onChanged!(14);
+        await tester.pumpAndSettle();
+      }
+
+      settings['days'] = 31;
+      settings['details'] = false;
+      await selectRetention();
+      if (patch) {
+        expect(writes.single, {
+          'expected': {'days': 7, 'details': true}, 'days': 14,
+        });
+      } else {
+        expect(writes, isEmpty);
+      }
+      expect(find.textContaining('Traffic settings changed'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+      await selectRetention();
+      expect(find.textContaining('31 → 14'), findsOneWidget);
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(writes.last, patch
+          ? {'expected': {'days': 31, 'details': false}, 'days': 14}
+          : {'days': 14, 'details': false, 'clear': false});
+    });
+  }
+
+  testWidgets('damaged settings need explicit confirmation before removing names', (tester) async {
+    final writes = <_Map>[];
+    await _showHistory(
+      tester,
+      read: (_) => {'settingsPatch': true, 'settingsError': writes.isEmpty, 'days': 31},
+      configure: (changes) {
+        writes.add(changes);
+        return true;
+      },
+    );
+    expect(find.textContaining('Traffic settings are unreadable'), findsOneWidget);
+    await tester.tap(find.text('Save with name recording off'));
+    await tester.pumpAndSettle();
+    expect(writes, isEmpty);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(writes.single, {
+      'expected': {'days': 31, 'details': false, 'settingsError': true}, 'details': false,
+    });
+    expect(find.textContaining('Traffic settings are unreadable'), findsNothing);
   });
 
   testWidgets('only the latest period can publish data, even when empty', (tester) async {

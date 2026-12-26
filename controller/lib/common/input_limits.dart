@@ -17,6 +17,7 @@ abstract final class TextInputLimits {
   static const portRange = 11;
   static const number = 10;
   static const interval = number;
+  static const maxIntervalMinutes = 9999999999;
   static const search = 256;
   static const rule = 1024;
   static const filter = 1024;

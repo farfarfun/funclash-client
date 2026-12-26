@@ -125,6 +125,7 @@ const panelBridgePath = '/bridge';
 const clashConfigKey = 'clash_config';
 const configKey = 'config';
 const systemDnsRecordKey = 'system_dns_record';
+const systemProxyRecordKey = 'systemProxyOwner';
 const bootRecordKey = 'boot_record';
 const panelSettingsKey = 'panel_settings';
 const defaultSystemDnsFallback = '223.5.5.5';

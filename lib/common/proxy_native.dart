@@ -4,20 +4,18 @@ import 'package:funclash/common/preferences.dart';
 import 'package:funclash/common/system.dart';
 import 'package:proxy/proxy.dart';
 
-const _recordKey = 'systemProxyOwner';
-
 final _proxy = system.isDesktop && !safeModeBuild
     ? Proxy(
         readRecord: () async {
           final store = await preferences.sharedPreferencesCompleter.future;
-          return store?.getStringList(_recordKey);
+          return store?.getStringList(systemProxyRecordKey);
         },
         saveRecord: (record) async {
           final store = await preferences.sharedPreferencesCompleter.future;
           if (record == null) {
-            await store?.remove(_recordKey);
+            await store?.remove(systemProxyRecordKey);
           } else {
-            await store?.setStringList(_recordKey, record);
+            await store?.setStringList(systemProxyRecordKey, record);
           }
         },
       )

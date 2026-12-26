@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
+import 'package:funclash/core/desktop/model.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/database/database.dart' as db;
 import 'package:funclash/enum/enum.dart';
@@ -61,6 +62,12 @@ void main() {
     await preferences.setVersion(7);
     core = _MockCoreHandlerInterface();
     when(() => core.clearEffect(any())).thenAnswer((_) async => '');
+    const stopped = CoreLifecycleResult(
+      revision: 1,
+      outcome: CoreLifecycleOutcome.applied,
+    );
+    when(() => core.stop()).thenAnswer((_) async => stopped);
+    when(() => core.close()).thenAnswer((_) async => stopped);
     testDatabase = db.Database(':memory:');
     db.database = testDatabase;
     _RecordingSystemAction.exits.clear();
@@ -153,6 +160,47 @@ void main() {
       await container.read(storeActionProvider.notifier).handleClear();
 
       expect(profilesDir.existsSync(), isFalse);
+    });
+
+    test('closes writers before removing files, even on repeated taps', () async {
+      final file = File(await appPath.configFilePath)..writeAsStringSync('old');
+      final container = buildContainer();
+      final action = container.read(storeActionProvider.notifier);
+      when(() => core.close()).thenAnswer((_) async {
+        expect(file.existsSync(), isTrue);
+        action.savePreferencesDebounce();
+        return const CoreLifecycleResult(
+          revision: 2,
+          outcome: CoreLifecycleOutcome.applied,
+        );
+      });
+
+      await Future.wait([action.handleClear(), action.handleClear()]);
+
+      verifyInOrder([() => core.stop(), () => core.close()]);
+      expect(file.existsSync(), isFalse);
+      expect(_RecordingSystemAction.exits, [false]);
+      expect(await container.read(setupActionProvider.notifier).applyProfile(), isFalse);
+    });
+
+    test('does not remove files or preferences after a superseded stop', () async {
+      final file = File(await appPath.configFilePath)..writeAsStringSync('old');
+      addTearDown(() => file.deleteSync());
+      final container = buildContainer();
+      when(() => core.stop()).thenAnswer((_) async => const CoreLifecycleResult(
+        revision: 1,
+        outcome: CoreLifecycleOutcome.superseded,
+      ));
+
+      await expectLater(
+        container.read(storeActionProvider.notifier).handleClear(),
+        throwsStateError,
+      );
+
+      verifyNever(() => core.close());
+      expect(await preferences.getVersion(), 7);
+      expect(file.readAsStringSync(), 'old');
+      expect(_RecordingSystemAction.exits, isEmpty);
     });
 
     test('exits without asking for a save', () async {

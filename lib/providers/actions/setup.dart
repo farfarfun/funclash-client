@@ -22,6 +22,16 @@ class SetupAction extends _$SetupAction {
   RunIntents get _runs => _intents ??= RunIntents.create();
   DateTime? _startTime;
   _SetupInputs? _appliedInputs;
+  bool _resetting = false;
+
+  Future<void> _stopForReset() async {
+    _resetting = true;
+    _stopRuntimeTicker();
+    debouncer.cancel(FunctionTag.applyProfile);
+    debouncer.cancel(FunctionTag.updateConfig);
+    debouncer.cancel(FunctionTag.suspend);
+    await Future.wait([_setupScheduler.drained, _listenerScheduler.drained]);
+  }
 
   bool get _isRunning => _startTime != null && _startTime!.isBeforeNow;
 
@@ -100,7 +110,7 @@ class SetupAction extends _$SetupAction {
   }
 
   void syncRuntimeTicker() {
-    if (_startTime == null || !_isTrafficShown) {
+    if (_resetting || _startTime == null || !_isTrafficShown) {
       _stopRuntimeTicker();
       return;
     }
@@ -179,6 +189,7 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> setRunning(bool running, {bool initialize = false}) {
+    if (_resetting) return Future.value(false);
     if (system.isWeb) {
       return panelCoreClient.setRunning(running);
     }
@@ -249,7 +260,7 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<void> _listen(int? ticket) => _listenerScheduler.run(() async {
-    bool? target() => !ref.mounted ? null : _runs.decide('listener', {
+    bool? target() => _resetting || !ref.mounted ? null : _runs.decide('listener', {
       'ticket': ticket,
       'sync': ticket == null,
       'safe': ref.read(safeModeProvider),
@@ -301,7 +312,7 @@ class SetupAction extends _$SetupAction {
 
   @visibleForTesting
   Future<void> updateConfig() async {
-    if (system.isWeb) return;
+    if (_resetting || system.isWeb) return;
     await globalState.safeRun(() async {
       final patchConfig = ref.read(patchClashConfigProvider);
       final shouldContinueSetup = await requestAdmin(patchConfig.tun.enable);
@@ -322,6 +333,7 @@ class SetupAction extends _$SetupAction {
   }
 
   void applyProfileDebounce({bool silence = false, bool force = false}) {
+    if (_resetting) return;
     if (system.isWeb) {
       debouncer.call(FunctionTag.applyProfile, () => panelCoreClient.applyProfile());
       return;
@@ -380,6 +392,7 @@ class SetupAction extends _$SetupAction {
     bool force = false,
     Future<void> Function()? preloadInvoke,
   }) async {
+    if (_resetting) return false;
     if (system.isWeb) {
       return panelCoreClient.applyProfile();
     }
@@ -417,6 +430,7 @@ class SetupAction extends _$SetupAction {
   }
 
   Future<bool> _restartCoreAfterAuthorization() async {
+    if (_resetting) return false;
     try {
       return await ref.read(coreActionProvider.notifier).restartCore();
     } catch (_) {

@@ -4,6 +4,9 @@ part of '../action.dart';
 class StoreAction extends _$StoreAction {
   CoreController get _core => ref.read(coreHandlerProvider);
 
+  final _preferenceWrites = SerialTaskScheduler();
+  Future<void>? _clearing;
+
   @override
   void build() {}
 
@@ -31,13 +34,28 @@ class StoreAction extends _$StoreAction {
   }
 
   void savePreferencesDebounce() {
-    debouncer.call(FunctionTag.savePreferences, () async {
-      await preferences.saveConfig(ref.read(configProvider));
+    if (_clearing != null) return;
+    debouncer.call(FunctionTag.savePreferences, () {
+      return _preferenceWrites.run(() async {
+        if (_clearing != null || !ref.mounted) return;
+        await preferences.saveConfig(ref.read(configProvider));
+      });
     });
   }
 
-  Future handleClear() async {
+  Future<void> handleClear() => _clearing ??= _clear();
+
+  Future<void> _clear() async {
     debouncer.cancel(FunctionTag.savePreferences);
+    final profiles = ref.read(profilesActionProvider.notifier);
+    profiles.clearRollbackHistory();
+    await Future.wait([
+      if (initializedPanelHost != null) initializedPanelHost!.shutdown(),
+      ref.read(setupActionProvider.notifier)._stopForReset(),
+      profiles._fileWrites.drained,
+      ref.read(profilesProvider.notifier).pendingWrites,
+      _preferenceWrites.drained,
+    ]);
     final profileIds = ref
         .read(profilesProvider)
         .map((item) => item.id)
@@ -62,6 +80,11 @@ class StoreAction extends _$StoreAction {
     for (final error in clearResults.where((error) => error.isNotEmpty)) {
       commonPrint.log(error, logLevel: LogLevel.warning);
     }
+    final stopped = await _core.stop();
+    if (stopped.outcome == CoreLifecycleOutcome.superseded) {
+      throw StateError('Core stop was superseded');
+    }
+    await _core.close();
     await clearAppData();
     unawaited(ref.read(systemActionProvider.notifier).handleExit(false));
   }

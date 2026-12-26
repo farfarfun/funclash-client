@@ -21,14 +21,18 @@ class SingleInstanceLock {
   static Future<String> Function() resolvePath = () => appPath.lockFilePath;
 
   Future<bool> acquire() async {
+    if (_accessFile != null) return true;
+    RandomAccessFile? handle;
     try {
       final lockFilePath = await resolvePath();
       final lockFile = File(lockFilePath);
       await lockFile.create();
-      _accessFile = await lockFile.open(mode: FileMode.write);
-      await _accessFile?.lock();
+      handle = await lockFile.open(mode: FileMode.write);
+      await handle.lock();
+      _accessFile = handle;
       return true;
     } catch (e) {
+      await handle?.close();
       commonPrint.log(
         'single instance lock acquire failed ${e.toString()}',
         logLevel: LogLevel.warning,

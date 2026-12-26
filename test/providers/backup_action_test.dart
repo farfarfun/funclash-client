@@ -481,7 +481,13 @@ void main() {
           RestoreOption.onlyProfiles,
           stagingDirPath: staging.path,
         ),
-        throwsA(anything),
+        throwsA(
+          isA<MessageException>().having(
+            (error) => error.message,
+            'message',
+            currentAppLocalizations.databaseWriteFailedTip,
+          ),
+        ),
       );
 
       await testDatabase.close();
@@ -555,6 +561,9 @@ void main() {
       expect(target.read(currentProfileIdProvider), 42);
       expect(target.read(appSettingProvider).autoLaunch, isTrue);
       expect(target.read(patchClashConfigProvider).mixedPort, 7899);
+      final saved = await testDatabase.loadSettings();
+      expect(saved['currentProfileId'], 42);
+      expect(saved['patchClashConfig']['mixed-port'], 7899);
     });
 
     test('keeps the bound WebDAV account when the backup has none', () async {
@@ -587,6 +596,11 @@ void main() {
       ).applyRestore(MigrationData(configMap: configMap), RestoreOption.all);
 
       expect(target.read(vpnSettingProvider).accessControlProps, picked);
+      final saved = await testDatabase.loadSettings();
+      expect(
+        saved['vpnProps']['accessControlProps']['acceptList'],
+        picked.acceptList,
+      );
     });
 
     test('takes the apps a backup lists from another phone', () async {

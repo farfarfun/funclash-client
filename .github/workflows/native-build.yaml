@@ -314,6 +314,7 @@ jobs:
             test/l10n test/lint/dynamic_message_key_test.dart test/models/dns_override_test.dart \
             test/common/{task_dns_override,task_tun_override,system_dns,search,network,task,task_pool,profile_native,javascript}_test.dart test/widgets/proxy_card_focus_test.dart \
             test/providers/{profile_update,proxies_action,setup_action}_test.dart test/models/common_test.dart \
+            test/common/{app_data,preferences,lock}_test.dart test/providers/store_action_test.dart test/plugins/service_test.dart \
             test/common/delay_test.dart \
             test/common/request_test.dart \
             test/providers/backup_action_test.dart test/views/backup_and_restore_test.dart test/common/backup_task_test.dart \

@@ -31,6 +31,8 @@ void main() {
       expect(File(path).existsSync(), isFalse);
 
       expect(await SingleInstanceLock().acquire(), isTrue);
+      SingleInstanceLock.resolvePath = () async => fail('lock already held');
+      expect(await SingleInstanceLock().acquire(), isTrue);
 
       expect(
         File(path).existsSync(),

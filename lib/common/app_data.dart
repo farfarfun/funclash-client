@@ -1,10 +1,13 @@
+import 'package:funclash/common/app_data_native.dart'
+    if (dart.library.js_interop) 'package:funclash/common/app_data_web.dart';
 import 'package:funclash/common/common.dart';
 import 'package:funclash/database/database.dart';
 import 'package:funclash/enum/enum.dart';
-import 'package:path/path.dart' show join;
+import 'package:funclash/plugins/service.dart';
 
 Future<void> clearAppData() async {
-  await preferences.clearPreferences();
+  if (system.isWeb) throw UnsupportedError('Clear data on the host');
+  await service?.stopForReset();
   try {
     await database.close();
   } catch (error) {
@@ -13,12 +16,6 @@ Future<void> clearAppData() async {
       logLevel: LogLevel.warning,
     );
   }
-  final db = await appPath.databasePath;
-  for (final suffix in ['', '-wal', '-shm', '-journal']) {
-    await safeDeletePath('$db$suffix');
-  }
-  await safeDeletePath(join(await appPath.homeDirPath, '.database.sqlite.recovery'));
-  await safeDeletePath(await appPath.settingsPath);
-  await safeDeletePath(await appPath.settingsKeyPath);
-  await safeDeletePath(await appPath.profilesPath);
+  await preferences.clearPreferences();
+  await clearManagedFiles(await appPath.homeDirPath);
 }

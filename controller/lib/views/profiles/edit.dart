@@ -177,9 +177,10 @@ class _EditProfileViewState extends State<EditProfileView> {
             decoration: InputDecoration(labelText: l.autoUpdateInterval),
             validator: (value) {
               final minutes = int.tryParse(value ?? '') ?? 0;
-              return minutes > 0 && minutes <= 0xffffffff
+              const max = TextInputLimits.maxIntervalMinutes;
+              return minutes > 0 && minutes <= max
                   ? null
-                  : l.profileAutoUpdateIntervalInvalidValidationDesc;
+                  : l.numberRangeTip(l.autoUpdateInterval, '1', '$max');
             },
             onChanged: (value) => _minutes = value,
           ),

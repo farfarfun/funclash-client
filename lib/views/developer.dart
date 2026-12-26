@@ -62,13 +62,24 @@ class DeveloperView extends ConsumerWidget {
           title: Text(appLocalizations.clearData),
           onTap: () async {
             final storeAction = ref.read(storeActionProvider.notifier);
+            final systemAction = ref.read(systemActionProvider.notifier);
             final res = await dialogs.showMessage(
               message: TextSpan(text: appLocalizations.confirmClearAllData),
             );
             if (res != true) {
               return;
             }
-            await storeAction.handleClear();
+            try {
+              await storeAction.handleClear();
+            } catch (error) {
+              await dialogs.showMessage(
+                message: TextSpan(text: appLocalizations.clearDataFailed('$error')),
+                confirmText: appLocalizations.exit,
+                cancelable: false,
+                dismissible: false,
+              );
+              await systemAction.handleExit(false);
+            }
           },
         ),
         ListItem(

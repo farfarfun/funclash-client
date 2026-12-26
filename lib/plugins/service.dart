@@ -111,6 +111,21 @@ class Service {
         false;
   }
 
+  Future<void> stopForReset() async {
+    _startRequested = false;
+    final revision = ++_commandRevision;
+    final stopped = await methodChannel.invokeMethod<bool>('stopForReset', revision);
+    if (stopped != true || revision != _commandRevision) {
+      throw StateError('Android service is still active');
+    }
+    final response = await invokeMethod(
+      const CoreMethodCall(method: CoreMethod.shutdown),
+    );
+    if (response?.unwrap<bool>() != true || revision != _commandRevision) {
+      throw StateError('Android Core shutdown failed');
+    }
+  }
+
   Future<String> init() async {
     return await methodChannel.invokeMethod<String>('init') ?? '';
   }
