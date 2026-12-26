@@ -72,11 +72,13 @@ void main() {
   testWidgets('a dashed second line shares the scale and repaint revision', (
     tester,
   ) async {
-    final down = List.filled(30, 10.0);
-    final up = List.filled(30, 20.0);
-    await tester.pumpWidget(_chart(down, revision: 30));
+    // Fill the smoothing window so a gap cannot skip a peak in the startup ramp.
+    const samples = 60;
+    final down = List.filled(samples, 10.0);
+    final up = List.filled(samples, 20.0);
+    await tester.pumpWidget(_chart(down, revision: samples));
     final top = _lineBounds(tester).top;
-    await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
+    await tester.pumpWidget(_chart(down, revision: samples, secondary: up));
     final painter = tester.widget<CustomPaint>(_canvas).painter!;
     late Path dashes;
     expect(_lineBounds(tester).top, closeTo((70 + top) / 2, 0.01));
@@ -99,10 +101,10 @@ void main() {
     expect(dashes.computeMetrics().length, greaterThan(1));
     expect(dashes.getBounds().top, closeTo(top, 0.01));
 
-    await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
+    await tester.pumpWidget(_chart(down, revision: samples, secondary: up));
     final unchanged = tester.widget<CustomPaint>(_canvas).painter!;
     expect(unchanged.shouldRepaint(painter), isFalse);
-    await tester.pumpWidget(_chart(down, revision: 30));
+    await tester.pumpWidget(_chart(down, revision: samples));
     expect(_lineBounds(tester).top, closeTo(top, 0.01));
     expect(tester.hasRunningAnimations, isFalse);
   });
