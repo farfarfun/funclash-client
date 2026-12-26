@@ -78,6 +78,7 @@ void main() {
     final top = _lineBounds(tester).top;
     await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
     final painter = tester.widget<CustomPaint>(_canvas).painter!;
+    late Path dashes;
     expect(_lineBounds(tester).top, closeTo((70 + top) / 2, 0.01));
     expect(
       tester.renderObject(_canvas),
@@ -85,15 +86,18 @@ void main() {
         ..path(style: PaintingStyle.fill)
         ..path(color: _color, style: PaintingStyle.stroke)
         ..something((method, arguments) {
-          if (method != #drawPath ||
-              (arguments[1] as Paint).color != _secondary) {
+          if (method != #drawPath) return false;
+          final paint = arguments[1] as Paint;
+          if (paint.style != PaintingStyle.stroke ||
+              paint.color.toARGB32() != _secondary.toARGB32()) {
             return false;
           }
-          final dashes = arguments[0] as Path;
-          return dashes.computeMetrics().length > 1 &&
-              (dashes.getBounds().top - top).abs() < 0.01;
+          dashes = arguments[0] as Path;
+          return true;
         }),
     );
+    expect(dashes.computeMetrics().length, greaterThan(1));
+    expect(dashes.getBounds().top, closeTo(top, 0.01));
 
     await tester.pumpWidget(_chart(down, revision: 30, secondary: up));
     final unchanged = tester.widget<CustomPaint>(_canvas).painter!;
