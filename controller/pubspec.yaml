@@ -1,6 +1,7 @@
 name: funclash_controller
 description: Flutter client and Web panel for FunClash services.
 publish_to: 'none'
+version: 3.0.26+2026122603
 environment:
   sdk: '>=3.10.0 <4.0.0'
 
