@@ -597,7 +597,11 @@ class SetupAction extends _$SetupAction {
       'hasSecret': patchConfig.secret.isNotEmpty,
     }) as Map;
     return patchConfig.copyWith(
-      tun: patchConfig.tun.copyWith(enable: effective['tun'] as bool),
+      tun: patchConfig.tun.copyWith(
+        enable: effective['tun'] as bool,
+        stack: patchConfig.tun.supportedStack(linux: system.isLinux),
+        congestionController: patchConfig.tun.supportedCongestion,
+      ),
       externalController: effective['controller'] == true
           ? patchConfig.externalController
           : ExternalControllerStatus.close,

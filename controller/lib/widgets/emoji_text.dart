@@ -1,5 +1,6 @@
 import 'package:emoji_regex/emoji_regex.dart';
-import 'package:flutter/widgets.dart';
+import 'package:funclash_controller/icons/icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EmojiText extends StatelessWidget {
   final String text;
@@ -62,6 +63,83 @@ class EmojiText extends StatelessWidget {
       TextSpan(children: _buildTextSpans(matches)),
       maxLines: maxLines,
       overflow: overflow ?? TextOverflow.clip,
+    );
+  }
+}
+
+class NameText extends StatelessWidget {
+  const NameText(this.name, {super.key, this.style, this.maxLines = 1});
+
+  final String name;
+  final TextStyle? style;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final measure = TextPainter(
+          text: TextSpan(text: name, style: DefaultTextStyle.of(context).style.merge(style)),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: maxLines,
+          ellipsis: '…',
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflow = measure.didExceedMaxLines;
+        measure.dispose();
+        if (!overflow) return EmojiText(name, style: style, maxLines: maxLines);
+        final tail = name.characters.takeLast(4).toString();
+        return Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                label: name,
+                excludeSemantics: true,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: EmojiText(
+                        name.substring(0, name.length - tail.length),
+                        style: style,
+                        maxLines: maxLines,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: EmojiText(tail, style: style),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (constraints.maxWidth >= 48)
+              SizedBox.square(
+                dimension: 24,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  tooltip: name,
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      scrollable: true,
+                      content: SelectableText(name),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: Text(MaterialLocalizations.of(context).closeButtonLabel),
+                        ),
+                      ],
+                    ),
+                  ),
+                  icon: const GlyphIcon(AppGlyphs.info, size: 16),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

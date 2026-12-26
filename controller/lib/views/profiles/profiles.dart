@@ -516,6 +516,7 @@ class _ProfileCardTitle extends StatelessWidget {
               GlyphIcon(AppGlyphs.checkCircle, size: 18, color: context.colorScheme.primary),
             Expanded(
               child: ChipTitle(
+                showSuffix: true,
                 title: label,
                 expire: info?.expireDate,
                 style: context.textTheme.titleMedium,

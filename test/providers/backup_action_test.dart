@@ -367,6 +367,8 @@ void main() {
       await testDatabase.profilesDao.putAll([
         _profile(9, 'Pre-existing').copyWith(order: 0),
       ]);
+      container.read(currentProfileIdProvider.notifier).value =
+          await testDatabase.resumeSubscriptions(9, reset: true);
       container
           .read(appSettingProvider.notifier)
           .update(
@@ -379,6 +381,7 @@ void main() {
         RestoreOption.onlyProfiles,
       );
 
+      expect(container.read(currentProfileIdProvider), 1);
       final stored = await testDatabase.profilesDao.query().get();
       expect(stored.map((item) => item.label), ['From backup']);
     });

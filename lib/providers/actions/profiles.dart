@@ -93,11 +93,14 @@ class ProfilesAction extends _$ProfilesAction {
             commit: commit,
           );
         }
-        if (bytes != null || next.url != original.url || next.ageSecretKey != original.ageSecretKey) {
+        final changed = bytes != null || next.url != original.url ||
+            next.ageSecretKey != original.ageSecretKey;
+        if (changed) {
           _rollback.remove(original.id);
           _summaries.remove(original.id);
         }
         await profiles.reload();
+        if (changed && ref.mounted) await _applyReferences(next);
         return true;
       }).onError<DraftConflict>((_, _) => false);
 
@@ -150,11 +153,18 @@ class ProfilesAction extends _$ProfilesAction {
   ]) async {
     if (!ref.mounted || !authorized()) return false;
     final result = await ref.read(profilesProvider.notifier).refresh(
-      () => database.commitRefresh(
-        profile, staged, ticket: ticket, apply: apply, etag: etag,
-        active: ref.read(currentProfileIdProvider),
-        authorized: () => ref.mounted && authorized(),
-      ),
+      () async {
+        final saved = await database.commitRefresh(
+          profile, staged, ticket: ticket, apply: apply, etag: etag,
+          active: ref.read(currentProfileIdProvider),
+          authorized: () => ref.mounted && authorized(),
+        );
+        if (ref.mounted && saved != null) {
+          _rollback.removeWhere((id, _) => !saved.history.contains(id));
+          if (saved.history.contains(profile.id)) _rollback[profile.id] = saved.profile;
+        }
+        return saved;
+      },
     );
     if (result == null || !ref.mounted) return false;
     _summaries.remove(profile.id);
@@ -162,18 +172,19 @@ class ProfilesAction extends _$ProfilesAction {
       if (_summaries.length >= 64) _summaries.remove(_summaries.keys.first);
       _summaries[profile.id] = (result.profile.lastUpdateDate, summary);
     }
-    _rollback.removeWhere((id, _) => !result.history.contains(id));
-    if (result.history.contains(profile.id)) _rollback[profile.id] = result.profile;
     if (summary?['identical'] == true) return true;
     switch (result.apply) {
       case 'reload':
         ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
       case 'references':
-        await ref.read(clashProvidersActionProvider.notifier)
-            .applyIfReferenced(ProviderKind.proxy, {result.profile.realLabel}, force: true);
+        await _applyReferences(result.profile);
     }
     return true;
   }
+
+  Future<void> _applyReferences(Profile profile) =>
+      ref.read(clashProvidersActionProvider.notifier)
+          .applyIfReferenced(ProviderKind.proxy, {profile.realLabel}, force: true);
 
   Future<void> activateProfile(int id, {bool Function()? authorized}) async {
     if (system.isWeb) return panelCoreClient.activateProfile(id);
@@ -311,16 +322,21 @@ class ProfilesAction extends _$ProfilesAction {
     Future<void> commit(Profile next, String? staged) => _fileWrites.run(() async {
       final reload = await database.saveSubscription(
         next, draft.previous, staged, authorized,
+        fileRevision: draft.fileRevision,
       );
       if (!ref.mounted) return;
       if (staged != null) {
         _rollback.remove(next.id);
         _summaries.remove(next.id);
       }
+      await ref.read(profilesProvider.notifier).reload();
+      if (!ref.mounted) return;
       if (ref.read(currentProfileIdProvider) == null) {
         await _transition(next.id, remove: false, authorized: authorized);
       } else if (reload && ref.read(currentProfileIdProvider) == next.id) {
         ref.read(setupActionProvider.notifier).applyProfileDebounce(silence: true);
+      } else if (staged != null) {
+        await _applyReferences(next);
       }
     });
     if (draft.download) {

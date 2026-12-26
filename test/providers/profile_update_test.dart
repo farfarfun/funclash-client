@@ -273,6 +273,11 @@ void main() {
   });
 
   test('rollback validates the previous file and preserves user edits', () async {
+    final history = <bool>[];
+    final listener = container.listen(profilesProvider, (_, rows) {
+      history.add(action().canRollback(rows.single));
+    });
+    addTearDown(listener.close);
     final original = File(await profile.path);
     await original.parent.create(recursive: true);
     await original.writeAsString('rules: ["MATCH,DIRECT"]');
@@ -281,6 +286,7 @@ void main() {
     await pending;
     final saved = container.read(profilesProvider).single;
     expect(action().canRollback(saved), isTrue);
+    expect(history.last, isTrue);
     expect(action().canRollback(saved.copyWith(url: 'https://other')), isFalse);
     container.read(profilesProvider.notifier).updateProfile(
       saved.id, (p) => p.copyWith(label: 'Renamed'),

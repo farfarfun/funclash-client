@@ -468,6 +468,14 @@ String _congestionControllerFromJson(String value) =>
     value.isEmpty ? defaultCongestionController : value;
 
 extension TunExt on Tun {
+  TunStack supportedStack({required bool linux}) =>
+      linux && (stack == TunStack.system || stack == TunStack.mixed)
+          ? stack
+          : TunStack.mips;
+
+  String get supportedCongestion =>
+      congestionController == 'reno' ? 'reno' : defaultCongestionController;
+
   Future<List<String>> vpnRouteAddress({
     required bool bypassPrivateRoute,
   }) async {

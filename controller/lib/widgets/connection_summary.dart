@@ -94,7 +94,7 @@ class ConnectionSummary extends StatelessWidget {
                     children: [
                       Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.labelMedium?.copyWith(color: ink)),
-                      EmojiText(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      NameText(value,
                           style: theme.textTheme.titleSmall?.copyWith(color: ink)),
                     ],
                   ),

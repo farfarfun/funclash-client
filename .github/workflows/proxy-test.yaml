@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 7d0afa6b77b0b45a718f47ddd2eba19995eedd95
+          ref: 3b41095aa3e916cdec83fe5834471cda906acbd9
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: farfarfun/funclash-api
-          ref: 7d0afa6b77b0b45a718f47ddd2eba19995eedd95
+          ref: 3b41095aa3e916cdec83fe5834471cda906acbd9
           path: funclash-api
           sparse-checkout: |
             /profile/
@@ -174,7 +174,7 @@ jobs:
           cd android
           set -o pipefail
           for delay in 20 60 0; do
-            if bash gradlew :app:testDebugUnitTest --tests '*ServiceStateMachineTest' -x :core:buildDebugCore -x :app:compileFlutterBuildDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
+            if bash gradlew :app:testDebugUnitTest --tests '*ServiceStateMachineTest' :service:testDebugUnitTest --tests '*TunOptionsTest' --tests '*RouteAddressTest' -x :core:buildDebugCore -x :app:compileFlutterBuildDebug 2>&1 | tee "$RUNNER_TEMP/gradle.log"; then
               exit 0
             fi
             grep -Eq 'Received status code (429|50[0234])' "$RUNNER_TEMP/gradle.log" || exit 1

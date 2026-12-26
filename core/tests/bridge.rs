@@ -117,11 +117,17 @@ async fn shared_engine_serves_probes_and_keeps_selection_on_failed_reload() {
     assert_eq!(call(&core, "setupConfig", params).await, "");
     drop(guard);
     assert_eq!(call(&core, "startListener", Value::Null).await, true);
+    for enabled in [true, false] {
+        assert_eq!(call(&core, "updateConfig", json!({"allow-lan":enabled})).await, "");
+        let state = call(&core, "networkReview", json!({"action":"state","port":address.port()})).await;
+        assert_eq!(state["allowLan"], enabled);
+    }
     let target = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let port = target.local_addr().unwrap().port();
     let conflict = call(&core, "updateConfig", json!({"mixed-port":port})).await;
     assert_eq!(conflict, format!("Address already in use (TCP 127.0.0.1:{port})"));
     assert!(TcpListener::bind(address).await.is_err());
+    assert_eq!(fs::read_to_string(home.path().join("config.yaml")).unwrap(), profile.to_string());
     let server = tokio::spawn(async move {
         let (mut stream, _) = target.accept().await.unwrap();
         let mut buf = [0; 1024];
@@ -141,6 +147,9 @@ async fn shared_engine_serves_probes_and_keeps_selection_on_failed_reload() {
     assert_eq!(result["chains"], json!(["DIRECT", "pick"]));
     server.await.unwrap();
     assert_eq!(call(&core, "stopListener", Value::Null).await, true);
+    assert_eq!(call(&core, "updateConfig", json!({"mixed-port":port})).await, "");
+    let saved: Value = serde_json::from_slice(&fs::read(home.path().join("config.yaml")).unwrap()).unwrap();
+    assert_eq!(saved["mixed-port"], port);
     assert_eq!(
         call(&core, "getProxies", Value::Null).await["proxies"]["pick"]["now"],
         "DIRECT"

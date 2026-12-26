@@ -81,6 +81,7 @@ final class PanelService {
               int.parse(profile['id'] as String),
       },
       supportsDnsOverrides = data['supportsDnsOverrides'] == true,
+      supportsSubscriptionRevision = data['supportsSubscriptionRevision'] == true,
       supportsAddedRules = data['supportsAddedRules'] == true,
       mode = Mode.values.byName(data['mode'] as String),
       startedAt = data['startedAt'] as int?;
@@ -91,6 +92,7 @@ final class PanelService {
   final PanelWebDav? webDav;
   final Mode mode;
   final bool supportsAddedRules;
+  final bool supportsSubscriptionRevision;
   final bool supportsActivityPages;
   final bool supportsTrafficHistory;
   final bool supportsTunRetry;

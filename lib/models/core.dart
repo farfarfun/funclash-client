@@ -60,6 +60,7 @@ abstract class VpnOptions with _$VpnOptions {
     required List<String> bypassDomain,
     required String stack,
     @Default([]) List<String> routeAddress,
+    @Default(true) bool explicitRoutes,
     @Default({}) Map<String, String> addresses,
     @Default(0) int mtu,
     @Default('') String congestionController,

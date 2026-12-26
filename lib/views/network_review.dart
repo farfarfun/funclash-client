@@ -130,6 +130,7 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
     final running = state?['running'] == true;
     final pending = running && (state?['tun'] != desired ||
         state?['port'] != patch.mixedPort ||
+        state?['allowLan'] != patch.allowLan ||
         (android && saved != null && active != null && saved != active) ||
         (system.isLinux && desired && redirect != null && redirect != state?['redirect']));
     final tunnel = android ? 'VPN' : l.tun;
@@ -143,6 +144,8 @@ class _NetworkReviewState extends ConsumerState<NetworkReview> {
         if (running && system.isLinux) '${l.autoRedirect} · ${status(state['redirect'] == true)}',
         if (_record != null) '${l.networkProxyOwned} · $_record',
       ],
+      if (running) '${l.allowLan} · ${l.networkSaved} ${status(patch.allowLan)} · '
+          '${l.trialCurrent} ${status(state?['allowLan'] == true)}',
       if (pending) l.networkPending,
       if (denied) l.tunAuthorizationFailed,
       if (state?['portBusy'] == true) l.networkPortBusy,

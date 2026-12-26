@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 enum _HanVariant { simplified, traditional, japanese, korean }
@@ -72,6 +73,10 @@ List<String> appFontFamilyFallback({
   final base = Typography.material2021(platform: platform).black.bodyMedium!;
   return [
     if (fontFamily != null) ?base.fontFamily,
+    if (kIsWeb)
+      ...(_hanVariantOf(locales) == _HanVariant.japanese
+          ? const ['NotoSansJP', 'NotoSansSC']
+          : const ['NotoSansSC', 'NotoSansJP']),
     ...?base.fontFamilyFallback,
     ...?_hanFamilies[platform]?[_hanVariantOf(locales)],
   ];

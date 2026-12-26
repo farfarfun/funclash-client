@@ -311,19 +311,15 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     final l = context.appLocalizations;
     final service = device.online ? device.client.service : null;
     return [
-      _status(device),
       if (service != null) ...[
-        '${l.hostVersion} ${service.version ?? l.unknown}',
         if (service.tunAuthorization == 'denied')
           l.tunAuthorizationFailed
         else
           'VPN · ${switch (service.tunEnabled) {
             true => l.enabled, false => l.disabled, null => l.unknown,
           }}',
-        if (service.webDav?.failed == true) l.webDavFailed,
         if (service.webDav?.lastSync case final sync?)
           '${l.webDavLastSync} · ${sync.showFull}',
-        ?_results[device],
       ],
       if (device.lastSeen case final time?)
         '${device.online ? l.lastUpdated : l.hostLastSeen} · ${time.showFull}',
@@ -334,7 +330,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
     final address = device.endpoint.name;
     final client = device.client;
     final l = context.appLocalizations;
-    final health = _health(device);
+    final service = device.online ? client.service : null;
     final blocked = device.rejected || device.fingerprintChanged;
     return Semantics(
       selected: _current == address,
@@ -364,7 +360,13 @@ class _RemotePanelViewState extends State<RemotePanelView> {
           builder: (_, sample) => Text(
             [
               if (device == devices.active) l.dashboard,
-              ...health,
+              if (_current == address) l.hostViewing,
+              _status(device),
+              if (service?.tunAuthorization == 'denied') l.tunAuthorizationFailed,
+              if (service?.webDav?.failed == true) l.webDavFailed,
+              ?_results[device],
+              if (!device.online && device.lastSeen != null)
+                '${l.hostLastSeen} · ${device.lastSeen!.showFull}',
               if (!device.online && !device.connecting)
                 blocked ? l.hostAdd : l.retry,
               if (client.service?.running == true && sample.hasData)
@@ -530,6 +532,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                               }
                               return TrafficStatistics(
                                 key: ObjectKey(device),
+                                device: device.local ? null : device.endpoint.name,
                                 read: device.client.trafficReport,
                                 configure: device.client.trafficSettings,
                                 padding: EdgeInsets.fromLTRB(16, context.contentTopPadding, 16, 24),
@@ -559,7 +562,7 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                   spacing: 12,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text('${l.selected} · ${_selected.length}'),
+                    Text('${l.selected} · ${_selected.length}\n${_selected.join('\n')}'),
                     TextButton(
                       onPressed: () => _batch(true),
                       child: Text(l.start),
@@ -586,9 +589,9 @@ class _RemotePanelViewState extends State<RemotePanelView> {
                     ],
                   ],
                 ),
-              if (address != null && client != null && client.isLinked) ...[
+              if (_selected.isEmpty && address != null && client != null && client.isLinked) ...[
                 const Divider(height: 32),
-                if (_selected.isEmpty && client.service!.webDav != null)
+                if (client.service!.webDav != null)
                   AbsorbPointer(
                     absorbing: _pending.contains(address),
                     child: _webDav(

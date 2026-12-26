@@ -73,7 +73,8 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   late final TextEditingController _autoUpdateDurationController;
   late bool _autoUpdate;
   String? _rawText;
-  String? _fileRevision;
+  Future<String?>? _fileRevision;
+  bool _saving = false;
   late Profile _baseline = widget.profile;
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final _fileInfoNotifier = ValueNotifier<FileInfo?>(null);
@@ -97,8 +98,16 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     );
     _setupAction = ref.read(setupActionProvider.notifier);
     if (widget.profile.type != ProfileType.custom) {
-      _updateFileInfo();
+      _startDraft();
     }
+  }
+
+  void _startDraft() {
+    _fileRevision = database.draftFile(_baseline.id).then<String?>(
+      (file) => file.revision,
+      onError: (Object _) => null,
+    );
+    unawaited(_updateFileInfo());
   }
 
   /// A profile whose file has not downloaded yet still gets the row: it is the
@@ -113,7 +122,16 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   }
 
   Future<void> _handleConfirm() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    _saving = true;
+    try {
+      await _save();
+    } finally {
+      _saving = false;
+    }
+  }
+
+  Future<void> _save() async {
     var profile = _baseline.copyWith(
       url: _urlController.text,
       airportUrl: _airportUrlController.text.trim(),
@@ -121,7 +139,9 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       label: _labelController.text,
       autoUpdate: _autoUpdate,
       autoUpdateDuration: Duration(
-        minutes: int.parse(_autoUpdateDurationController.text),
+        minutes: _autoUpdate
+            ? int.parse(_autoUpdateDurationController.text)
+            : _baseline.autoUpdateDuration.inMinutes,
       ),
     );
     final profilesAction = ref.read(profilesActionProvider.notifier);
@@ -135,8 +155,14 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
         profile = profile.copyWith(autoUpdate: false);
       }
     }
+    final replacesFile = _fileData != null || profile.url != _baseline.url ||
+        profile.ageSecretKey != _baseline.ageSecretKey;
+    final revision = replacesFile ? await _fileRevision : null;
+    if (!mounted) return;
     final saved = await globalState.safeRun(
-      () => profilesAction.saveDraft(_baseline, profile, _fileData, fileRevision: _fileRevision),
+      () => replacesFile && revision == null
+          ? Future.value(false)
+          : profilesAction.saveDraft(_baseline, profile, _fileData, fileRevision: revision),
       silence: false,
     );
     if (saved == null || !mounted) return;
@@ -164,7 +190,6 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           _baseline = latest;
           _fileData = null;
           _rawText = null;
-          _fileRevision = null;
           _labelController.text = latest.label;
           _urlController.text = latest.url;
           _airportUrlController.text = latest.airportUrl;
@@ -172,7 +197,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           _autoUpdate = latest.autoUpdate;
           _autoUpdateDurationController.text = latest.autoUpdateDuration.inMinutes.toString();
         });
-        await _updateFileInfo();
+        _startDraft();
       }
       return;
     }
@@ -219,7 +244,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       load: () async {
         if (_rawText case final String draft) return draft;
         final file = await database.draftFile(_baseline.id, text: true);
-        _fileRevision = file.revision;
+        _fileRevision = Future.value(file.revision);
         return _rawText = file.text;
       },
       onSave: (context, _, content) => _handleSaveEdit(context, content),
@@ -254,7 +279,6 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
   Future<void> _uploadProfileFile() async {
     final platformFile = await globalState.safeRun(picker.pickerFile);
     if (platformFile == null) return;
-    _fileRevision ??= (await database.draftFile(_baseline.id)).revision;
     _fileData = await platformFile.readBytes();
     _rawText = await globalState.safeRun(() => compute(_decodeDraft, _fileData!));
     if (!mounted) {
@@ -266,19 +290,23 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     );
   }
 
-  Future<void> _handleBack() async {
-    final appLocalizations = context.appLocalizations;
-    final res = await dialogs.showMessage(
-      title: appLocalizations.tip,
-      message: TextSpan(text: appLocalizations.fileIsUpdate),
-    );
-    if (res == true) {
-      unawaited(_handleConfirm());
-    } else {
-      if (mounted) {
-        Navigator.of(context).pop();
-      }
+  Future<bool> _handleBack(BuildContext context) async {
+    if (_saving) return false;
+    if (_fileData == null &&
+        _labelController.text == _baseline.label &&
+        _urlController.text == _baseline.url &&
+        _airportUrlController.text == _baseline.airportUrl &&
+        _ageSecretKeyController.text == _baseline.ageSecretKey &&
+        _autoUpdate == _baseline.autoUpdate &&
+        _autoUpdateDurationController.text == _baseline.autoUpdateDuration.inMinutes.toString()) {
+      return true;
     }
+    final l = context.appLocalizations;
+    return await dialogs.showMessage(
+      context: context,
+      title: l.tip,
+      message: TextSpan(text: l.discardChanges),
+    ) == true;
   }
 
   @override
@@ -324,13 +352,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
       policy: PageTraversalPolicy(),
       child: PageFocusScope(
         child: CommonPopScope(
-          onPop: (context) {
-            if (_fileData == null) {
-              return true;
-            }
-            _handleBack();
-            return false;
-          },
+          onPop: _handleBack,
           child: CommonScaffold(
             title: appLocalizations.edit,
             iconActions: [

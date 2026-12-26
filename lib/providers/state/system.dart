@@ -231,7 +231,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
   }
   return VpnOptions(
     enable: flags['enable'] as bool,
-    stack: tun.stack.name,
+    stack: tun.supportedStack(linux: false).name,
     systemProxy: flags['systemProxy'] as bool,
     port: clashConfig.mixedPort,
     ipv6: vpnSetting.ipv6,
@@ -242,7 +242,7 @@ Future<VpnOptions> vpnOptions(Ref ref) async {
     bypassDomain: networkSetting.bypassDomain,
     routeAddress: await routeAddress,
     mtu: tun.mtu,
-    congestionController: tun.congestionController,
+    congestionController: tun.supportedCongestion,
   );
 }
 

@@ -146,37 +146,34 @@ class RouteAddressTest {
 
 class TunOptionsTest {
     @Test
-    fun sendsAddressPairsToNativeWithoutOtherSettings() {
-        val options = optionsWithRoutes(emptyList())
-        assertEquals("{}", options.addressBytes.decodeToString())
-        val custom = options.copy(addresses = mapOf("ipv4" to "10.233.0.1", "dns4" to "10.233.0.2"))
-        val data = JsonParser.parseString(custom.addressBytes.decodeToString()).asJsonObject
-        assertEquals(2, data.size())
-        assertEquals("10.233.0.2", data["dns4"].asString)
+    fun onlyLegacyImplicitGlobalRoutesExpandAtStartup() {
+        val legacy = optionsWithRoutes(emptyList())
+        val global = listOf("0.0.0.0/0", "::/0")
+        assertEquals(global, legacy.forStartup(7891, true).routeAddress)
+        assertTrue(legacy.forStartup(7891, false).routeAddress.isEmpty())
+        assertTrue(legacy.copy(explicitRoutes = true).forStartup(7891, true).routeAddress.isEmpty())
+        assertEquals(7891, legacy.forStartup(7891, true).port)
+        assertThrows(IllegalArgumentException::class.java) { legacy.forStartup(0, true) }
+    }
+
+    @Test
+    fun sendsEffectiveStackAndAddressPairsToNative() {
+        val options = optionsWithRoutes(emptyList()).copy(
+            addresses = mapOf("ipv4" to "10.233.0.1", "dns4" to "10.233.0.2"),
+            congestionController = "reno",
+        )
+        val data = JsonParser.parseString(options.forStartup(7890, false).tunOptions).asJsonObject
+        assertEquals("mips", data["stack"].asString)
+        assertEquals("reno", data["congestion-controller"].asString)
+        assertEquals("10.233.0.2", data["addresses"].asJsonObject["dns4"].asString)
+        for (old in listOf("bbr", "bbr3", null)) {
+            assertEquals("cubic", options.copy(congestionController = old).forStartup(7890, false).congestionController)
+        }
     }
 
     @Test
     fun `an unset mtu falls back to the core default`() {
         assertEquals(9000, optionsWithRoutes(emptyList()).tunMtu)
         assertEquals(1400, optionsWithRoutes(emptyList()).copy(mtu = 1400).tunMtu)
-    }
-
-    @Test
-    fun `hands the core the mtu the builder was given`() {
-        val options = optionsWithRoutes(emptyList()).copy(congestionController = "bbr")
-
-        val json = JsonParser.parseString(options.tunOptions).asJsonObject
-
-        assertEquals(9000, json["mtu"].asInt)
-        assertEquals("bbr", json["congestion-controller"].asString)
-    }
-
-    @Test
-    fun `a state saved before the options existed still encodes`() {
-        val options = optionsWithRoutes(emptyList()).copy(congestionController = null)
-
-        val json = JsonParser.parseString(options.tunOptions).asJsonObject
-
-        assertEquals("", json["congestion-controller"].asString)
     }
 }

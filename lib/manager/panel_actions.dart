@@ -9,6 +9,7 @@ Map<String, Object?> panelServiceSnapshot(ProviderReader read, {String? version}
   'tunAuthorization': read(authorizedTunEnableProvider).name,
   'supportsActivityPages': true,
   'supportsAddedRules': true,
+  'supportsSubscriptionRevision': true,
   'supportsDnsOverrides': true,
   'mode': read(patchClashConfigProvider).mode.name,
   'active': read(currentProfileIdProvider)?.toString(),
@@ -122,6 +123,8 @@ Future<Object?> handlePanelHostAction(
               (name) => name is String && name.isNotEmpty && name.length <= 1024,
             ) =>
       await _delays(read, id, names.cast<String>()),
+    ('panel.getSubscriptionRevision', final String id) =>
+      (await database.draftFile(_panelProfile(read, id, remote: true).id)).revision,
     ('panel.importSubscription' || 'panel.editSubscription', final Map data) =>
       await read(profilesActionProvider.notifier).panelSubscription(
         method, data.cast<String, dynamic>(), authorized: authorized,

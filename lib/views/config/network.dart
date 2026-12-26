@@ -186,10 +186,13 @@ class TunStackItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, ref) {
+    final options = [TunStack.mips, if (system.isLinux) ...[TunStack.system, TunStack.mixed]];
     return ConfigOptionsItem<TunStack>(
       title: (l) => l.stackMode,
-      options: TunStack.values,
-      textBuilder: (stack) => stack.name,
+      options: options,
+      textBuilder: (stack) => options.contains(stack)
+          ? stack.name
+          : '${stack.name} · ${context.appLocalizations.hostUnsupported} → mips',
       selector: patchClashConfigProvider.select((state) => state.tun.stack),
       onChanged: _tunWriter((state, value) => state.copyWith.tun(stack: value)),
     );
@@ -307,8 +310,6 @@ const _maxUint32 = 0xFFFFFFFF;
 const _congestionControllers = [
   defaultCongestionController,
   'reno',
-  'bbr',
-  'bbr3',
 ];
 
 class _NumberItem extends ConsumerWidget {
@@ -382,7 +383,9 @@ List<Widget> tunItems({
       ConfigOptionsItem<String>(
         title: (l) => l.congestionController,
         options: _congestionControllers,
-        textBuilder: (value) => value,
+        textBuilder: (value) => _congestionControllers.contains(value)
+            ? value
+            : '$value · ${currentAppLocalizations.hostUnsupported} → cubic',
         selector: patchClashConfigProvider.select(
           (state) => state.tun.congestionController,
         ),
@@ -423,7 +426,7 @@ class TunSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isMipsStack = ref.watch(
       patchClashConfigProvider.select(
-        (state) => state.tun.stack == TunStack.mips,
+        (state) => state.tun.supportedStack(linux: system.isLinux) == TunStack.mips,
       ),
     );
     final appLocalizations = context.appLocalizations;

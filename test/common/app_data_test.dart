@@ -31,6 +31,7 @@ void main() {
       ..writeAsStringSync('not a database');
     final profilesDir = Directory(join(await appPath.profilesPath, '1'))
       ..createSync(recursive: true);
+    final journal = Directory(join(home.path, '.database.sqlite.recovery'))..createSync();
     final broken = db.Database(databaseFile.path);
     db.database = broken;
     await expectLater(broken.profilesDao.query().get(), throwsA(anything));
@@ -46,5 +47,6 @@ void main() {
           'the file most likely to be why startup failed',
     );
     expect(profilesDir.parent.existsSync(), isFalse);
+    expect(journal.existsSync(), isFalse);
   });
 }

@@ -96,7 +96,7 @@ class Database {
     return result['result'];
   });
 
-  Future<({Profile profile, Object? previous, bool download})> draftSubscription(
+  Future<({Profile profile, Object? previous, bool download, String? fileRevision})> draftSubscription(
     String method,
     Map<String, dynamic> data,
   ) async {
@@ -109,6 +109,7 @@ class Database {
       profile: _profile(result['profile']),
       previous: result['previous'],
       download: result['download'] as bool,
+      fileRevision: result['fileRevision'] as String?,
     );
   }
 

@@ -248,6 +248,7 @@ class BackupAction extends _$BackupAction {
   Future<String> _createArchive(String workDir) async {
     final databaseSnapshotPath = join(workDir, backupDatabaseName);
     await ref.read(profilesProvider.notifier).pendingWrites;
+    final revision = await database.revision();
     await database.snapshot(databaseSnapshotPath);
     final config = ref.read(configProvider);
     final configMap = config.copyWith(
@@ -263,6 +264,9 @@ class BackupAction extends _$BackupAction {
       databaseSnapshotPath: databaseSnapshotPath,
       homeDirPath: await appPath.homeDirPath,
     ));
+    if (revision != await database.revision()) {
+      throw MessageException(currentAppLocalizations.databaseWriteFailedTip);
+    }
     return archivePath;
   }
 
@@ -313,6 +317,8 @@ class BackupAction extends _$BackupAction {
     await _clearReplacedProviderCaches(previousProviders);
     await _clearOutdatedCompiledRuleSets(data.clashProviders);
     if (restoredConfig == null) {
+      final active = await database.resumeSubscriptions(ref.read(currentProfileIdProvider));
+      if (ref.mounted) ref.read(currentProfileIdProvider.notifier).value = active;
       return;
     }
     // A desktop backup carries no package lists; the apps picked here stay.

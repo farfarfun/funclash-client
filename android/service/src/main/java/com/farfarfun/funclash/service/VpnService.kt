@@ -11,7 +11,8 @@ import com.farfarfun.funclash.common.GlobalState
 import com.farfarfun.funclash.common.R as CommonR
 import com.farfarfun.funclash.core.Core
 import com.farfarfun.funclash.service.models.VpnOptions
-import com.farfarfun.funclash.service.models.addressBytes
+import com.farfarfun.funclash.service.models.forStartup
+import com.farfarfun.funclash.service.models.tunOptions
 import com.farfarfun.funclash.service.models.getIpv4RouteAddress
 import com.farfarfun.funclash.service.models.getIpv6RouteAddress
 import com.farfarfun.funclash.service.models.toCIDR
@@ -67,8 +68,10 @@ class VpnService : SystemVpnService(), ManagedService {
         notifyVpnRevoked()
     }
 
-    private fun handleStart(options: VpnOptions) {
-        val addresses = options.addressBytes
+    private fun handleStart(saved: VpnOptions) {
+        val runtime = Core.vpnStartup()
+        val options = saved.forStartup(runtime.optInt("port"), runtime.getBoolean("implicitGlobal"))
+        val settings = options.tunOptions.encodeToByteArray()
         val fd = with(Builder()) {
             addAddressAndRoutes(options)
             addDnsServers(options)
@@ -98,7 +101,7 @@ class VpnService : SystemVpnService(), ManagedService {
         synchronized(tunLock) {
             tunRunning = true
             try {
-                check(Core.startTun(fd, options.tunMtu, options.ipv6, options.dnsHijacking, addresses)) {
+                check(Core.startTun(fd, options.tunMtu, options.ipv6, options.dnsHijacking, settings)) {
                     "Core rejected the tun file descriptor"
                 }
             } catch (error: Exception) {

@@ -27,6 +27,7 @@ data class VpnOptions(
     val mtu: Int = 0,
     val congestionController: String? = null,
     val addresses: Map<String, String>? = null,
+    val explicitRoutes: Boolean? = null,
 )
 
 private const val DEFAULT_TUN_MTU = 9000
@@ -40,13 +41,26 @@ private val gson = Gson()
 val VpnOptions.tunMtu: Int
     get() = if (mtu > 0) mtu.coerceIn(TUN_MTU_RANGE) else DEFAULT_TUN_MTU
 
-val VpnOptions.addressBytes: ByteArray
-    get() = gson.toJson(addresses.orEmpty()).toByteArray()
+fun VpnOptions.forStartup(corePort: Int, implicitGlobal: Boolean): VpnOptions {
+    val routes = if (routeAddress.isEmpty() && explicitRoutes == null && implicitGlobal) {
+        listOf("0.0.0.0/0", "::/0")
+    } else {
+        routeAddress
+    }
+    if (systemProxy) require(corePort in 1..65535) { "Invalid proxy port" }
+    return copy(
+        routeAddress = routes,
+        port = if (systemProxy) corePort else port,
+        stack = "mips",
+        congestionController = if (congestionController == "reno") "reno" else "cubic",
+    )
+}
 
 val VpnOptions.tunOptions: String
     get() = gson.toJson(
         mapOf(
-            "mtu" to tunMtu,
+            "addresses" to addresses.orEmpty(),
+            "stack" to stack,
             "congestion-controller" to congestionController.orEmpty(),
         ),
     )

@@ -1434,7 +1434,7 @@ const _ntp = YamlSchema.map({
 const _tun = YamlSchema.map({'enable': _bool, ..._tunFields});
 
 const _tunFields = {
-  'stack': YamlSchema.scalar(['mixed', 'system', 'gvisor', 'mips']),
+  'stack': YamlSchema.scalar(['mixed', 'system', 'mips']),
   'device': _str,
   'dns-hijack': YamlSchema.list(YamlSchema.scalar(['any:53', 'tcp://any:53'])),
   'auto-route': _bool,
@@ -1480,7 +1480,7 @@ const _tunFields = {
   'include-mac-address': _strList,
   'exclude-mac-address': _strList,
   'icmp-timeout': _str,
-  'congestion-controller': YamlSchema.scalar(['cubic', 'reno', 'bbr', 'bbr3']),
+  'congestion-controller': YamlSchema.scalar(['cubic', 'reno']),
   'file-descriptor': _str,
   'recvmsgx': _bool,
   'sendmsgx': _bool,

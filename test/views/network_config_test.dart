@@ -124,11 +124,11 @@ void main() {
   group('option pickers', () {
     testWidgets('the stack picker writes the chosen tun stack', (tester) async {
       await pumpItem(tester, const TunStackItem());
-      final initial = container.read(patchClashConfigProvider).tun.stack;
-      final target = TunStack.values.firstWhere((item) => item != initial);
+      final target = system.isLinux ? TunStack.system : TunStack.mips;
 
       await tester.tap(find.byType(ListTile).first);
       await tester.pumpAndSettle();
+      expect(find.text(TunStack.gvisor.name), findsNothing);
       await tester.tap(find.text(target.name).last);
       await tester.pumpAndSettle();
 

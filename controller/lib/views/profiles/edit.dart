@@ -29,31 +29,67 @@ class _EditProfileViewState extends State<EditProfileView> {
   late String _label = widget.profile.label;
   late String _airport = widget.profile.airportUrl;
   late bool _auto = widget.profile.autoUpdate;
-  late int _minutes = widget.profile.autoUpdateDuration.inMinutes;
+  late String _minutes = widget.profile.autoUpdateDuration.inMinutes.toString();
+  Future<String?>? _revision;
   String _replacement = '';
   bool _saving = false;
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.client.service?.supportsSubscriptionRevision == true) {
+      _revision = widget.client.subscriptionRevision(widget.profile.id)
+          .onError((Object _, _) => null);
+    }
+  }
+
+  Future<bool> _handleBack(BuildContext context) async {
+    if (_saving) return false;
+    final profile = widget.profile;
+    if (_label == profile.label && _replacement.isEmpty &&
+        _airport == profile.airportUrl && _auto == profile.autoUpdate &&
+        _minutes == profile.autoUpdateDuration.inMinutes.toString()) {
+      return true;
+    }
+    final l = context.appLocalizations;
+    return await dialogs.showMessage(
+      context: context,
+      title: l.tip,
+      message: TextSpan(text: l.discardChanges),
+    ) == true;
+  }
+
   Future<void> _save() async {
     if (_saving || !_formKey.currentState!.validate()) return;
-    _formKey.currentState!.save();
     setState(() => _saving = true);
-    final ok = await globalState.loadingRun(() async {
-      await widget.client.editSubscription(
-        widget.profile.copyWith(
-          label: _label,
-          url: _replacement,
-          airportUrl: _airport,
-          autoUpdate: _auto,
-          autoUpdateDuration: Duration(minutes: _minutes),
-        ),
-        widget.profile,
-      );
-      return true;
-    }, tag: LoadingTag.profiles);
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (ok == true && ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.pop(context);
+    try {
+      final ok = await globalState.loadingRun(() async {
+        final replacement = _replacement.trim();
+        final revision = replacement.isEmpty ? null : await _revision;
+        if (!mounted) return false;
+        if (replacement.isNotEmpty && _revision != null && revision == null) {
+          throw MessageException(context.appLocalizations.draftConflict);
+        }
+        await widget.client.editSubscription(
+          widget.profile.copyWith(
+            label: _label.trim(),
+            url: replacement,
+            airportUrl: _airport.trim(),
+            autoUpdate: _auto,
+            autoUpdateDuration: _auto
+                ? Duration(minutes: int.parse(_minutes))
+                : widget.profile.autoUpdateDuration,
+          ),
+          widget.profile,
+          fileRevision: revision,
+        );
+        return true;
+      }, tag: LoadingTag.profiles);
+      if (ok == true && mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -70,7 +106,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           validator: (value) => value == null || value.trim().isEmpty
               ? l.profileNameNullValidationDesc
               : null,
-          onSaved: (value) => _label = value!.trim(),
+          onChanged: (value) => _label = value,
         ),
       ),
       ListItem(
@@ -89,7 +125,7 @@ class _EditProfileViewState extends State<EditProfileView> {
               value == null || value.trim().isEmpty || value.isSubscriptionUrl
               ? null
               : l.profileUrlInvalidValidationDesc,
-          onSaved: (value) => _replacement = value!.trim(),
+          onChanged: (value) => _replacement = value,
         ),
       ),
       ListItem(
@@ -107,7 +143,7 @@ class _EditProfileViewState extends State<EditProfileView> {
               value == null || value.trim().isEmpty || value.isSubscriptionUrl
               ? null
               : l.airportUrlInvalidValidationDesc,
-          onSaved: (value) => _airport = value!.trim(),
+          onChanged: (value) => _airport = value,
         ),
       ),
       if (widget.client.service?.supportsDnsOverrides == true)
@@ -133,7 +169,7 @@ class _EditProfileViewState extends State<EditProfileView> {
       if (_auto)
         ListItem(
           title: TextFormField(
-            initialValue: _minutes.toString(),
+            initialValue: _minutes,
             keyboardType: TextInputType.number,
             inputFormatters: TextInputLimits.digitsOnly(
               TextInputLimits.interval,
@@ -145,29 +181,32 @@ class _EditProfileViewState extends State<EditProfileView> {
                   ? null
                   : l.profileAutoUpdateIntervalInvalidValidationDesc;
             },
-            onSaved: (value) => _minutes = int.parse(value!),
+            onChanged: (value) => _minutes = value,
           ),
         ),
     ];
-    return CommonScaffold(
-      title: l.edit,
-      isLoading: _saving,
-      iconActions: [
-        IconButtonData(
-          glyph: AppGlyphs.check,
-          onPressed: _save,
-          tooltip: l.save,
-        ),
-      ],
-      body: Form(
-        key: _formKey,
-        child: Builder(
-          builder: (context) => SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: context.contentTopPadding,
-              bottom: BottomInsetScope.of(context) + 16,
+    return CommonPopScope(
+      onPop: _handleBack,
+      child: CommonScaffold(
+        title: l.edit,
+        isLoading: _saving,
+        iconActions: [
+          IconButtonData(
+            glyph: AppGlyphs.check,
+            onPressed: _save,
+            tooltip: l.save,
+          ),
+        ],
+        body: Form(
+          key: _formKey,
+          child: Builder(
+            builder: (context) => SingleChildScrollView(
+              padding: EdgeInsets.only(
+                top: context.contentTopPadding,
+                bottom: BottomInsetScope.of(context) + 16,
+              ),
+              child: Column(spacing: 24, children: items),
             ),
-            child: Column(spacing: 24, children: items),
           ),
         ),
       ),

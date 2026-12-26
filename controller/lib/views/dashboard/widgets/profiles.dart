@@ -10,7 +10,6 @@ import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'row_card.dart';
 
 const _usageGap = 8.0;
 
@@ -114,8 +113,8 @@ class _ProfileLine extends StatelessWidget {
       spacing: _usageGap,
       children: [
         Expanded(
-          child: OverflowTooltipText(
-            text: profile.realLabel,
+          child: NameText(
+            profile.realLabel,
             style: context.textTheme.bodyMedium?.adjustSize(1),
           ),
         ),
@@ -137,7 +136,7 @@ class _UsageText extends StatelessWidget {
     return Tooltip(
       message: '${used.traffic.show} / ${info.total.traffic.show}',
       child: Text(
-        '$percent%',
+        '${context.appLocalizations.quotaUsed} $percent%',
         maxLines: 1,
         style: context.textTheme.labelMedium?.copyWith(
           color: context.colorScheme.onSurfaceVariant,
@@ -189,11 +188,7 @@ class _ProfilePickerSheet extends ConsumerWidget {
               child: ListItem.radio(
                 value: profile.id,
                 onTap: () => select(profile.id),
-                title: EmojiText(
-                  profile.realLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                title: NameText(profile.realLabel),
               ),
             );
           },

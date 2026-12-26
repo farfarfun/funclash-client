@@ -25,6 +25,7 @@ List<int> trafficBounds(DateTime start, DateTime end) {
 class TrafficStatistics extends StatefulWidget {
   const TrafficStatistics({
     super.key,
+    this.device,
     required this.read,
     required this.configure,
     required this.padding,
@@ -33,13 +34,28 @@ class TrafficStatistics extends StatefulWidget {
   final Future<_Map> Function(_Map) read;
   final Future<bool> Function(_Map) configure;
   final EdgeInsets padding;
+  final String? device;
 
   @override
   State<TrafficStatistics> createState() => _TrafficStatisticsState();
 }
 
 class _TrafficStatisticsState extends State<TrafficStatistics> {
+  final _trendScroll = ScrollController();
   int _revision = 0;
+  bool _loading = false;
+
+  String get _target {
+    final l = context.appLocalizations;
+    return widget.device == null ? l.hostLocal : '${l.remote} · ${widget.device}';
+  }
+
+  @override
+  void dispose() {
+    _trendScroll.dispose();
+    super.dispose();
+  }
+
   int _range = 0;
   int? _focus;
   String _dimension = 'app';
@@ -64,7 +80,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     _range = index;
     _edges = trafficBounds(first, now);
     _focus = null;
-    _refresh();
+    _refresh(reset: true);
   }
 
   Future<void> _choose() async {
@@ -78,13 +94,15 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     _range = 3;
     _edges = trafficBounds(dates.start, dates.end);
     _focus = null;
-    await _refresh();
+    await _refresh(reset: true);
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool reset = false}) async {
     final revision = ++_revision;
+    if (reset && _trendScroll.hasClients) _trendScroll.jumpTo(0);
     setState(() {
-      _data = null;
+      if (reset) _data = null;
+      _loading = true;
       _error = false;
     });
     try {
@@ -93,9 +111,19 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
         'dimension': _dimension,
         'focus': _focus,
       });
-      if (mounted && revision == _revision) setState(() => _data = result);
+      if (mounted && revision == _revision) {
+        setState(() {
+          _loading = false;
+          _data = result;
+        });
+      }
     } catch (_) {
-      if (mounted && revision == _revision) setState(() => _error = true);
+      if (mounted && revision == _revision) {
+        setState(() {
+          _loading = false;
+          _error = true;
+        });
+      }
     }
   }
 
@@ -108,7 +136,12 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
         context: context,
         builder: (context) => AlertDialog(
           title: Text(clear ? l.usageClear : details == false ? l.usageForget : l.usageRetention),
-          content: days == null ? null : Text('${data['days']} → $days'),
+          content: Text([
+            _target,
+            if (clear) l.usageClearScope
+            else if (days != null) '${data['days']} → $days · ${l.usageShorten}'
+            else l.usageTotalsKept,
+          ].join('\n\n')),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: Text(l.cancel)),
             FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.confirm)),
@@ -125,7 +158,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
         'clear': clear,
       });
       if (!ok) throw StateError('traffic settings');
-      if (mounted) await _refresh();
+      if (mounted) await _refresh(reset: clear || details == false || days != null);
     } catch (_) {
       if (mounted) setState(() => _error = true);
     } finally {
@@ -147,6 +180,7 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     return SizedBox(
       height: 128,
       child: ListView.separated(
+        controller: _trendScroll,
         scrollDirection: Axis.horizontal,
         itemCount: rows.length,
         separatorBuilder: (_, _) => const SizedBox(width: 4),
@@ -156,9 +190,10 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
           final total = row['total'] as int;
           final label = _label(time);
           final l = context.appLocalizations;
-          final value = row['damaged'] == true
-              ? l.usageDamaged
-              : row['recorded'] == false ? l.usageNoRecord : total.traffic.show;
+          final value = [
+            row['recorded'] == false ? l.usageNoRecord : total.traffic.show,
+            if (row['damaged'] == true) l.usageDamaged,
+          ].join(' · ');
           final selected = time == _focus;
           return Semantics(
             selected: selected,
@@ -215,6 +250,9 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     final total = up + down;
     final days = data['days'] as int;
     final rows = data['rows'] as List<dynamic>;
+    final selected = rows.where((row) => _focus == null || row['time'] == _focus);
+    final recorded = selected.any((row) => row['recorded'] != false);
+    final ready = !_loading && !_error;
     final first = data['first'] as int?;
     final last = data['last'] as int?;
     String stamp(int time) {
@@ -235,20 +273,27 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
       if (rows.any((row) => row['damaged'] == true))
         Text(l.usageDamaged, style: TextStyle(color: colors.error)),
       if (first != null && last != null)
-        Text('${l.usageSamples} · ${stamp(first)} – ${stamp(last)}')
-      else if (data.containsKey('first'))
-        Text(l.usageNoRecord),
+        Text('${l.usageSamples} · ${stamp(first)} – ${stamp(last)}'),
       _trend(rows),
       if (_focus case final time?)
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: InputChip(label: Text(_label(time)), onDeleted: () {
+          child: InputChip(label: Text('${l.selected} · ${_label(time)}'), onDeleted: () {
             _focus = null;
             _refresh();
           }),
         ),
+      if (_focus == null) Text(l.usageWholeRange),
       const SizedBox(height: 12),
-      Row(
+      if (_loading)
+        const LinearProgressIndicator()
+      else if (_error)
+        TextButton(onPressed: _refresh, child: Text('${l.serviceFailed} · ${l.retry}'))
+      else if (!recorded) ...[
+        Text('${l.totalTraffic} · —'),
+        Semantics(liveRegion: true, child: Text(l.usageNoRecord)),
+      ] else
+        Row(
         children: [
           SizedBox.square(
             dimension: 92,
@@ -289,14 +334,20 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
             },
           ),
       ]),
-      if (data['captured'] != true) Text(l.usageMissing),
-      for (final row in data['leaders'] as List)
-        rank(row['name'] as String, row['bytes'] as int),
-      if (data['other'] case final int value when value > 0) rank(l.other, value),
-      if (data['unknown'] case final int value when value > 0) rank(l.usageUnassigned, value),
+      if (ready && recorded) ...[
+        if (data['details'] == false)
+          Text(l.usageDisabled)
+        else if (data['captured'] != true)
+          Text(l.usageMissing),
+        for (final row in data['leaders'] as List)
+          rank(row['name'] as String, row['bytes'] as int),
+        if (data['other'] case final int value when value > 0) rank(l.other, value),
+        if (data['unknown'] case final int value when value > 0) rank(l.usageUnassigned, value),
+      ],
       const Divider(),
       SwitchListTile(
         title: Text(l.usageDetails),
+        subtitle: Text(_target),
         value: data['details'] == true,
         onChanged: (v) => _save(details: v),
       ),
@@ -323,9 +374,12 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
     return SelectionArea(
       child: IgnorePointer(
         ignoring: _saving,
-        child: ListView(
-          padding: widget.padding,
-          children: [
+        child: Padding(
+          padding: EdgeInsets.only(top: widget.padding.top),
+          child: ListView(
+            padding: widget.padding.copyWith(top: 0),
+            children: [
+            Text(_target, style: context.textTheme.titleSmall),
             Wrap(spacing: 8, children: [
               for (var i = 0; i < labels.length; i++)
                 ChoiceChip(
@@ -341,13 +395,14 @@ class _TrafficStatisticsState extends State<TrafficStatistics> {
                 ),
               TextButton(onPressed: _refresh, child: Text(l.update)),
             ]),
-            if (_error)
-              Text(l.serviceFailed)
-            else if (_data case final data?)
+            if (_data case final data?)
               ..._snapshot(data)
+            else if (_error)
+              TextButton(onPressed: _refresh, child: Text('${l.serviceFailed} · ${l.retry}'))
             else
               const LinearProgressIndicator(),
-          ],
+            ],
+          ),
         ),
       ),
     );

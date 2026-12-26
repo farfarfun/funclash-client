@@ -141,10 +141,9 @@ class ProxyCard extends ConsumerWidget {
                   spacing: 6,
                   children: [
                     Expanded(
-                      child: EmojiText(
+                      child: NameText(
                         proxy.name,
                         maxLines: nameLines,
-                        overflow: TextOverflow.ellipsis,
                         style: context.textTheme.bodyMedium?.toSoftBold.copyWith(
                           color: isSelected ? context.colorScheme.primary : null,
                         ),

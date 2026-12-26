@@ -69,6 +69,9 @@ object Core {
         }
     }
 
+    fun vpnStartup(): JSONObject =
+        call("networkReview", JSONObject().put("action", "vpnStartup")) as JSONObject
+
     fun startListener() { check(call("startListener") == true) }
     fun stopListener() { check(call("stopListener") == true) }
     fun getTraffic(onlyStatisticsProxy: Boolean) = call("getTraffic", onlyStatisticsProxy).toString()

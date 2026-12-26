@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:funclash_controller/widgets/emoji_text.dart';
+
 import 'package:funclash/common/common.dart';
 import 'package:funclash/icons/icons.dart';
 import 'package:funclash/state.dart';
@@ -239,12 +241,14 @@ class ExpireChip extends StatelessWidget {
 /// A title followed by an optional count chip and an expiry chip. The expiry
 /// chip gives way before it would squeeze the title below half the row.
 class ChipTitle extends StatelessWidget {
+  final bool showSuffix;
   final String title;
   final String? chip;
   final DateTime? expire;
   final TextStyle? style;
 
   const ChipTitle({
+    this.showSuffix = false,
     super.key,
     required this.title,
     this.chip,
@@ -273,7 +277,7 @@ class ChipTitle extends StatelessWidget {
     final style = this.style;
     final chip = this.chip;
     final expire = this.expire;
-    final text = Text(
+    final text = showSuffix ? NameText(title, style: style) : Text(
       title,
       style: style,
       strutStyle: StrutStyle.fromTextStyle(
