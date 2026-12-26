@@ -20,7 +20,10 @@ def digest(path):
 def manifest(root, sdk):
     files = {}
     for package in ROOTS:
-        for pattern in PATTERNS:
+        patterns = PATTERNS
+        if package == Path("controller/lib"):
+            patterns += ("common/contributors.dart",)
+        for pattern in patterns:
             sources = list((root / package).glob(pattern))
             if not sources:
                 raise ValueError(f"Missing generated sources in {package}/{pattern}")

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:funclash_controller/common/common.dart';
+import 'package:funclash_controller/common/contributors.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/providers/providers.dart';
@@ -10,21 +11,8 @@ import 'package:funclash_controller/widgets/scaffold.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-@immutable
-class Contributor {
-  final String avatar;
-  final String name;
-
-  const Contributor({required this.avatar, required this.name});
-}
-
 class AboutView extends ConsumerWidget {
   const AboutView({super.key});
-
-  static const _contributors = [
-    Contributor(avatar: 'assets/images/avatar/june2.jpg', name: 'June2'),
-    Contributor(avatar: 'assets/images/avatar/arue.jpg', name: 'Arue'),
-  ];
 
   Future<void> _checkUpdate(BuildContext context, WidgetRef ref) async {
     if (ref.read(loadingProvider(LoadingTag.checkUpdate))) return;
@@ -108,15 +96,16 @@ class AboutView extends ConsumerWidget {
             ],
           ),
           generateSectionV3(
-            title: appLocalizations.otherContributors,
+            title: appLocalizations.contributors,
             items: [
-              for (final contributor in _contributors)
+              for (final login in projectContributors)
                 ListItem(
-                  leading: CircleAvatar(
-                    foregroundImage: AssetImage(contributor.avatar),
-                  ),
-                  title: Text(contributor.name),
-                  subtitle: Text(appLocalizations.appIconDesign),
+                  leading: CircleAvatar(child: Text(login[0].toUpperCase())),
+                  title: Text('@$login'),
+                  trailing: const GlyphIcon(AppGlyphs.openExternal),
+                  onTap: () {
+                    dialogs.openUrl('https://github.com/$login');
+                  },
                 ),
             ],
           ),

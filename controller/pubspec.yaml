@@ -64,7 +64,6 @@ flutter:
     - NOTICE
     - assets/fonts/
     - assets/images/
-    - assets/images/avatar/
     - assets/images/services/
   fonts:
     - family: NotoSansSC

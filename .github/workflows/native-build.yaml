@@ -198,6 +198,11 @@ jobs:
           fi
           (cd controller && flutter pub get --enforce-lockfile)
           flutter pub get --enforce-lockfile
+      - name: Refresh the offline contributor list
+        if: matrix.target == 'checks' || (matrix.target != 'locks' && inputs.platform != 'all' && !startsWith(inputs.platform, 'release'))
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 apps/funclash-client/tool/contributors.py
       - name: Generate public Dart sources once
         if: matrix.target == 'checks' || (matrix.target != 'locks' && inputs.platform != 'all' && !startsWith(inputs.platform, 'release'))
         working-directory: apps/funclash-client
@@ -295,6 +300,7 @@ jobs:
           fi
           yq -i '.hooks.user_defines.setup.build_assets = false' pubspec.yaml
           export FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR="$PWD/build/native_assets/linux"
+          flutter test --no-pub test/widgets/uncovered_views_test.dart --plain-name 'about view renders'
           flutter test --no-pub --reporter expanded --dart-define=APP_ENV=stable --dart-define=SNAPSHOTS=true \
             test/bootstrap_test.dart test/manager/app_env_manager_test.dart test/controller_test.dart test/snapshots_test.dart test/remote \
             test/tool/packaging_config_test.dart \

@@ -1,7 +1,7 @@
 name: funclash
 description: A multi-platform proxy client based on FunRoute, simple and easy to use, open-source and ad-free.
 publish_to: 'none'
-version: 3.0.24+2026122601
+version: 3.0.25+2026122602
 environment:
   sdk: '>=3.10.0 <4.0.0'
 
@@ -104,7 +104,6 @@ flutter:
     - controller/NOTICE
     - assets/fonts/
     - assets/images/
-    - assets/images/avatar/
     - assets/images/services/
     - path: assets/images/tray/unix/
       platforms: [ linux ]

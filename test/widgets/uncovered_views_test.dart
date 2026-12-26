@@ -19,6 +19,7 @@ import 'package:funclash/views/profiles/extend/standard.dart';
 import 'package:funclash/views/profiles/profiles.dart';
 import 'package:funclash/views/proxies/setting.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:funclash_controller/common/contributors.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -201,7 +202,10 @@ void main() {
     await tester.pump();
 
     expect(find.byType(AboutView), findsOneWidget);
-    expect(find.text('farfarfun.github.io/packages/funclash'), findsOneWidget);
+    expect(
+      find.text('github.com/farfarfun/funclash/releases/latest'),
+      findsOneWidget,
+    );
     expect(find.text('github.com/farfarfun/funclash'), findsOneWidget);
     expect(find.text('github.com/farfarfun/funroute'), findsOneWidget);
     final hero = find.byWidgetPredicate(
@@ -219,6 +223,11 @@ void main() {
         await tester.drag(scrollables.first, const Offset(0, -400));
         await tester.pump();
       }
+    }
+    expect(find.text('Contributors'), findsOneWidget);
+    expect(projectContributors, isNotEmpty);
+    for (final login in projectContributors) {
+      expect(find.text('@$login'), findsOneWidget);
     }
     expect(tester.takeException(), null);
   });
