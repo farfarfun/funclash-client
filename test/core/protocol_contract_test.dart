@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _RecordingCoreHandler extends CoreHandlerInterface {
   final Map<CoreMethod, Object?> calls = {};
+  final Map<CoreMethod, Object?> responses = {};
 
   @override
   Future<CoreLifecycleResult> start() async => const CoreLifecycleResult(
@@ -34,6 +35,7 @@ class _RecordingCoreHandler extends CoreHandlerInterface {
     Duration? timeout,
   }) async {
     calls[method] = arguments;
+    if (responses.containsKey(method)) return responses[method] as T?;
     final result = switch (method) {
       CoreMethod.initClash => true as T,
       CoreMethod.getTrafficSnapshot => {
@@ -442,6 +444,29 @@ void main() {
     final memory = await handler.getMemoryStats();
     expect(memory?.rss, 2048);
     expect(memory?.runtimeTotal, 1024 + 256 + 64 + 32);
+  });
+
+  test('getConnections distinguishes missing and empty lists', () async {
+    final handler = _RecordingCoreHandler();
+    for (final reply in <Map<String, dynamic>?>[
+      null,
+      {},
+      {'connections': null},
+    ]) {
+      handler.responses[CoreMethod.getConnections] = reply;
+      await expectLater(
+        handler.getConnections(),
+        throwsA(
+          isA<CoreMethodException>().having(
+            (error) => error.code,
+            'code',
+            'no_response',
+          ),
+        ),
+      );
+    }
+    handler.responses[CoreMethod.getConnections] = {'connections': []};
+    expect(await handler.getConnections(), isEmpty);
   });
 
   test('getConfig preserves structured core errors', () async {

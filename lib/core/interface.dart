@@ -453,7 +453,10 @@ abstract class CoreHandlerInterface with CoreInterface {
     );
     final connections = data?['connections'];
     if (connections is! List) {
-      return [];
+      throw const CoreMethodException(
+        code: 'no_response',
+        message: 'Core did not return a connection list',
+      );
     }
     return connections
         .whereType<Map>()

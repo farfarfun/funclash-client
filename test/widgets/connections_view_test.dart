@@ -121,6 +121,7 @@ void main() {
       },
     );
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump(commonDuration);
     final reads = readCount;
     connections = connections.sublist(1);
 

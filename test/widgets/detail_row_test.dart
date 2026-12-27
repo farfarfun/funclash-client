@@ -28,8 +28,21 @@ void main() {
     expect(row.right - text.right, closeTo(label.left - row.left, 1));
     final action = tester.getSemantics(find.byType(DetailRow));
     expect(action, isSemantics(isButton: true, hasTapAction: true));
-    expect(action.getSemanticsData().label, contains('Source'));
-    expect(action.getSemanticsData().label, contains(value));
+    expect(action.label, 'Source $value');
+  });
+
+  testWidgets('copy actions describe visible content only', (tester) async {
+    await tester.pumpWidget(
+      const TestApp(
+        child: Center(
+          child: DetailRow(title: 'Copy report', copyText: 'private contents'),
+        ),
+      ),
+    );
+    final action = tester.getSemantics(find.byType(DetailRow));
+    expect(action, isSemantics(isButton: true, hasTapAction: true));
+    expect(action.label, 'Copy report');
+    expect(find.bySemanticsLabel(RegExp('private contents')), findsNothing);
   });
 
   testWidgets('narrow or enlarged details give the value a whole line', (

@@ -186,8 +186,17 @@ void main() {
     await tester.tap(find.byTooltip('Retry'));
     await tester.pump();
     expect(find.text('Couldn’t load records'), findsNothing);
-
     expect(find.byType(NullStatus), findsOneWidget);
+
+    await pumpPastArrivalHold(tester);
+    when(core.getConnections).thenThrow(StateError('timed out'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(
+      find.text('Refresh failed · showing earlier records'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('example.com'), findsWidgets);
     expect(tester.takeException(), null);
 
     await teardownView(tester);

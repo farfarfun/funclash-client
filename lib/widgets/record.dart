@@ -237,11 +237,24 @@ class DetailRow extends StatelessWidget {
     final value = this.value;
     final copyText = this.copyText;
     final label = Text(title, style: titleStyle);
-    final row = Semantics(
-      hint: copyText == null ? null : context.appLocalizations.copy,
-      button: copyText == null ? null : true,
+    final VoidCallback? copy = copyText == null
+        ? null
+        : () => _copy(context, copyText);
+    final actionLabel = switch ((copyText, value)) {
+      (null, _) => null,
+      (_, null) => title,
+      (_, Text(:final data?)) => '$title $data',
+      _ => null,
+    };
+    return Semantics(
+      container: actionLabel != null,
+      excludeSemantics: actionLabel != null,
+      label: actionLabel,
+      hint: copy == null ? null : context.appLocalizations.copy,
+      button: actionLabel == null ? null : true,
+      onTap: actionLabel == null ? null : copy,
       child: DecorationListItem(
-        onPressed: copyText == null ? null : () => _copy(context, copyText),
+        onPressed: copy,
         trailing: value == null && copyText != null
             ? GlyphIcon(
                 AppGlyphs.copy,
@@ -286,6 +299,5 @@ class DetailRow extends StatelessWidget {
               ),
       ),
     );
-    return copyText == null ? row : MergeSemantics(child: row);
   }
 }
