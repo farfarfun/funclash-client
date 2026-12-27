@@ -3,74 +3,9 @@ import 'dart:math';
 import 'package:funclash_controller/widgets/emoji_text.dart';
 
 import 'package:funclash/common/common.dart';
-import 'package:funclash/icons/icons.dart';
 import 'package:funclash/state.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-
-class CommonChip extends StatelessWidget {
-  final String label;
-  final VoidCallback? onPressed;
-  final VoidCallback? onDeleted;
-
-  const CommonChip({
-    super.key,
-    required this.label,
-    this.onPressed,
-    this.onDeleted,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = context.colorScheme;
-    final foregroundColor = colorScheme.onSurfaceVariant;
-    final content = Padding(
-      padding: EdgeInsets.only(
-        left: 8,
-        right: onDeleted != null ? 6 : 8,
-        top: 3,
-        bottom: 3,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.textTheme.labelMedium?.copyWith(
-                color: foregroundColor,
-              ),
-            ),
-          ),
-          if (onDeleted != null)
-            InkWell(
-              onTap: onDeleted,
-              customBorder: AppShape.circle,
-              focusColor: colorScheme.primary.opacity30,
-              child: GlyphIcon(
-                AppGlyphs.close,
-                size: 14,
-                color: foregroundColor,
-              ),
-            ),
-        ],
-      ),
-    );
-    return Material(
-      color: colorScheme.surfaceContainerHighest,
-      shape: AppShape.sm.copyWith(
-        side: BorderSide(color: colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: onPressed == null
-          ? content
-          : InkWell(onTap: onPressed, child: content),
-    );
-  }
-}
 
 class TonalChip extends StatelessWidget {
   final String label;

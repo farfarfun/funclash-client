@@ -1,18 +1,26 @@
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
+import 'package:funclash_controller/icons/icons.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/remote/device.dart';
+import 'package:funclash_controller/views/panel_activity.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-class DnsQueryListController extends ActivityListController<DnsQueriesState, DnsQuery> {
-  DnsQueryListController() : super(const DnsQueriesState(), (state) => state.filtered);
+class DnsQueryListController
+    extends ActivityListController<DnsQueriesState, DnsQuery> {
+  DnsQueryListController()
+    : super(const DnsQueriesState(), (state) => state.filtered);
 
-  void search(String query) {
-    changeFilter(value.copyWith(query: query));
+  List<DnsQuery> _latest = const [];
+
+  void resetSnapshot(String query) {
+    _latest = const [];
+    changeFilter(
+      value.copyWith(query: query, dnsQueries: const [], autoScrollToEnd: true),
+    );
   }
 
   void updateKeywords(List<String> keywords) {
@@ -20,26 +28,16 @@ class DnsQueryListController extends ActivityListController<DnsQueriesState, Dns
   }
 
   void setDnsQueries(List<DnsQuery> dnsQueries) {
-    if (identical(dnsQueries, value.dnsQueries)) {
-      return;
-    }
-    value = value.copyWith(
-      dnsQueries: value.autoScrollToEnd
-          ? dnsQueries
-          : retainTrimmedHead(
-              value.dnsQueries,
-              dnsQueries,
-              pausedMaxDnsQueriesLength,
-            ),
-    );
+    _latest = dnsQueries;
+    if (value.autoScrollToEnd) value = value.copyWith(dnsQueries: dnsQueries);
   }
 
-  void setAutoScrollToEnd(bool autoScrollToEnd) {
-    value = value.copyWith(autoScrollToEnd: autoScrollToEnd);
+  void pause() {
+    value = value.copyWith(autoScrollToEnd: false);
   }
 
-  void resumeAutoScrollToEnd(List<DnsQuery> dnsQueries) {
-    value = value.copyWith(autoScrollToEnd: true, dnsQueries: dnsQueries);
+  void resume() {
+    value = value.copyWith(autoScrollToEnd: true, dnsQueries: _latest);
   }
 }
 
@@ -56,7 +54,8 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
     with
         WidgetsBindingObserver,
         ActivePollingMixin<DnsQueriesView>,
-        RouteMotionHoldMixin<DnsQueriesView> {
+        RouteMotionHoldMixin<DnsQueriesView>,
+        PanelActivity<DnsQueriesView, DnsQuery> {
   final _listController = DnsQueryListController();
   late final ScrollController _scrollController;
   late final _physics = FollowEndScrollPhysics(
@@ -71,23 +70,26 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
         sheetScrollController(context, initialScrollOffset: double.maxFinite);
   }
 
-  List<DnsQuery> _latest = const [];
+  void _search(String query) {
+    if (query == _listController.value.query) return;
+    _listController.resetSnapshot(query);
+    reloadActivity();
+  }
 
   @override
   Duration get pollInterval => const Duration(seconds: 2);
 
   @override
-  Future<void> poll(PollGuard isCurrent) async {
-    final query = _listController.value.query;
-    final result = await panelCoreClient.dnsQueries(query: query);
-    if (!isCurrent() || query != _listController.value.query) return;
-    _latest = result.reversed.toList();
-    updateWhenRouteSettled(() {
-      if (isCurrent() && query == _listController.value.query) {
-        _listController.setDnsQueries(_latest);
-      }
-    });
-  }
+  Future<List<DnsQuery>> readActivity(PollGuard current) =>
+      panelCoreClient.dnsQueries(query: _listController.value.query);
+
+  @override
+  void applyActivity(List<DnsQuery> rows) =>
+      _listController.setDnsQueries(rows.reversed.toList());
+
+  @override
+  void clearActivity() =>
+      _listController.resetSnapshot(_listController.value.query);
 
   @override
   void dispose() {
@@ -103,56 +105,63 @@ class _DnsQueriesViewState extends ConsumerState<DnsQueriesView>
     final appLocalizations = context.appLocalizations;
     return CommonScaffold(
       title: PageLabel.dns.label,
-      searchState: AppBarSearchState(onSearch: _listController.search),
+      searchState: AppBarSearchState(onSearch: _search),
       onKeywordsUpdate: _listController.updateKeywords,
       body: ValueListenableBuilder<DnsQueriesState>(
         valueListenable: _listController,
         builder: (context, state, _) {
           final dnsQueries = _listController.visible;
-          return NullStatusSwitcher(
-            isEmpty: dnsQueries.isEmpty,
-            isSearching: state.isSearching,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.dnsQueries),
-              illustration: NullStatusIllustration.dns,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: FloatingScrollbar(
-                controller: _scrollController,
-                hintBuilder: (fraction) {
-                  final index = (fraction * (dnsQueries.length - 1)).round();
-                  return dnsQueries[index].domain;
-                },
-                child: ScrollToEndBox(
+          final failed = activityFailed || _listController.filterFailed;
+          final ready = activityReady && !failed && !_listController.filtering;
+          return ActivityStatus(
+            count: dnsQueries.length,
+            failed: failed,
+            onRetry: _listController.filterFailed
+                ? _listController.retryFilter
+                : restartPolling,
+            onResume: state.autoScrollToEnd ? null : _listController.resume,
+            child: NullStatusSwitcher(
+              isEmpty: dnsQueries.isEmpty,
+              isSearching: ready && state.isSearching,
+              nullStatus: NullStatus(
+                label: ready
+                    ? appLocalizations.nullTip(appLocalizations.dnsQueries)
+                    : null,
+                illustration: NullStatusIllustration.dns,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FloatingScrollbar(
                   controller: _scrollController,
-                  enable: state.autoScrollToEnd,
-                  onCancelToEnd: () {
-                    _listController.setAutoScrollToEnd(false);
+                  hintBuilder: (fraction) {
+                    final index = (fraction * (dnsQueries.length - 1)).round();
+                    return dnsQueries[index].domain;
                   },
-                  onResumeToEnd: () {
-                    _listController.resumeAutoScrollToEnd(_latest);
-                  },
-                  child: SuperListView.separated(
-                    reverse: true,
-                    shrinkWrap: true,
-                    physics: _physics,
+                  child: ScrollToEndBox(
                     controller: _scrollController,
-                    padding: EdgeInsets.only(
-                      top: context.contentTopPadding,
-                      bottom: 16 + BottomInsetScope.of(context),
+                    enable: state.autoScrollToEnd,
+                    onCancelToEnd: _listController.pause,
+                    onResumeToEnd: _listController.resume,
+                    child: SuperListView.separated(
+                      reverse: true,
+                      shrinkWrap: true,
+                      physics: _physics,
+                      controller: _scrollController,
+                      padding: EdgeInsets.only(
+                        bottom: 16 + BottomInsetScope.of(context),
+                      ),
+                      itemCount: dnsQueries.length,
+                      extentEstimation: zeroDividerExtentEstimation,
+                      separatorBuilder: (_, _) => const Divider(height: 0),
+                      itemBuilder: (_, index) {
+                        return DnsQueryItem(
+                          dnsQuery: dnsQueries[index],
+                          onClickKeyword: (value) {
+                            context.commonScaffoldState?.addKeyword(value);
+                          },
+                        );
+                      },
                     ),
-                    itemCount: dnsQueries.length,
-                    extentEstimation: zeroDividerExtentEstimation,
-                    separatorBuilder: (_, _) => const Divider(height: 0),
-                    itemBuilder: (_, index) {
-                      return DnsQueryItem(
-                        dnsQuery: dnsQueries[index],
-                        onClickKeyword: (value) {
-                          context.commonScaffoldState?.addKeyword(value);
-                        },
-                      );
-                    },
                   ),
                 ),
               ),
@@ -184,20 +193,45 @@ class DnsQueryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final styles = RecordTextStyles.of(context);
     final tone = dnsQuery.isFailed ? RecordTone.error : RecordTone.neutral;
     final summary = dnsQuery.error.isNotEmpty
         ? dnsQuery.error
         : dnsQuery.answers.join(', ');
+    final latency = '${dnsQuery.delay} ms';
+    final onFilter = onClickKeyword;
+    Widget filter(String tag, {RecordTone tone = RecordTone.neutral}) {
+      return RecordLabel(
+        label: tag,
+        tone: tone,
+        onPressed: onFilter == null ? null : () => onFilter(tag),
+      );
+    }
+
     return RecordListItem(
       tone: tone,
       onTap: () => _showDetail(context),
-      header: RecordHeader(
-        trailing: Text('${dnsQuery.delay} ms'),
+      header: Row(
+        spacing: 12,
         children: [
-          RecordLabel(
-            label: dnsQuery.type,
-            onPressed: () => onClickKeyword?.call(dnsQuery.type),
+          Expanded(
+            child: Text(
+              dnsQuery.domain,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: styles.primary?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          Text(
+            latency,
+            semanticsLabel: '${l.delay} $latency',
+            style: context.textTheme.labelMedium?.copyWith(
+              color:
+                  tone.accentColor(context) ??
+                  context.colorScheme.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),
@@ -205,9 +239,32 @@ class DnsQueryItem extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 4,
         children: [
-          Text(
-            dnsQuery.domain,
-            style: styles.primary?.copyWith(fontWeight: FontWeight.w500),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (dnsQuery.type.isNotEmpty) filter(dnsQuery.type),
+              if (dnsQuery.hasFailureRcode)
+                filter(dnsQuery.rcode, tone: RecordTone.error)
+              else if (dnsQuery.isFailed)
+                RecordLabel(label: l.error, tone: RecordTone.error)
+              else if (dnsQuery.rcode.isNotEmpty)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    GlyphIcon(
+                      AppGlyphs.checkCircle,
+                      size: 16,
+                      color: context.colorScheme.primary,
+                    ),
+                    Text(dnsQuery.rcode, style: styles.secondary),
+                  ],
+                ),
+              for (final tag in dnsQuery.resultTags)
+                if (tag != dnsQuery.rcode) filter(tag),
+            ],
           ),
           if (summary.isNotEmpty)
             Text(
@@ -218,23 +275,13 @@ class DnsQueryItem extends StatelessWidget {
                 color: tone.accentColor(context),
               ),
             ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              for (final tag in dnsQuery.resultTags)
-                RecordLabel(
-                  label: tag,
-                  tone: dnsQuery.hasFailureRcode && tag == dnsQuery.rcode
-                      ? RecordTone.error
-                      : RecordTone.neutral,
-                  onPressed: () => onClickKeyword?.call(tag),
-                ),
-              if (dnsQuery.upstream.isNotEmpty)
-                Text(dnsQuery.upstream, style: styles.muted),
-            ],
-          ),
+          if (dnsQuery.upstream.isNotEmpty)
+            Text(
+              dnsQuery.upstream,
+              style: styles.muted,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
         ],
       ),
     );
@@ -254,13 +301,13 @@ class DnsQueryDetailView extends StatelessWidget {
       (appLocalizations.recordType, dnsQuery.type),
       (appLocalizations.initiator, dnsQuery.initiator?.label ?? ''),
       (appLocalizations.source, dnsQuery.upstream),
-
       (appLocalizations.responseCode, dnsQuery.rcode),
       (appLocalizations.delay, '${dnsQuery.delay} ms'),
     ];
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16)
-          .copyWith(bottom: 20, top: context.contentTopPadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 16,
+      ).copyWith(bottom: 20, top: context.contentTopPadding),
       children: [
         generateSectionV3(
           title: appLocalizations.basicInfo,
@@ -272,7 +319,15 @@ class DnsQueryDetailView extends StatelessWidget {
         if (dnsQuery.error.isNotEmpty)
           generateSectionV3(
             title: appLocalizations.error,
-            items: [_ErrorRow(error: dnsQuery.error)],
+            items: [
+              DetailRow(
+                title: dnsQuery.error,
+                titleStyle: context.textTheme.bodyMedium?.copyWith(
+                  color: context.colorScheme.error,
+                ),
+                copyText: dnsQuery.error,
+              ),
+            ],
           ),
         if (dnsQuery.answers.isNotEmpty)
           generateSectionV3(
@@ -283,32 +338,6 @@ class DnsQueryDetailView extends StatelessWidget {
             ],
           ),
       ],
-    );
-  }
-}
-
-Future<void> _copy(BuildContext context, String text) async {
-  await Clipboard.setData(ClipboardData(text: text));
-  if (!context.mounted) return;
-  context.showNotifier(context.appLocalizations.copySuccess);
-}
-
-class _ErrorRow extends StatelessWidget {
-  final String error;
-
-  const _ErrorRow({required this.error});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecorationListItem(
-      onPressed: () => _copy(context, error),
-      minVerticalPadding: 14,
-      title: Text(
-        error,
-        style: context.textTheme.bodyMedium?.copyWith(
-          color: context.colorScheme.error,
-        ),
-      ),
     );
   }
 }

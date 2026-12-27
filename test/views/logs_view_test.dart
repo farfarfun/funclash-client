@@ -1,6 +1,9 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
+import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
+import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/state.dart';
@@ -10,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/glyph_finders.dart';
 import '../helpers/scrollbar.dart';
 import '../helpers/test_app.dart';
 
@@ -23,7 +27,7 @@ void main() {
     (i) => Log(payload: 'log $i', dateTime: '2024-01-01 12:00:$i'),
   );
 
-  Future<void> pumpLogsView(WidgetTester tester) async {
+  Future<void> pumpLogsView(WidgetTester tester, {List<Log>? logs}) async {
     tester.view.physicalSize = const Size(1400, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -32,15 +36,19 @@ void main() {
     container = ProviderContainer();
     addTearDown(container.dispose);
     globalState.container = container;
+    container.read(viewSizeProvider.notifier).value = const Size(1400, 1000);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const TestApp(child: LogsView()),
+        child: TestApp(
+          withStatusManager: logs != null,
+          child: const LogsView(),
+        ),
       ),
     );
     final notifier = container.read(logsProvider.notifier);
-    for (final log in seedLogs()) {
+    for (final log in logs ?? seedLogs()) {
       notifier.add(log);
     }
     await tester.pump(const Duration(milliseconds: 301));
@@ -68,28 +76,21 @@ void main() {
     );
     expect(seedLogs().map((log) => log.dateTime), contains(label.data));
 
-    final scrollableRect = tester.getRect(find.byType(Scrollable).first);
-    // The list runs under the bar, so the scrollbar track starts at the
-    // bar's foot. The minimum thumb length is 48, so at the newest end the
-    // thumb center rests 24 dp below the track's top edge.
-    final trackTop = tester.getRect(find.byType(AppBar)).bottom;
+    final trackTop = tester.getTopLeft(find.byType(FloatingScrollbar)).dy;
     expect(tester.getCenter(find.byKey(hintKey)).dy, closeTo(trackTop + 24, 6));
 
     await gesture.moveBy(const Offset(0, 2000));
     await tester.pump();
-    // Nothing floats over the foot, so the pill follows the thumb all the
-    // way down and rests centred on it, the thumb being the track's share of
-    // the content, both less the part under the bar.
+    final scrollableRect = tester.getRect(find.byType(Scrollable).first);
     final position = tester
         .widget<Scrollable>(find.byType(Scrollable).first)
         .controller!
         .position;
-    final underBar = trackTop - scrollableRect.top;
     final thumbExtent = max(
       48.0,
-      (scrollableRect.bottom - trackTop) *
-          (position.viewportDimension - underBar) /
-          (position.maxScrollExtent + position.viewportDimension - underBar),
+      scrollableRect.height *
+          position.viewportDimension /
+          (position.maxScrollExtent + position.viewportDimension),
     );
     expect(
       tester.getCenter(find.byKey(hintKey)).dy,
@@ -165,6 +166,58 @@ void main() {
 
     expect(clicked, 'warning');
   });
+
+  testWidgets(
+    'log details copy the original payload and report clipboard errors',
+    (tester) async {
+      const payload =
+          '[TCP] dial Proxy 10.0.0.2:1 --> a.example:443 error: EOF';
+      await pumpLogsView(
+        tester,
+        logs: const [
+          Log(
+            logLevel: LogLevel.warning,
+            payload: payload,
+            dateTime: '2024-01-01 12:00:00',
+          ),
+        ],
+      );
+      final l = currentAppLocalizations;
+      final filter = find.bySemanticsLabel('${l.filter} · warning');
+      expect(
+        tester.getSemantics(filter),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(find.text(l.activityShown(1)), findsOneWidget);
+      await tester.tap(find.byType(SelectableText));
+      await tester.pumpAndSettle();
+      expect(find.text(l.details(l.log)), findsOneWidget);
+      expect(find.text(payload), findsOneWidget);
+      expect(find.text(l.logLevel), findsOneWidget);
+
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          if (copied != null) throw PlatformException(code: 'unavailable');
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+      await tester.tap(find.byGlyph(AppGlyphs.copy));
+      await tester.pumpAndSettle();
+      expect(copied, payload);
+      expect(find.text(l.copySuccess), findsOneWidget);
+      await tester.tap(find.byGlyph(AppGlyphs.copy));
+      await tester.pumpAndSettle();
+      expect(find.text(l.clipboardWriteFailed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   group('LogListController', () {
     final logs = seedLogs();

@@ -62,6 +62,7 @@ class GeneralView extends ConsumerWidget {
                 if (ready)
                   ListItem<Mode>.options(
                     title: Text(l.outboundMode),
+                    subtitle: Text(selected.label),
                     dialogTitle: l.outboundMode,
                     options: Mode.values,
                     value: selected,
@@ -77,6 +78,7 @@ class GeneralView extends ConsumerWidget {
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.sliders),
                   title: Text(l.settings),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
                   widget: CommonScaffold(
                     title: l.proxies,
                     body: const ProxiesSetting(),
@@ -85,6 +87,7 @@ class GeneralView extends ConsumerWidget {
                 ListItem.open(
                   leading: const GlyphIcon(AppGlyphs.devices),
                   title: Text(l.hostDevices),
+                  trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
                   widget: const RemotePanelView(),
                   forceFull: true,
                 ),

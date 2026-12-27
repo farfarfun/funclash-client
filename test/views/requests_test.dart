@@ -161,12 +161,9 @@ void main() {
       find.descendant(of: find.byKey(hintKey), matching: find.byType(Text)),
     );
     expect(label.data, requests.last.start.showFull);
-    // The hint is pinned to the thumb: at the newest end the thumb center
-    // rests 24 dp (half the 48 dp minimum thumb) below the track's top edge,
-    // which the list running under the bar leaves at the bar's foot.
     expect(
       tester.getCenter(find.byKey(hintKey)).dy,
-      closeTo(tester.getRect(find.byType(AppBar)).bottom + 24, 6),
+      closeTo(tester.getTopLeft(find.byType(FloatingScrollbar)).dy + 24, 6),
     );
 
     await gesture.up();
@@ -196,6 +193,7 @@ void main() {
     await tester.drag(box, const Offset(0, -300));
     await tester.pumpAndSettle();
     expect(following(), isFalse);
+    expect(find.text('Jump to latest'), findsOneWidget);
 
     await tester.drag(box, const Offset(0, 600));
     await tester.pumpAndSettle();

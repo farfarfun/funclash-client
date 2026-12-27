@@ -8,6 +8,7 @@ import 'package:funclash_controller/remote/device.dart';
 import 'package:funclash_controller/views/about.dart';
 import 'package:funclash_controller/views/remote_panel.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
+import 'package:funclash_controller/widgets/tool_sections.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,100 +24,137 @@ class ToolsView extends ConsumerStatefulWidget {
 }
 
 class _ToolViewState extends ConsumerState<ToolsView> {
-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    return ListItem.open(
-      leading: GlyphIcon(navigationItem.glyph),
-      title: Text(navigationItem.label.label),
-      widget: navigationItem.builder(context),
-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
+  var _query = SearchQuery('');
+
+  void _handleSearch(String value) {
+    setState(() => _query = SearchQuery(value));
+  }
+
+  ToolEntry _navigation(NavigationItem item) {
+    return _open(
+      item.label.label,
+      item.glyph,
+      item.builder(context),
+      forceFull: item.modes.contains(NavigationItemMode.moreFull),
     );
   }
 
-  Widget _getOtherList() {
-    return generateSectionV3(
-      title: context.appLocalizations.other,
-      items: [const _DisclaimerItem(), const _InfoItem()],
-    );
-  }
-
-  Widget _getDevices() {
-    return generateSectionV3(
-      title: context.appLocalizations.devicesAndData,
-      items: [
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.devices),
-          title: Text(context.appLocalizations.hostDevices),
-          subtitle: Text(context.appLocalizations.server),
-          widget: const RemotePanelView(),
-          forceFull: true,
-        ),
-        const _BackupItem(),
-      ],
-    );
-  }
-
-  Widget _getSettingList() {
-    return generateSectionV3(
-      title: context.appLocalizations.settings,
-      items: [
-        if (!devices.embedded) const _LocaleItem(),
-        if (!devices.embedded) const _ThemeItem(),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.settings),
-          title: Text(context.appLocalizations.general),
-          widget: const GeneralView(),
-        ),
-      ],
+  ToolEntry _theme() {
+    final l = context.appLocalizations;
+    final mode = ref.watch(themeSettingProvider.select((s) => s.themeMode));
+    final label = switch (mode) {
+      ThemeMode.system => l.auto,
+      ThemeMode.light => l.light,
+      ThemeMode.dark => l.dark,
+    };
+    return _open(
+      l.theme,
+      AppGlyphs.paintbrush,
+      const ThemeView(),
+      subtitle: '${l.themeMode} · $label',
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l = context.appLocalizations;
     final navigationItems = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
-    final more = navigationItems.isEmpty
-        ? null
-        : generateSectionV3(
-            title: context.appLocalizations.networkDiagnostics,
-            items: navigationItems.map(_buildNavigationMenuItem).toList(),
-          );
-    final settings = _getSettingList();
-    final connections = _getDevices();
-    final other = _getOtherList();
+    final ready = ref.watch(initProvider);
+    final sections = [
+      ToolSection(l.devicesAndData, [
+        _open(
+          l.hostDevices,
+          AppGlyphs.devices,
+          const RemotePanelView(),
+          subtitle: l.server,
+        ),
+        _open(
+          l.backupAndRestore,
+          AppGlyphs.cloudSync,
+          const RemotePanelView(backups: true),
+          subtitle: l.webDavSubscriptions,
+        ),
+      ]),
+      ToolSection(l.settings, [
+        if (!devices.embedded) ...[
+          (title: l.language, subtitle: null, tile: const _LocaleItem()),
+          _theme(),
+        ],
+        _open(
+          l.general,
+          AppGlyphs.settings,
+          const GeneralView(),
+          subtitle: [l.hideIp, if (ready) l.outboundMode].join(' · '),
+        ),
+      ]),
+      ToolSection(
+        l.networkDiagnostics,
+        navigationItems.map(_navigation).toList(),
+        secondary: true,
+      ),
+      ToolSection(l.other, [
+        _open(l.disclaimer, AppGlyphs.gavel, const DisclaimerView()),
+        _open(l.about, AppGlyphs.info, const AboutView()),
+      ], secondary: true),
+    ];
     return CommonScaffold(
-      title: context.appLocalizations.tools,
+      title: l.tools,
+      searchState: AppBarSearchState(onSearch: _handleSearch),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= maxLaptopWidth;
+          final children = buildToolSections(
+            sections: sections,
+            query: _query,
+            wide: constraints.maxWidth >= maxLaptopWidth,
+            sectionBuilder: generateSectionV3,
+          );
+          final padding = EdgeInsets.fromLTRB(
+            16,
+            context.appBarInset,
+            16,
+            20 + BottomInsetScope.of(context),
+          );
+          if (children.isEmpty) {
+            return Padding(
+              padding: padding,
+              child: NullStatus(
+                label: l.noSearchResults,
+                illustration: NullStatusIllustration.search,
+              ),
+            );
+          }
           return ListView(
-            key: toolsStoreKey,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              context.appBarInset,
-              16,
-              20 + BottomInsetScope.of(context),
-            ),
-            children: wide
-                ? [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 20,
-                      children: [
-                        Expanded(flex: 3, child: Column(children: [connections, settings])),
-                        Expanded(
-                          flex: 2,
-                          child: Column(children: [?more, other]),
-                        ),
-                      ],
-                    ),
-                  ]
-                : [connections, settings, ?more, other],
+            key: _query.isEmpty ? toolsStoreKey : ObjectKey(_query),
+            padding: padding,
+            children: children,
           );
         },
       ),
     );
   }
+}
+
+ToolEntry _open(
+  String title,
+  Glyph glyph,
+  Widget page, {
+  String? subtitle,
+  bool forceFull = true,
+}) {
+  return (
+    title: title,
+    subtitle: subtitle,
+    tile: ListItem.open(
+      leading: GlyphIcon(glyph),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
+      widget: page,
+      forceFull: forceFull,
+    ),
+  );
 }
 
 class _LocaleItem extends ConsumerWidget {
@@ -146,60 +184,6 @@ class _LocaleItem extends ConsumerWidget {
       },
       textBuilder: (locale) => _getLocaleString(context, locale),
       value: currentLocale,
-    );
-  }
-}
-
-class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.paintbrush),
-      title: Text(context.appLocalizations.theme),
-      subtitle: Text(context.appLocalizations.themeDesc),
-      widget: const ThemeView(),
-    );
-  }
-}
-
-class _BackupItem extends StatelessWidget {
-  const _BackupItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.cloudSync),
-      title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.webDavSubscriptions),
-      widget: const RemotePanelView(backups: true),
-    );
-  }
-}
-
-class _DisclaimerItem extends StatelessWidget {
-  const _DisclaimerItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.gavel),
-      title: Text(context.appLocalizations.disclaimer),
-      widget: const DisclaimerView(),
-    );
-  }
-}
-
-class _InfoItem extends StatelessWidget {
-  const _InfoItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.info),
-      title: Text(context.appLocalizations.about),
-      widget: const AboutView(),
     );
   }
 }

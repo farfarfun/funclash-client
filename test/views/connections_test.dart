@@ -147,9 +147,7 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('preserves the order returned by the host', (
-    tester,
-  ) async {
+  testWidgets('preserves the order returned by the host', (tester) async {
     when(core.getConnections).thenAnswer(
       (_) async => [
         _tracker(id: 'b', host: 'beta.test', upload: 300, download: 300),
@@ -175,10 +173,15 @@ void main() {
     await teardownView(tester);
   });
 
-  testWidgets('keeps the empty state when core throws', (tester) async {
+  testWidgets('shows a retry action when core throws', (tester) async {
     when(core.getConnections).thenThrow(StateError('core down'));
 
     await pumpConnections(tester);
+    expect(find.text('Couldn’t load records'), findsOneWidget);
+    when(core.getConnections).thenAnswer((_) async => [_tracker(id: 'a')]);
+    await tester.tap(find.byTooltip('Retry'));
+    await tester.pump();
+    expect(find.text('Couldn’t load records'), findsNothing);
 
     expect(find.byType(NullStatus), findsOneWidget);
     expect(tester.takeException(), null);
@@ -197,6 +200,45 @@ void main() {
 
     verifyNever(core.getConnections);
   });
+
+  testWidgets('cancelling leaves every connection alone', (tester) async {
+    when(core.getConnections).thenAnswer((_) async => [_tracker(id: 'a')]);
+    await pumpConnections(tester);
+    await pumpPastArrivalHold(tester);
+    await tester.tap(find.byTooltip('Close connections'));
+    await tester.pump();
+    await tester.pump(commonDuration);
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pump();
+    await tester.pump(commonDuration);
+    verifyNever(core.closeConnections);
+    expect(find.textContaining('example.com'), findsWidgets);
+    await teardownView(tester);
+  });
+
+  testWidgets(
+    'a pending close cannot be requested twice and a failure releases it',
+    (tester) async {
+      final closing = Completer<bool>();
+      when(core.getConnections).thenAnswer((_) async => [_tracker(id: 'a')]);
+      when(() => core.closeConnection('a')).thenAnswer((_) => closing.future);
+      await pumpConnections(tester);
+      await pumpPastArrivalHold(tester);
+      final close = find.byTooltip('Block connection · example.com:443');
+      await tester.tap(close);
+      await tester.tap(close);
+      await tester.pump();
+      verify(() => core.closeConnection('a')).called(1);
+      closing.completeError(StateError('offline'));
+      await tester.pump();
+      when(() => core.closeConnection('a')).thenAnswer((_) async => false);
+      await tester.tap(close);
+      await tester.pump();
+      verify(() => core.closeConnection('a')).called(1);
+      expect(tester.takeException(), isNull);
+      await teardownView(tester);
+    },
+  );
 
   testWidgets('waits for closeConnections before refreshing the list', (
     tester,
@@ -217,6 +259,15 @@ void main() {
 
     await tester.tap(find.byTooltip('Close connections'));
     await tester.pump();
+    await tester.pump(commonDuration);
+    verifyNever(core.closeConnections);
+    expect(
+      find.textContaining('including those hidden', findRichText: true),
+      findsWidgets,
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Close connections'));
+    await tester.pump();
+    verify(core.closeConnections).called(1);
     expect(reads, beforeTap);
 
     closing.complete(true);

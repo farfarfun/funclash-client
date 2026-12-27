@@ -124,7 +124,7 @@ void main() {
     final reads = readCount;
     connections = connections.sublist(1);
 
-    await tester.tap(find.byTooltip('Block connection').first);
+    await tester.tap(find.byTooltip('Block connection · host-0.com:443'));
     await tester.pumpAndSettle();
 
     verify(() => core.closeConnection('0')).called(1);

@@ -31,6 +31,24 @@ void main() {
     expect(controller.visible, isEmpty);
   });
 
+  test('a failed filter can be retried without retyping the query', () async {
+    var attempts = 0;
+    final controller = ActivityListController<int, String>(0, (id) async {
+      if (++attempts == 1) throw StateError('unavailable');
+      return ['match'];
+    });
+    addTearDown(controller.dispose);
+    controller.changeFilter(1);
+    expect(controller.filtering, isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.filterFailed, isTrue);
+    controller.retryFilter();
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.filterFailed, isFalse);
+    expect(controller.filtering, isFalse);
+    expect(controller.visible, ['match']);
+  });
+
   group('DnsQueriesState.filtered', () {
     setUpAll(() => AppLocalizations.load(const Locale('en')));
 

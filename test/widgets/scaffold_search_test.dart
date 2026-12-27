@@ -38,6 +38,49 @@ Widget _page({
 }
 
 void main() {
+  testWidgets('long filters stay in one row and clear separately from text', (
+    tester,
+  ) async {
+    final key = GlobalKey<CommonScaffoldState>();
+    final events = <List<String>>[];
+    String? query;
+    await tester.pumpWidget(
+      TestApp(
+        wrapInProviderScope: true,
+        child: CommonScaffold(
+          key: key,
+          title: 'Filters',
+          searchState: AppBarSearchState(onSearch: (text) => query = text),
+          onKeywordsUpdate: events.add,
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _sendFind(tester);
+    await tester.enterText(find.byType(TextField), 'example');
+    await tester.pumpAndSettle();
+    final long = 'alpha' * 50;
+    key.currentState!.addKeyword(long);
+    key.currentState!.addKeyword(long);
+    key.currentState!.addKeyword('DNS');
+    await tester.pumpAndSettle();
+    expect(events, [
+      [long],
+      [long, 'DNS'],
+    ]);
+    expect(
+      tester.getCenter(find.text('DNS')).dy,
+      tester.getCenter(find.text(long)).dy,
+    );
+    await tester.tap(find.byTooltip('Clear all filters'));
+    await tester.pumpAndSettle();
+    expect(events.last, isEmpty);
+    expect(query, 'example');
+    expect(find.text('example'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('search and escape leave the active IME candidate alone', (tester) async {
     await tester.pumpWidget(TestApp(
       overrides: [safeModeProvider.overrideWithValue(true)],

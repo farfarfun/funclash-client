@@ -258,7 +258,9 @@ void main() {
 
     test('closeConnection delegates', () async {
       when(() => mock.closeConnection('id1')).thenAnswer((_) async => true);
-      await controller.closeConnection('id1');
+      expect(await controller.closeConnection('id1'), isTrue);
+      when(mock.closeConnections).thenAnswer((_) async => false);
+      expect(await controller.closeConnections(), isFalse);
       verify(() => mock.closeConnection('id1')).called(1);
     });
   });

@@ -270,12 +270,12 @@ class CoreController {
     return _interface.getConnectionCount();
   }
 
-  Future<void> closeConnection(String id) async {
-    await _interface.closeConnection(id);
+  Future<bool> closeConnection(String id) async {
+    return _interface.closeConnection(id);
   }
 
-  Future<void> closeConnections() async {
-    await _interface.closeConnections();
+  Future<bool> closeConnections() async {
+    return _interface.closeConnections();
   }
 
   Future<void> resetConnections() async {

@@ -391,6 +391,8 @@ class _SecretTextFormFieldState extends State<SecretTextFormField> {
       focusNode: widget.focusNode,
       controller: widget.controller,
       obscureText: _obscure,
+      autocorrect: false,
+      enableSuggestions: false,
       keyboardType: TextInputType.visiblePassword,
       maxLines: _obscure ? 1 : widget.maxLines,
       minLines: 1,

@@ -1,4 +1,13 @@
 {
+  "activityShown": "Showing {count}",
+  "activityRetry": "Couldn’t load records",
+  "activityStale": "Refresh failed · showing earlier records",
+  "activityResume": "Jump to latest",
+  "clearActivityFilters": "Clear all filters",
+  "removeActivityFilter": "Remove filter {label}",
+  "closeAllConnectionsPrompt": "Close all connections, including those hidden by the current filters?",
+  "closeConnectionFailed": "Couldn’t close the connection. Check the current list and try again.",
+  "localPanelSettings": "Local panel settings",
   "tailnetScope": "Linux desktop only. TCP to Tailscale IPs uses a temporary session for this profile. Other traffic keeps its routing. Stopping or switching profiles clears the session.",
   "tailnetLogin": "Sign in to Tailscale",
   "tailnetMissing": "Install the official Tailscale package first.",

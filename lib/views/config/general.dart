@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
+import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
@@ -45,6 +46,7 @@ class UaItem extends ConsumerWidget {
     return ListItem.open(
       title: Text(appLocalizations.userAgent),
       subtitle: Text(globalUa ?? appLocalizations.defaultText),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
       widget: const UserAgentsView(),
     );
   }
@@ -126,6 +128,7 @@ class HostsItem extends ConsumerWidget {
             ? appLocalizations.none
             : appLocalizations.itemsCount(hosts.length),
       ),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
       widget: MapEditView(
         title: 'Hosts',
         entries: hosts,
@@ -195,6 +198,7 @@ class AuthenticationPasswordItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return ConfigTextItem(
       title: (l) => l.password,
+      obscureText: true,
       maxLength: TextInputLimits.password,
       selector: networkSettingProvider.select(
         (state) => state.authentication.password,
@@ -214,6 +218,7 @@ class ExternalControllerSecretItem extends ConsumerWidget {
   Widget build(BuildContext context, ref) {
     return ConfigTextItem(
       title: (l) => l.externalControllerSecret,
+      obscureText: true,
       maxLength: TextInputLimits.password,
       selector: patchClashConfigProvider.select((state) => state.secret),
       normalize: (value) => value.trim(),
@@ -265,15 +270,19 @@ class PanelLinkItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, ref) {
     final settings = ref.watch(panelSettingProvider);
-    final link = panelLink(
-      port: settings.port,
-      token: settings.token,
-    ).toString();
+    final link = panelLink(port: settings.port, token: settings.token);
+    final address = link.removeFragment().toString();
     return ListItem(
       title: Text(context.appLocalizations.copyLink),
-      subtitle: Text(link, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(
+        '$address#••••••••',
+        semanticsLabel: address,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
       onTap: () {
-        unawaited(_copyToClipboard(context, link));
+        unawaited(_copyToClipboard(context, link.toString()));
       },
     );
   }
@@ -317,6 +326,7 @@ class PanelFolderItem extends StatelessWidget {
     return ListItem(
       title: Text(context.appLocalizations.remotePanelFolder),
       subtitle: Text(root, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: const GlyphIcon(AppGlyphs.copy, size: 18),
       onTap: () {
         unawaited(_copyToClipboard(context, root));
       },
@@ -325,7 +335,17 @@ class PanelFolderItem extends StatelessWidget {
 }
 
 Future<void> _copyToClipboard(BuildContext context, String value) async {
-  await Clipboard.setData(ClipboardData(text: value));
+  try {
+    await Clipboard.setData(ClipboardData(text: value));
+  } catch (_) {
+    if (context.mounted) {
+      context.showNotifier(
+        context.appLocalizations.clipboardWriteFailed,
+        level: MessageLevel.error,
+      );
+    }
+    return;
+  }
   if (context.mounted) {
     context.showNotifier(
       context.appLocalizations.copySuccess,
@@ -440,6 +460,7 @@ class GeneralView extends ConsumerWidget {
       ),
       ListItem.open(
         title: Text(appLocalizations.onDemand),
+        trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
         widget: const OnDemandView(),
       ),
       _appSettingToggle(
@@ -656,7 +677,7 @@ class GeneralView extends ConsumerWidget {
           ),
           if (panelSupported)
             generateSectionV3(
-              title: appLocalizations.remotePanel,
+              title: appLocalizations.localPanelSettings,
               items: _panelItems(
                 panelEnabled: panelEnabled,
                 phase: ref.watch(

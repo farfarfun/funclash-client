@@ -1,13 +1,14 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/core/controller.dart';
-import 'package:funclash_controller/core/method.dart';
 import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/features/features.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/providers/providers.dart';
 import 'package:funclash_controller/remote/device.dart';
-import 'package:funclash_controller/remote/panel_core_client.dart' show liveQueryTooLong;
+import 'package:funclash_controller/remote/panel_core_client.dart'
+    show liveQueryTooLong;
+import 'package:funclash_controller/views/panel_activity.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +31,8 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
     with
         WidgetsBindingObserver,
         ActivePollingMixin<ConnectionsView>,
-        RouteMotionHoldMixin<ConnectionsView> {
+        RouteMotionHoldMixin<ConnectionsView>,
+        PanelActivity<ConnectionsView, TrackerInfo> {
   CoreController get _core => ref.read(coreHandlerProvider);
 
   final _listController = TrackerInfoListController();
@@ -39,10 +41,16 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   int _pages = 1;
 
   void _keywords(List<String> keywords) {
-    if (!mounted || listEquals(keywords, _listController.value.keywords)) return;
+    if (!mounted || listEquals(keywords, _listController.value.keywords))
+      return;
     _pages = 1;
-    _listController.updateKeywords(keywords);
-    restartPolling();
+    _listController.changeFilter(
+      _listController.value.copyWith(
+        keywords: keywords,
+        trackerInfos: const [],
+      ),
+    );
+    reloadActivity();
   }
 
   String get _query {
@@ -53,8 +61,10 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   void _search(String query) {
     if (query == _listController.value.query) return;
     _pages = 1;
-    _listController.search(query);
-    restartPolling();
+    _listController.changeFilter(
+      _listController.value.copyWith(query: query, trackerInfos: const []),
+    );
+    reloadActivity();
   }
 
   void _loadMore() {
@@ -81,38 +91,35 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   Duration get pollInterval => Duration(seconds: _pages.clamp(1, 5));
 
   @override
-  Future<void> poll(PollGuard isCurrent) async {
+  bool get usesDevice => widget.connectionsReader == null;
+
+  @override
+  void clearActivity() {
+    _pages = 1;
+    _listController.setTrackerInfos(const []);
+  }
+
+  @override
+  Future<List<TrackerInfo>?> readActivity(PollGuard current) async {
     final reader = widget.connectionsReader;
-    final client = reader == null ? panelCoreClient : null;
-    final session = client?.sessionGuard();
-    final query = _query;
-    bool current() =>
-        isCurrent() &&
-        query == _query &&
-        (client == null || (client == panelCoreClient && session!()));
-    try {
-      final rows = reader != null
-          ? await reader()
-          : client!.service?.supportsLiveSearch == true
-          ? await client.liveConnections(
-              query: query,
-              pages: _pages,
-              current: current,
-            )
-          : await _core.getConnections();
-      if (rows == null || !current()) return;
-      if (_pages > 1 && rows.length <= (_pages - 1) * 200) {
-        _pages = rows.isEmpty ? 1 : (rows.length + 199) ~/ 200;
-      }
-      updateWhenRouteSettled(() {
-        if (current()) _listController.setTrackerInfos(rows);
-      });
-    } catch (error) {
-      commonPrint.log(
-        'updateConnections error: $error',
-        logLevel: coreFailureLogLevel(error),
-      );
+    if (reader != null) return reader();
+    final client = panelCoreClient;
+    if (client.service?.supportsLiveSearch != true) {
+      return _core.getConnections();
     }
+    return client.liveConnections(
+      query: _query,
+      pages: _pages,
+      current: current,
+    );
+  }
+
+  @override
+  void applyActivity(List<TrackerInfo> rows) {
+    if (_pages > 1 && rows.length <= (_pages - 1) * 200) {
+      _pages = rows.isEmpty ? 1 : (rows.length + 199) ~/ 200;
+    }
+    _listController.setTrackerInfos(rows);
   }
 
   @override
@@ -132,33 +139,48 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       title: PageLabel.connections.label,
       onKeywordsUpdate: _keywords,
       searchState: AppBarSearchState(onSearch: _search),
-
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,
         builder: (context, state, _) {
-          final tooLong = widget.connectionsReader == null &&
+          final tooLong =
+              widget.connectionsReader == null &&
               panelCoreClient.service?.supportsLiveSearch == true &&
               liveQueryTooLong(_query);
-          final connections = tooLong ? const <TrackerInfo>[] : _listController.visible;
-          return NullStatusSwitcher(
-            isEmpty: connections.isEmpty,
-            isSearching: state.isSearching,
-            holdsArrival: true,
-            nullStatus: NullStatus(
-              label: tooLong
-                  ? appLocalizations.liveSearchLimit
-                  : appLocalizations.nullTip(appLocalizations.connections),
-              illustration: NullStatusIllustration.connections,
-            ),
-            child: TrackerInfoList(
-              controller: _scrollController,
-              padding: EdgeInsets.only(
-                top: context.contentTopPadding,
-                bottom: 16 + BottomInsetScope.of(context),
+          final connections = tooLong
+              ? const <TrackerInfo>[]
+              : _listController.visible;
+          final failed =
+              !tooLong && (activityFailed || _listController.filterFailed);
+          final ready = activityReady && !failed && !_listController.filtering;
+          return ActivityStatus(
+            count: connections.length,
+            failed: failed,
+            onRetry: _listController.filterFailed
+                ? _listController.retryFilter
+                : restartPolling,
+            child: NullStatusSwitcher(
+              isEmpty: connections.isEmpty,
+              isSearching: !tooLong && ready && state.isSearching,
+              holdsArrival: true,
+              nullStatus: NullStatus(
+                label: tooLong
+                    ? appLocalizations.liveSearchLimit
+                    : ready
+                    ? appLocalizations.nullTip(appLocalizations.connections)
+                    : null,
+                illustration: NullStatusIllustration.connections,
               ),
-              trackerInfos: connections,
-              detailTitle: appLocalizations.details(
-                appLocalizations.connection,
+              child: TrackerInfoList(
+                isLive: true,
+                controller: _scrollController,
+                padding: EdgeInsets.only(
+                  top: 8,
+                  bottom: 16 + BottomInsetScope.of(context),
+                ),
+                trackerInfos: connections,
+                detailTitle: appLocalizations.details(
+                  appLocalizations.connection,
+                ),
               ),
             ),
           );

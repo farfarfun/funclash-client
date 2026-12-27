@@ -191,6 +191,7 @@ class ConfigTextItem extends _ConfigItem<String> {
     this.validator,
     this.normalize,
     this.showValueAsSubtitle = true,
+    this.obscureText = false,
     this.allowEmpty = false,
     super.subtitle,
     super.leading,
@@ -201,6 +202,7 @@ class ConfigTextItem extends _ConfigItem<String> {
   final ConfigValidator? validator;
   final String Function(String value)? normalize;
   final bool showValueAsSubtitle;
+  final bool obscureText;
   final bool allowEmpty;
 
   String? _normalize(String? value) {
@@ -223,10 +225,16 @@ class ConfigTextItem extends _ConfigItem<String> {
       leading: leading,
       title: Text(label),
       subtitle: showValueAsSubtitle && value.isNotEmpty
-          ? Text(value)
+          ? Text(
+              obscureText ? '••••••••' : value,
+              semanticsLabel: obscureText
+                  ? appLocalizations.iconStyleHidden
+                  : null,
+            )
           : buildSubtitle(appLocalizations),
       dialogTitle: label,
       value: value,
+      obscureText: obscureText,
       maxLength: maxLength,
       keyboardType: keyboardType,
       validator: (text) {

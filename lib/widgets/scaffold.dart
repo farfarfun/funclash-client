@@ -6,13 +6,13 @@ import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/app.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/widgets/pop_scope.dart';
+import 'package:funclash_controller/widgets/activity_filters.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'button.dart';
-import 'chip.dart';
 import 'focus.dart' show isComposingText;
 import 'inherited.dart';
 import 'loading.dart';
@@ -297,18 +297,13 @@ class CommonScaffoldState extends State<CommonScaffold> {
   }
 
   void addKeyword(String keyword) {
-    final isContains = _keywordsNotifier.value.contains(keyword);
-    if (isContains) return;
-    final keywords = List<String>.from(_keywordsNotifier.value)..add(keyword);
-    _keywordsNotifier.value = keywords;
+    if (keyword.isEmpty || _keywordsNotifier.value.contains(keyword)) return;
+    _setKeywords([..._keywordsNotifier.value, keyword]);
   }
 
-  void _deleteKeyword(String keyword) {
-    final isContains = _keywordsNotifier.value.contains(keyword);
-    if (!isContains) return;
-    final keywords = List<String>.from(_keywordsNotifier.value)
-      ..remove(keyword);
+  void _setKeywords(List<String> keywords) {
     _keywordsNotifier.value = keywords;
+    widget.onKeywordsUpdate?.call(keywords);
   }
 
   Widget _buildDockedSearch(AppBarSearchState searchState) {
@@ -688,11 +683,6 @@ class CommonScaffoldState extends State<CommonScaffold> {
       child: ValueListenableBuilder(
         valueListenable: _keywordsNotifier,
         builder: (context, keywords, _) {
-          if (widget.onKeywordsUpdate != null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              widget.onKeywordsUpdate!(keywords);
-            });
-          }
           final tvFab = isTV && !_sorting ? fabSlot : null;
           final hasHeader = keywords.isNotEmpty || tvFab != null;
           final barInset = MediaQuery.paddingOf(context).top;
@@ -717,23 +707,13 @@ class CommonScaffoldState extends State<CommonScaffold> {
               if (keywords.isNotEmpty)
                 Padding(
                   padding: EdgeInsets.only(
-                    left: 16,
-                    right: 16,
-                    top: isBottomSheet ? sheetAppBarHeight : 16,
-                    bottom: 16,
+                    top: isBottomSheet ? sheetAppBarHeight : 0,
                   ),
-                  child: Wrap(
-                    runSpacing: 8,
-                    spacing: 8,
-                    children: [
-                      for (final keyword in keywords)
-                        CommonChip(
-                          label: keyword,
-                          onDeleted: () {
-                            _deleteKeyword(keyword);
-                          },
-                        ),
-                    ],
+                  child: ActivityFilters(
+                    keywords: keywords,
+                    onChanged: _setKeywords,
+                    removeLabel: context.appLocalizations.removeActivityFilter,
+                    clearLabel: context.appLocalizations.clearActivityFilters,
                   ),
                 ),
               Flexible(

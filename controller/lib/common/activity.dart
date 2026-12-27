@@ -40,6 +40,8 @@ class ActivityListController<S, T> extends ValueNotifier<S> {
   final FutureOr<List<T>> Function(S) _filter;
   List<T> visible = [];
   int _revision = 0;
+  bool filtering = false;
+  bool filterFailed = false;
 
   void changeFilter(S next) {
     if (next == value) return;
@@ -50,14 +52,26 @@ class ActivityListController<S, T> extends ValueNotifier<S> {
   @override
   set value(S next) {
     if (next == value) return;
+    _applyFilter(next);
+    super.value = next;
+  }
+
+  void retryFilter() {
+    if (!filterFailed) return;
+    _applyFilter(value);
+    notifyListeners();
+  }
+
+  void _applyFilter(S next) {
     final revision = ++_revision;
     final result = _filter(next);
+    filterFailed = false;
+    filtering = visible.isEmpty && result is Future<List<T>>;
     if (result is Future<List<T>>) {
       unawaited(_show(result, revision));
     } else {
       visible = result;
     }
-    super.value = next;
   }
 
   Future<void> _show(Future<List<T>> result, int revision) async {
@@ -65,13 +79,12 @@ class ActivityListController<S, T> extends ValueNotifier<S> {
       final rows = await result;
       if (revision != _revision) return;
       visible = rows;
-      notifyListeners();
-    } catch (error) {
+    } catch (_) {
       if (revision != _revision) return;
-      FlutterError.reportError(FlutterErrorDetails(
-        exception: StateError('Activity filter failed (${error.runtimeType})'),
-      ));
+      filterFailed = true;
     }
+    filtering = false;
+    notifyListeners();
   }
 
   @override

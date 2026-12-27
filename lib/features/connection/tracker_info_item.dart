@@ -1,10 +1,10 @@
 import 'package:funclash/common/common.dart';
 import 'package:funclash/enum/enum.dart';
-import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/config.dart';
 import 'package:funclash/widgets/widgets.dart';
 import 'package:funclash_controller/common/connection_timeline.dart';
+import 'package:funclash_controller/features/connection/connection_labels.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -17,20 +17,10 @@ String _ruleText(TrackerInfo trackerInfo) {
   return rule;
 }
 
-String _endpointText(String ip, String port) {
-  if (ip.isEmpty) {
-    return '';
-  }
-  if (port.isNotEmpty) {
-    return '$ip:$port';
-  }
-  return ip;
-}
-
 class TrackerInfoItem extends ConsumerWidget {
   final TrackerInfo trackerInfo;
   final bool isLive;
-  final Function(String)? onClickKeyword;
+  final ValueChanged<String>? onClickKeyword;
   final Widget? action;
   final String detailTitle;
 
@@ -73,46 +63,32 @@ class TrackerInfoItem extends ConsumerWidget {
   }
 
   Widget _buildHeader(BuildContext context) {
-    final network = Text(
-      trackerInfo.metadata.network.toUpperCase(),
-      style: const TextStyle(fontWeight: FontWeight.w500),
-    );
-    if (!isLive) {
-      return RecordHeader(
-        trailing: action,
-        children: [RecordTimestamp(trackerInfo.start.showFull), network],
-      );
-    }
-    final color = context.colorScheme.onSurfaceVariant;
-    WidgetSpan arrow(Glyph glyph) => WidgetSpan(
-      alignment: PlaceholderAlignment.middle,
-      child: GlyphIcon(glyph, size: 12, color: color),
-    );
+    final l = context.appLocalizations;
+    final start = trackerInfo.start;
+    final network = trackerInfo.metadata.network;
+    final showRates =
+        isLive &&
+        (trackerInfo.uploadSpeed != null || trackerInfo.downloadSpeed != null);
     return RecordHeader(
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 4,
-        children: [
-          Text.rich(
-            TextSpan(
-              children: [
-                arrow(AppGlyphs.arrowUp),
-                TextSpan(
-                  text: ' ${(trackerInfo.uploadSpeed ?? 0).traffic.show}/s   ',
-                ),
-                arrow(AppGlyphs.arrowDown),
-                TextSpan(
-                  text: ' ${(trackerInfo.downloadSpeed ?? 0).traffic.show}/s',
-                ),
-              ],
-            ),
-          ),
-          ?action,
-        ],
-      ),
+      trailing: showRates
+          ? ConnectionRates(
+              uploadSpeed: trackerInfo.uploadSpeed?.traffic.show,
+              downloadSpeed: trackerInfo.downloadSpeed?.traffic.show,
+              uploadLabel: l.upload,
+              downloadLabel: l.download,
+              action: action,
+            )
+          : action,
       children: [
-        Text(trackerInfo.start.getLastUpdateTimeDesc(context, compact: true)),
-        network,
+        if (start.millisecondsSinceEpoch > 0)
+          isLive
+              ? Text(start.getLastUpdateTimeDesc(context, compact: true))
+              : RecordTimestamp(start.showFull),
+        if (network.isNotEmpty)
+          Text(
+            network.toUpperCase(),
+            style: const TextStyle(fontWeight: FontWeight.w500),
+          ),
       ],
     );
   }
@@ -121,7 +97,7 @@ class TrackerInfoItem extends ConsumerWidget {
 class _TrackerInfoBody extends StatelessWidget {
   final TrackerInfo trackerInfo;
   final bool showIcon;
-  final Function(String)? onClickKeyword;
+  final ValueChanged<String>? onClickKeyword;
 
   const _TrackerInfoBody({
     required this.trackerInfo,
@@ -129,19 +105,19 @@ class _TrackerInfoBody extends StatelessWidget {
     this.onClickKeyword,
   });
 
+  VoidCallback? _filter(String keyword) {
+    final onClick = onClickKeyword;
+    return onClick == null ? null : () => onClick(keyword);
+  }
+
   Widget _buildTitle(RecordTextStyles styles) {
     final metadata = trackerInfo.metadata;
-    final title = Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: _endpointText(trackerInfo.title, metadata.destinationPort),
-            style: styles.primary?.copyWith(fontWeight: FontWeight.w500),
-          ),
-          if (metadata.host.isNotEmpty && metadata.destinationIP.isNotEmpty)
-            TextSpan(text: '  ${metadata.destinationIP}', style: styles.muted),
-        ],
-      ),
+    final title = ConnectionTarget(
+      host: trackerInfo.title,
+      port: metadata.destinationPort,
+      address: metadata.host.isEmpty ? '' : metadata.destinationIP,
+      style: styles.primary?.copyWith(fontWeight: FontWeight.w500),
+      addressStyle: styles.muted,
     );
     final process = metadata.process;
     if (!showIcon || process.isEmpty) {
@@ -150,8 +126,9 @@ class _TrackerInfoBody extends StatelessWidget {
     return Row(
       spacing: 8,
       children: [
-        GestureDetector(
-          onTap: () => onClickKeyword?.call(process),
+        RecordFilter(
+          label: process,
+          onPressed: _filter(process),
           child: PackageIcon(packageName: process, size: 24),
         ),
         Flexible(child: title),
@@ -165,43 +142,51 @@ class _TrackerInfoBody extends StatelessWidget {
     final styles = RecordTextStyles.of(context);
     final metadata = trackerInfo.metadata;
     final rule = _ruleText(trackerInfo);
+    final chains = trackerInfo.chains.reversed.where((name) => name.isNotEmpty);
     final source = [
       trackerInfo.progressText,
-      _endpointText(metadata.sourceIP, metadata.sourcePort),
+      connectionEndpoint(metadata.sourceIP, metadata.sourcePort),
     ].where((text) => text.isNotEmpty).join('  ·  ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        _buildTitle(styles),
+        if (trackerInfo.title.isNotEmpty ||
+            (showIcon && metadata.process.isNotEmpty))
+          _buildTitle(styles),
         if (trackerInfo.failureStage case final stage?)
-          Text('${context.appLocalizations.failedStage} · ${stage.toUpperCase()}',
+          Text(
+            '${context.appLocalizations.failedStage} · ${stage.toUpperCase()}',
             style: TextStyle(color: colorScheme.error),
           ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (rule.isNotEmpty) Text(rule, style: styles.secondary),
-            for (final (index, chain) in trackerInfo.chains.reversed.indexed)
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6,
-                children: [
-                  if (index > 0 || rule.isNotEmpty) const RecordArrow(),
-                  Flexible(
-                    child: TonalChip(
-                      label: chain,
-                      color: colorScheme.secondaryContainer,
-                      foregroundColor: colorScheme.onSecondaryContainer,
-                      onPressed: () => onClickKeyword?.call(chain),
+        if (rule.isNotEmpty || chains.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (rule.isNotEmpty) Text(rule, style: styles.secondary),
+              for (final (index, chain) in chains.indexed)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (index > 0 || rule.isNotEmpty) const RecordArrow(),
+                    Flexible(
+                      child: RecordFilter(
+                        label: chain,
+                        onPressed: _filter(chain),
+                        child: TonalChip(
+                          label: chain,
+                          color: colorScheme.secondaryContainer,
+                          foregroundColor: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-          ],
-        ),
+                  ],
+                ),
+            ],
+          ),
         if (source.isNotEmpty) Text(source, style: styles.muted),
       ],
     );
@@ -213,16 +198,17 @@ class TrackerInfoDetailView extends StatelessWidget {
 
   const TrackerInfoDetailView({super.key, required this.trackerInfo});
 
-  Widget _buildChains(BuildContext context) {
+  Widget _buildChains(BuildContext context, List<String> chains) {
     return DetailRow(
       title: context.appLocalizations.proxyChains,
+      copyText: chains.join(' → '),
       value: Wrap(
         spacing: 6,
         runSpacing: 4,
         alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          for (final (index, chain) in trackerInfo.chains.reversed.indexed)
+          for (final (index, chain) in chains.indexed)
             Row(
               mainAxisSize: MainAxisSize.min,
               spacing: 6,
@@ -247,6 +233,9 @@ class TrackerInfoDetailView extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
     final metadata = trackerInfo.metadata;
+    final chains = trackerInfo.chains.reversed
+        .where((name) => name.isNotEmpty)
+        .toList();
     final timeline = connectionTimeline(
       trackerInfo.timings,
       trackerInfo.failureStage,
@@ -263,7 +252,8 @@ class TrackerInfoDetailView extends StatelessWidget {
         generateSectionV3(
           title: appLocalizations.basicInfo,
           items: _buildRows([
-            (appLocalizations.creationTime, trackerInfo.start.showFull),
+            if (trackerInfo.start.millisecondsSinceEpoch > 0)
+              (appLocalizations.creationTime, trackerInfo.start.showFull),
             (appLocalizations.networkType, metadata.network),
             (appLocalizations.process, trackerInfo.progressText),
             (appLocalizations.rule, _ruleText(trackerInfo)),
@@ -274,9 +264,12 @@ class TrackerInfoDetailView extends StatelessWidget {
         generateSectionV3(
           title: appLocalizations.proxies,
           items: [
-            _buildChains(context),
-            if (trackerInfo.chains.isNotEmpty)
-              DetailRow.text(title: appLocalizations.outbound, value: trackerInfo.chains.first),
+            if (chains.length > 1) _buildChains(context, chains),
+            if (chains.length == 1)
+              DetailRow.text(
+                title: appLocalizations.outbound,
+                value: chains.single,
+              ),
           ],
         ),
         if (timeline.isNotEmpty)
@@ -286,21 +279,31 @@ class TrackerInfoDetailView extends StatelessWidget {
               ..._buildRows(timeline),
               DetailRow(
                 title: appLocalizations.copyTimings,
-                copyText: timeline.map((row) => '${row.$1} · ${row.$2}').join('\n'),
+                copyText: timeline
+                    .map((row) => '${row.$1} · ${row.$2}')
+                    .join('\n'),
               ),
             ],
           ),
         generateSectionV3(
           title: appLocalizations.address,
           items: _buildRows([
-            (appLocalizations.host, metadata.host),
+            (
+              appLocalizations.host,
+              metadata.destinationIP.isEmpty
+                  ? connectionEndpoint(metadata.host, metadata.destinationPort)
+                  : metadata.host,
+            ),
             (
               appLocalizations.source,
-              _endpointText(metadata.sourceIP, metadata.sourcePort),
+              connectionEndpoint(metadata.sourceIP, metadata.sourcePort),
             ),
             (
               appLocalizations.destination,
-              _endpointText(metadata.destinationIP, metadata.destinationPort),
+              connectionEndpoint(
+                metadata.destinationIP,
+                metadata.destinationPort,
+              ),
             ),
             (
               appLocalizations.destinationGeoIP,

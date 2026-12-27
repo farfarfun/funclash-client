@@ -59,6 +59,9 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }, duration: renderThrottleDuration);
   }
 
+  void _resume() =>
+      _listController.resumeAutoScrollToEnd(ref.read(requestsProvider).list);
+
   @override
   Widget build(BuildContext context) {
     final appLocalizations = context.appLocalizations;
@@ -70,44 +73,52 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         valueListenable: _listController,
         builder: (context, state, _) {
           final requests = _listController.visible;
-          return NullStatusSwitcher(
-            isEmpty: requests.isEmpty,
-            isSearching: state.isSearching,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.requests),
-              illustration: NullStatusIllustration.requests,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: FloatingScrollbar(
-                controller: _scrollController,
-                hintBuilder: (fraction) {
-                  final index = (fraction * (requests.length - 1)).round();
-                  return requests[index].start.showFull;
-                },
-                child: ScrollToEndBox(
+          final failed = _listController.filterFailed;
+          final ready = !failed && !_listController.filtering;
+          return ActivityStatus(
+            count: requests.length,
+            failed: failed,
+            onRetry: _listController.filterFailed
+                ? _listController.retryFilter
+                : null,
+            onResume: state.autoScrollToEnd ? null : _resume,
+            child: NullStatusSwitcher(
+              isEmpty: requests.isEmpty,
+              isSearching: ready && state.isSearching,
+              nullStatus: NullStatus(
+                label: ready
+                    ? appLocalizations.nullTip(appLocalizations.requests)
+                    : null,
+                illustration: NullStatusIllustration.requests,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FloatingScrollbar(
                   controller: _scrollController,
-                  enable: state.autoScrollToEnd,
-                  onCancelToEnd: () {
-                    _listController.setAutoScrollToEnd(false);
+                  hintBuilder: (fraction) {
+                    final index = (fraction * (requests.length - 1)).round();
+                    return requests[index].start.showFull;
                   },
-                  onResumeToEnd: () {
-                    _listController.resumeAutoScrollToEnd(
-                      ref.read(requestsProvider).list,
-                    );
-                  },
-                  child: TrackerInfoList(
-                    reverse: true,
-                    shrinkWrap: true,
-                    physics: _physics,
+                  child: ScrollToEndBox(
                     controller: _scrollController,
-                    padding: EdgeInsets.only(
-                      top: context.contentTopPadding,
-                      bottom: 16 + BottomInsetScope.of(context),
-                    ),
-                    trackerInfos: requests,
-                    detailTitle: appLocalizations.details(
-                      appLocalizations.request,
+                    enable: state.autoScrollToEnd,
+                    onCancelToEnd: () {
+                      _listController.setAutoScrollToEnd(false);
+                    },
+                    onResumeToEnd: _resume,
+                    child: TrackerInfoList(
+                      reverse: true,
+                      shrinkWrap: true,
+                      physics: _physics,
+                      controller: _scrollController,
+                      padding: EdgeInsets.only(
+                        top: 8,
+                        bottom: 16 + BottomInsetScope.of(context),
+                      ),
+                      trackerInfos: requests,
+                      detailTitle: appLocalizations.details(
+                        appLocalizations.request,
+                      ),
                     ),
                   ),
                 ),

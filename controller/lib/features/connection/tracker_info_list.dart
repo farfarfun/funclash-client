@@ -6,8 +6,10 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import 'tracker_info_item.dart';
 
-class TrackerInfoListController extends ActivityListController<TrackerInfosState, TrackerInfo> {
-  TrackerInfoListController() : super(const TrackerInfosState(), (state) => state.filtered);
+class TrackerInfoListController
+    extends ActivityListController<TrackerInfosState, TrackerInfo> {
+  TrackerInfoListController()
+    : super(const TrackerInfosState(), (state) => state.filtered);
 
   void search(String query) {
     changeFilter(value.copyWith(query: query));
@@ -18,18 +20,10 @@ class TrackerInfoListController extends ActivityListController<TrackerInfosState
   }
 
   void setTrackerInfos(List<TrackerInfo> trackerInfos) {
-    if (identical(trackerInfos, value.trackerInfos)) {
+    if (!value.autoScrollToEnd || identical(trackerInfos, value.trackerInfos)) {
       return;
     }
-    value = value.copyWith(
-      trackerInfos: value.autoScrollToEnd
-          ? trackerInfos
-          : retainTrimmedHead(
-              value.trackerInfos,
-              trackerInfos,
-              pausedMaxRequestsLength,
-            ),
-    );
+    value = value.copyWith(trackerInfos: trackerInfos);
   }
 
   void setAutoScrollToEnd(bool autoScrollToEnd) {
@@ -46,6 +40,7 @@ class TrackerInfoList extends StatelessWidget {
   final String detailTitle;
   final ScrollController? controller;
   final bool reverse;
+  final bool isLive;
   final bool shrinkWrap;
   final ScrollPhysics? physics;
   final EdgeInsetsGeometry? padding;
@@ -57,6 +52,7 @@ class TrackerInfoList extends StatelessWidget {
     required this.detailTitle,
     this.controller,
     this.reverse = false,
+    this.isLive = false,
     this.shrinkWrap = false,
     this.physics,
     this.padding,
@@ -77,7 +73,7 @@ class TrackerInfoList extends StatelessWidget {
       itemBuilder: (_, index) => _buildTrackerInfoItem(
         context,
         trackerInfos[index],
-        isLive: false,
+        isLive: isLive,
         detailTitle: detailTitle,
         actionBuilder: actionBuilder,
       ),

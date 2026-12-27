@@ -1,4 +1,13 @@
 {
+  "activityShown": "表示中 {count} 件",
+  "activityRetry": "読み込みに失敗しました",
+  "activityStale": "更新失敗・前回の記録を表示中",
+  "activityResume": "最新に戻る",
+  "clearActivityFilters": "絞り込みをすべて解除",
+  "removeActivityFilter": "絞り込みを解除 {label}",
+  "closeAllConnectionsPrompt": "絞り込みで非表示の接続も含めて、すべての接続を閉じますか？",
+  "closeConnectionFailed": "接続を閉じられませんでした。一覧を確認してもう一度お試しください。",
+  "localPanelSettings": "この端末のパネル設定",
   "tailnetScope": "Linux デスクトップ専用。現在のプロファイルで Tailscale IP 宛ての TCP のみ一時接続を使います。停止またはプロファイル変更で消去します。",
   "tailnetLogin": "Tailscale にログイン",
   "tailnetMissing": "公式の Tailscale パッケージをインストールしてください。",

@@ -7,6 +7,8 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:funclash_controller/features/connection/connection_labels.dart'
+    show connectionEndpoint;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,64 +46,77 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   @override
   Duration get pollInterval => const Duration(seconds: 1);
 
-  List<IconButtonData> _buildActions() {
-    return [
-      IconButtonData(
-        glyph: AppGlyphs.clearAll,
-        tooltip: context.appLocalizations.closeConnections,
-        onPressed: () async {
-          await _core.closeConnections();
-          if (!mounted) {
-            return;
-          }
-          await _refreshConnections();
-        },
-      ),
-    ];
-  }
+  bool? _readSucceeded;
+  bool _closingAll = false;
+  String? _closingId;
+
+  bool get _busy => _closingAll || _closingId != null;
 
   @override
   Future<void> poll(PollGuard isCurrent) async {
-    final trackerInfos = await _readConnections();
-    if (!isCurrent()) {
-      return;
-    }
-    updateWhenRouteSettled(() => _applyConnections(trackerInfos));
-  }
-
-  Future<void> _refreshConnections() async {
-    final trackerInfos = await _readConnections();
-    if (!mounted) {
-      return;
-    }
-    _applyConnections(trackerInfos);
-  }
-
-  Future<List<TrackerInfo>?> _readConnections() async {
+    List<TrackerInfo>? rows;
     try {
-      final connectionsReader = widget.connectionsReader;
-      return connectionsReader != null
-          ? await connectionsReader()
-          : await _core.getConnections();
+      final read = widget.connectionsReader ?? _core.getConnections;
+      rows = await read();
     } catch (error) {
       commonPrint.log(
-        'updateConnections error: $error',
+        'updateConnections error: ${error.runtimeType}',
         logLevel: coreFailureLogLevel(error),
       );
-      return null;
     }
+    if (!isCurrent()) return;
+    updateWhenRouteSettled(() {
+      if (!isCurrent()) return;
+      final result = rows;
+      final success = result != null;
+      if (_readSucceeded != success) setState(() => _readSucceeded = success);
+      if (result != null) _listController.setTrackerInfos(result);
+    });
   }
 
-  void _applyConnections(List<TrackerInfo>? trackerInfos) {
-    if (trackerInfos == null) {
-      return;
+  Future<void> _close([TrackerInfo? row]) async {
+    if (_busy) return;
+    final l = context.appLocalizations;
+    setState(() {
+      _closingAll = row == null;
+      _closingId = row?.id;
+    });
+    try {
+      if (row == null) {
+        final confirmed = await dialogs.showMessage(
+          context: context,
+          title: l.closeConnections,
+          message: TextSpan(text: l.closeAllConnectionsPrompt),
+          confirmText: l.closeConnections,
+        );
+        if (!mounted || confirmed != true) return;
+      }
+      final success = row == null
+          ? await _core.closeConnections()
+          : await _core.closeConnection(row.id);
+      if (!mounted) return;
+      if (!success) {
+        context.showNotifier(
+          l.closeConnectionFailed,
+          level: MessageLevel.error,
+        );
+      }
+      restartPolling();
+    } catch (_) {
+      if (mounted) {
+        context.showNotifier(
+          l.closeConnectionFailed,
+          level: MessageLevel.error,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _closingAll = false;
+          _closingId = null;
+        });
+      }
     }
-    _listController.setTrackerInfos(trackerInfos);
-  }
-
-  Future<void> _handleBlockConnection(String id) async {
-    await _core.closeConnection(id);
-    await _refreshConnections();
   }
 
   @override
@@ -120,33 +135,56 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
       title: PageLabel.connections.label,
       onKeywordsUpdate: _listController.updateKeywords,
       searchState: AppBarSearchState(onSearch: _listController.search),
-      iconActions: _buildActions(),
+      iconActions: [
+        IconButtonData(
+          glyph: AppGlyphs.clearAll,
+          tooltip: appLocalizations.closeConnections,
+          isLoading: _closingAll,
+          onPressed: _busy ? null : () => _close(),
+        ),
+      ],
       body: ValueListenableBuilder<TrackerInfosState>(
         valueListenable: _listController,
         builder: (context, state, _) {
           final connections = _listController.visible;
-          return NullStatusSwitcher(
-            isEmpty: connections.isEmpty,
-            isSearching: state.isSearching,
-            holdsArrival: true,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.connections),
-              illustration: NullStatusIllustration.connections,
-            ),
-            child: TrackerInfoAnimatedList(
-              controller: _scrollController,
-              padding: EdgeInsets.only(
-                top: context.contentTopPadding,
-                bottom: 16 + BottomInsetScope.of(context),
+          final failed =
+              _readSucceeded == false || _listController.filterFailed;
+          final ready =
+              _readSucceeded == true && !failed && !_listController.filtering;
+          return ActivityStatus(
+            count: connections.length,
+            failed: failed,
+            onRetry: _listController.filterFailed
+                ? _listController.retryFilter
+                : restartPolling,
+            child: NullStatusSwitcher(
+              isEmpty: connections.isEmpty,
+              isSearching: ready && state.isSearching,
+              holdsArrival: true,
+              nullStatus: NullStatus(
+                label: ready
+                    ? appLocalizations.nullTip(appLocalizations.connections)
+                    : null,
+                illustration: NullStatusIllustration.connections,
               ),
-              trackerInfos: connections,
-              detailTitle: appLocalizations.details(
-                appLocalizations.connection,
-              ),
-              actionBuilder: (trackerInfo) => _BlockConnectionButton(
-                onPressed: () {
-                  _handleBlockConnection(trackerInfo.id);
-                },
+              child: TrackerInfoAnimatedList(
+                controller: _scrollController,
+                padding: EdgeInsets.only(
+                  top: 8,
+                  bottom: 16 + BottomInsetScope.of(context),
+                ),
+                trackerInfos: connections,
+                detailTitle: appLocalizations.details(
+                  appLocalizations.connection,
+                ),
+                actionBuilder: (trackerInfo) => _BlockConnectionButton(
+                  target: connectionEndpoint(
+                    trackerInfo.title,
+                    trackerInfo.metadata.destinationPort,
+                  ),
+                  busy: _closingId == trackerInfo.id,
+                  onPressed: _busy ? null : () => _close(trackerInfo),
+                ),
               ),
             ),
           );
@@ -156,29 +194,46 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   }
 }
 
-// One per live row: an IconButton would add a theme animation to each.
 class _BlockConnectionButton extends StatelessWidget {
-  final VoidCallback onPressed;
+  final String target;
+  final bool busy;
+  final VoidCallback? onPressed;
 
-  const _BlockConnectionButton({required this.onPressed});
+  const _BlockConnectionButton({
+    required this.target,
+    required this.busy,
+    required this.onPressed,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final label = '${context.appLocalizations.blockConnection} · $target';
     return Tooltip(
-      message: context.appLocalizations.blockConnection,
+      message: label,
+      excludeFromSemantics: true,
       child: Semantics(
+        container: true,
         button: true,
-        child: InkResponse(
+        enabled: onPressed != null,
+        label: label,
+        child: InkWell(
+          customBorder: AppShape.circle,
           onTap: onPressed,
-          radius: 18,
           child: SizedBox.square(
-            dimension: 36,
+            dimension: kMinInteractiveDimension,
             child: Center(
-              child: GlyphIcon(
-                AppGlyphs.block,
-                size: 16,
-                color: context.colorScheme.onSurfaceVariant,
-              ),
+              child: busy
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : GlyphIcon(
+                      AppGlyphs.block,
+                      size: 18,
+                      color: onPressed == null
+                          ? context.colorScheme.outline
+                          : context.colorScheme.onSurfaceVariant,
+                    ),
             ),
           ),
         ),

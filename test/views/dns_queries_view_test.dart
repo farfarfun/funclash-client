@@ -125,6 +125,11 @@ void main() {
     expect(find.text('Direct'), findsOneWidget);
     expect(find.text('Cache'), findsOneWidget);
     expect(find.text('NXDOMAIN'), findsOneWidget);
+    expect(find.text('NOERROR'), findsNWidgets(2));
+    final l = currentAppLocalizations;
+    expect(find.text(l.activityShown(4)), findsOneWidget);
+    expect(find.bySemanticsLabel('${l.filter} · NOERROR'), findsNothing);
+    expect(find.bySemanticsLabel('${l.filter} · NXDOMAIN'), findsOneWidget);
     expect(
       find.text(DateTime.utc(2026, 9, 18, 4, 30).showFull),
       findsNWidgets(4),
@@ -172,14 +177,46 @@ void main() {
     await pumpDnsQueries(tester);
     expect(find.text('alpha.test'), findsOneWidget);
 
+    final filter = find.bySemanticsLabel(
+      '${currentAppLocalizations.filter} · AAAA',
+    );
+    expect(
+      tester.getSemantics(filter),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(filter).id,
+      isNot(tester.getSemantics(find.text('beta.test')).id),
+    );
+    expect(tester.getSize(filter).height, greaterThanOrEqualTo(36));
     await tester.tap(find.widgetWithText(RecordLabel, 'AAAA'));
     await tester.pumpAndSettle();
+    for (var i = 0; i < 100 && find.text('beta.test').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
 
     expect(find.text('alpha.test'), findsNothing);
     expect(find.text('beta.test'), findsOneWidget);
+    expect(find.text(currentAppLocalizations.activityShown(1)), findsOneWidget);
 
     await teardownView(tester);
   });
+
+  testWidgets(
+    'a successful query with one filter keeps its own details action',
+    (tester) async {
+      seedDnsQueries([_dnsQuery('one.test', type: 'AAAA')]);
+      await pumpDnsQueries(tester);
+      await tester.tap(find.text('one.test'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DnsQueryDetailView), findsOneWidget);
+      expect(find.text(currentAppLocalizations.responseCode), findsOneWidget);
+      await teardownView(tester);
+    },
+  );
 
   testWidgets('tapping a query opens its details', (tester) async {
     seedDnsQueries([

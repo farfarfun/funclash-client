@@ -1,4 +1,13 @@
 {
+  "activityShown": "Показано {count}",
+  "activityRetry": "Ошибка загрузки",
+  "activityStale": "Сбой обновления · старые данные",
+  "activityResume": "К последним",
+  "clearActivityFilters": "Снять все фильтры",
+  "removeActivityFilter": "Снять фильтр {label}",
+  "closeAllConnectionsPrompt": "Закрыть все соединения, включая скрытые фильтрами?",
+  "closeConnectionFailed": "Не удалось закрыть соединение. Проверьте список и повторите попытку.",
+  "localPanelSettings": "Настройки локальной панели",
   "tailnetScope": "Только Linux. Временный сеанс для TCP к адресам Tailscale текущего профиля. Остальные маршруты сохраняются. При остановке или смене профиля сеанс удаляется.",
   "tailnetLogin": "Войти в Tailscale",
   "tailnetMissing": "Установите официальный пакет Tailscale.",

@@ -13,7 +13,7 @@ void main() {
       TestApp(
         child: Center(
           child: SizedBox(
-            width: 240,
+            width: 460,
             child: DetailRow.text(title: 'Source', value: value),
           ),
         ),
@@ -25,6 +25,32 @@ void main() {
     expect(text.height, greaterThan(label.height));
     expect(text.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
     expect(text.right, greaterThan(label.right));
+  });
+
+  testWidgets('narrow or enlarged details give the value a whole line', (
+    tester,
+  ) async {
+    const value = 'tls://[2001:db8:1234:56::1]:853';
+    for (final (width, scale) in [(240.0, 1.0), (600.0, 1.4)]) {
+      await tester.pumpWidget(
+        TestApp(
+          child: Center(
+            child: MediaQuery(
+              data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+              child: SizedBox(
+                width: width,
+                child: DetailRow.text(title: 'Source', value: value),
+              ),
+            ),
+          ),
+        ),
+      );
+      final label = tester.getRect(find.text('Source'));
+      final detail = tester.getRect(find.text(value));
+      expect(detail.top, greaterThanOrEqualTo(label.bottom));
+      expect(detail.left, closeTo(label.left, 1));
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('DetailRow without a value lets a long title wrap', (

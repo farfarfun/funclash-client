@@ -4,6 +4,7 @@ import 'package:funclash/icons/icons.dart';
 import 'package:funclash/l10n/l10n.dart';
 import 'package:funclash/models/models.dart';
 import 'package:funclash/providers/providers.dart';
+import 'package:funclash/remote/panel_host.dart' show panelSupported;
 import 'package:funclash/views/about.dart';
 import 'package:funclash/views/access.dart';
 import 'package:funclash/views/backup_and_restore.dart';
@@ -12,6 +13,7 @@ import 'package:funclash/views/controller.dart';
 import 'package:funclash/views/hotkey.dart';
 import 'package:funclash/views/remote_panel.dart';
 import 'package:funclash/widgets/widgets.dart';
+import 'package:funclash_controller/widgets/tool_sections.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,137 +33,180 @@ class ToolsView extends ConsumerStatefulWidget {
 }
 
 class _ToolViewState extends ConsumerState<ToolsView> {
-  Widget _buildNavigationMenuItem(NavigationItem navigationItem) {
-    return ListItem.open(
-      leading: GlyphIcon(navigationItem.glyph),
-      title: Text(navigationItem.label.label),
-      widget: navigationItem.builder(context),
-      forceFull: navigationItem.modes.contains(NavigationItemMode.moreFull),
+  var _query = SearchQuery('');
+
+  void _handleSearch(String value) {
+    setState(() => _query = SearchQuery(value));
+  }
+
+  ToolEntry _navigation(NavigationItem item) {
+    return _open(
+      item.label.label,
+      item.glyph,
+      item.builder(context),
+      forceFull: item.modes.contains(NavigationItemMode.moreFull),
     );
   }
 
-  Widget _getOtherList(bool enableDeveloperMode) {
-    return generateSectionV3(
-      title: context.appLocalizations.other,
-      items: [
-        const _DisclaimerItem(),
-        if (enableDeveloperMode) const _DeveloperItem(),
-        const _InfoItem(),
-      ],
-    );
-  }
-
-  Widget _getDevices() {
-    return generateSectionV3(
-      title: context.appLocalizations.devicesAndData,
-      items: [
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.devices),
-          title: Text(context.appLocalizations.remotePanel),
-          subtitle: Text(context.appLocalizations.server),
-          widget: system.isWeb
-              ? const RemotePanelView()
-              : const ControllerView(),
-          forceFull: true,
-        ),
-        ListItem.open(
-          leading: const GlyphIcon(AppGlyphs.networkCheck),
-          title: const Text('Tailscale'),
-          widget: const TailnetView(),
-        ),
-        const _BackupItem(),
-      ],
-    );
-  }
-
-  Widget _getSettingList() {
-    return generateSectionV3(
-      title: context.appLocalizations.settings,
-      items: [
-        const _LocaleItem(),
-        const _ThemeItem(),
-        if (system.isDesktop) const _HotkeyItem(),
-        if (system.isAndroid) const _AccessItem(),
-        const _GeneralItem(),
-      ],
+  ToolEntry _theme() {
+    final l = context.appLocalizations;
+    final mode = ref.watch(themeSettingProvider.select((s) => s.themeMode));
+    final label = switch (mode) {
+      ThemeMode.system => l.auto,
+      ThemeMode.light => l.light,
+      ThemeMode.dark => l.dark,
+    };
+    return _open(
+      l.theme,
+      AppGlyphs.paintbrush,
+      const ThemeView(),
+      subtitle: '${l.themeMode} · $label',
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final appSetting = ref.watch(
-      appSettingProvider.select(
-        (state) => (locale: state.locale, developerMode: state.developerMode),
-      ),
-    );
+    final l = context.appLocalizations;
     final navigationItems = ref
         .watch(moreToolsSelectorStateProvider)
         .navigationItems;
+    final developerMode = ref.watch(
+      appSettingProvider.select((s) => s.developerMode),
+    );
     bool inCore(NavigationItem item) =>
         item.label == PageLabel.resources || item.label == PageLabel.logs;
-    final core = generateSectionV3(
-      title: context.appLocalizations.core,
-      items: [
-        const _AdvancedConfigItem(),
-        const _CustomResourcesItem(),
-        ...navigationItems.where(inCore).map(_buildNavigationMenuItem),
-      ],
-    );
-    final more = generateSectionV3(
-      title: context.appLocalizations.networkDiagnostics,
-      items: [
+    final sections = [
+      ToolSection(l.networkDiagnostics, [
         if (!system.isWeb) ...[
-          ListItem.open(
-            title: Text(context.appLocalizations.networkDetection),
-            leading: const GlyphIcon(AppGlyphs.networkCheck),
-            widget: const NetworkReview(),
+          _open(
+            l.networkDetection,
+            AppGlyphs.networkCheck,
+            const NetworkReview(),
           ),
-          ListItem.open(
-            title: Text(context.appLocalizations.trafficHistoryTitle),
-            leading: const GlyphIcon(AppGlyphs.dataUsage),
-            widget: const TrafficHistoryView(),
+          _open(
+            l.trafficHistoryTitle,
+            AppGlyphs.dataUsage,
+            const TrafficHistoryView(),
           ),
         ],
         for (final item in navigationItems)
-          if (!inCore(item)) _buildNavigationMenuItem(item),
-      ],
-    );
-    final settings = _getSettingList();
-    final connections = _getDevices();
-    final other = _getOtherList(appSetting.developerMode);
+          if (!inCore(item)) _navigation(item),
+      ], secondary: true),
+      ToolSection(l.core, [
+        _open(
+          l.advancedConfig,
+          AppGlyphs.wrench,
+          const AdvancedConfigView(),
+          subtitle: l.advancedConfigDesc,
+        ),
+        _open(
+          l.customProfileResources,
+          AppGlyphs.customize,
+          const CustomResourcesView(),
+          subtitle: l.customProfileResourcesDesc,
+        ),
+        ...navigationItems.where(inCore).map(_navigation),
+      ], secondary: true),
+      ToolSection(l.devicesAndData, [
+        _open(
+          l.remotePanel,
+          AppGlyphs.devices,
+          system.isWeb ? const RemotePanelView() : const ControllerView(),
+          subtitle: l.hostDevices,
+        ),
+        _open('Tailscale', AppGlyphs.networkCheck, const TailnetView()),
+        _open(
+          l.backupAndRestore,
+          AppGlyphs.cloudSync,
+          const BackupAndRestore(),
+          subtitle: l.backupAndRestoreDesc,
+        ),
+      ]),
+      ToolSection(l.settings, [
+        (title: l.language, subtitle: null, tile: const _LocaleItem()),
+        _theme(),
+        if (system.isDesktop)
+          _open(l.hotkeyManagement, AppGlyphs.keyboard, const HotKeyView()),
+        if (system.isAndroid)
+          _open(
+            l.accessControl,
+            AppGlyphs.appsList,
+            const AccessView(),
+            subtitle: l.accessControlDesc,
+          ),
+        _open(
+          l.general,
+          AppGlyphs.settings,
+          const GeneralView(),
+          subtitle: [
+            l.startupAndBackground,
+            if (panelSupported) l.localPanelSettings,
+          ].join(' · '),
+        ),
+      ]),
+      ToolSection(l.other, [
+        _open(l.disclaimer, AppGlyphs.gavel, const DisclaimerView()),
+        if (developerMode)
+          _open(l.developerMode, AppGlyphs.cpu, const DeveloperView()),
+        _open(l.about, AppGlyphs.info, const AboutView()),
+      ], secondary: true),
+    ];
     return CommonScaffold(
-      title: context.appLocalizations.tools,
+      title: l.tools,
+      searchState: AppBarSearchState(onSearch: _handleSearch),
       body: LayoutBuilder(
         builder: (context, constraints) {
-          final wide = constraints.maxWidth >= maxLaptopWidth;
+          final children = buildToolSections(
+            sections: sections,
+            query: _query,
+            wide: constraints.maxWidth >= maxLaptopWidth,
+            sectionBuilder: generateSectionV3,
+          );
+          final padding = EdgeInsets.fromLTRB(
+            16,
+            context.appBarInset,
+            16,
+            20 + BottomInsetScope.of(context),
+          );
+          if (children.isEmpty) {
+            return Padding(
+              padding: padding,
+              child: NullStatus(
+                label: l.noSearchResults,
+                illustration: NullStatusIllustration.search,
+              ),
+            );
+          }
           return ListView(
-            key: toolsStoreKey,
-            padding: EdgeInsets.fromLTRB(
-              16,
-              context.appBarInset,
-              16,
-              20 + BottomInsetScope.of(context),
-            ),
-            children: wide
-                ? [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 20,
-                      children: [
-                        Expanded(flex: 3, child: Column(children: [connections, settings])),
-                        Expanded(
-                          flex: 2,
-                          child: Column(children: [more, core, other]),
-                        ),
-                      ],
-                    ),
-                  ]
-                : [more, core, connections, settings, other],
+            key: _query.isEmpty ? toolsStoreKey : ObjectKey(_query),
+            padding: padding,
+            children: children,
           );
         },
       ),
     );
   }
+}
+
+ToolEntry _open(
+  String title,
+  Glyph glyph,
+  Widget page, {
+  String? subtitle,
+  bool forceFull = true,
+}) {
+  return (
+    title: title,
+    subtitle: subtitle,
+    tile: ListItem.open(
+      leading: GlyphIcon(glyph),
+      title: Text(title),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 18),
+      widget: page,
+      forceFull: forceFull,
+    ),
+  );
 }
 
 class _LocaleItem extends ConsumerWidget {
@@ -191,141 +236,6 @@ class _LocaleItem extends ConsumerWidget {
       },
       textBuilder: (locale) => _getLocaleString(context, locale),
       value: currentLocale,
-    );
-  }
-}
-
-class _ThemeItem extends StatelessWidget {
-  const _ThemeItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.paintbrush),
-      title: Text(context.appLocalizations.theme),
-      subtitle: Text(context.appLocalizations.themeDesc),
-      widget: const ThemeView(),
-    );
-  }
-}
-
-class _BackupItem extends StatelessWidget {
-  const _BackupItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.cloudSync),
-      title: Text(context.appLocalizations.backupAndRestore),
-      subtitle: Text(context.appLocalizations.backupAndRestoreDesc),
-      widget: const BackupAndRestore(),
-    );
-  }
-}
-
-class _HotkeyItem extends StatelessWidget {
-  const _HotkeyItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.keyboard),
-      title: Text(context.appLocalizations.hotkeyManagement),
-      widget: const HotKeyView(),
-    );
-  }
-}
-
-class _AccessItem extends StatelessWidget {
-  const _AccessItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.appsList),
-      title: Text(context.appLocalizations.accessControl),
-      subtitle: Text(context.appLocalizations.accessControlDesc),
-      widget: const AccessView(),
-    );
-  }
-}
-
-class _GeneralItem extends StatelessWidget {
-  const _GeneralItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.settings),
-      title: Text(context.appLocalizations.general),
-      widget: const GeneralView(),
-    );
-  }
-}
-
-class _AdvancedConfigItem extends StatelessWidget {
-  const _AdvancedConfigItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.wrench),
-      title: Text(context.appLocalizations.advancedConfig),
-      subtitle: Text(context.appLocalizations.advancedConfigDesc),
-      widget: const AdvancedConfigView(),
-    );
-  }
-}
-
-class _CustomResourcesItem extends StatelessWidget {
-  const _CustomResourcesItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.customize),
-      title: Text(context.appLocalizations.customProfileResources),
-      subtitle: Text(context.appLocalizations.customProfileResourcesDesc),
-      widget: const CustomResourcesView(),
-    );
-  }
-}
-
-class _DisclaimerItem extends StatelessWidget {
-  const _DisclaimerItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.gavel),
-      title: Text(context.appLocalizations.disclaimer),
-      widget: const DisclaimerView(),
-    );
-  }
-}
-
-class _InfoItem extends StatelessWidget {
-  const _InfoItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.info),
-      title: Text(context.appLocalizations.about),
-      widget: const AboutView(),
-    );
-  }
-}
-
-class _DeveloperItem extends StatelessWidget {
-  const _DeveloperItem();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListItem.open(
-      leading: const GlyphIcon(AppGlyphs.cpu),
-      title: Text(context.appLocalizations.developerMode),
-      widget: const DeveloperView(),
     );
   }
 }

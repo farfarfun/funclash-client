@@ -1,5 +1,6 @@
 import 'package:funclash_controller/common/common.dart';
 import 'package:funclash_controller/enum/enum.dart';
+import 'package:funclash_controller/icons/icons.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +106,39 @@ class RecordHeader extends StatelessWidget {
   }
 }
 
+class RecordFilter extends StatelessWidget {
+  const RecordFilter({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    required this.child,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (onPressed == null) return child;
+    return Semantics(
+      container: true,
+      button: true,
+      excludeSemantics: true,
+      label: '${context.appLocalizations.filter} · $label',
+      onTap: onPressed,
+      child: InkWell(
+        customBorder: AppShape.sm,
+        onTap: onPressed,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          child: Align(widthFactor: 1, heightFactor: 1, child: child),
+        ),
+      ),
+    );
+  }
+}
+
 class RecordLabel extends StatelessWidget {
   final String label;
   final RecordTone tone;
@@ -119,11 +153,14 @@ class RecordLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TonalChip(
+    return RecordFilter(
       label: label,
-      color: tone.labelContainerColor(context),
-      foregroundColor: tone.labelColor(context),
       onPressed: onPressed,
+      child: TonalChip(
+        label: label,
+        color: tone.labelContainerColor(context),
+        foregroundColor: tone.labelColor(context),
+      ),
     );
   }
 }
@@ -147,7 +184,6 @@ class RecordTimestamp extends StatelessWidget {
           TextSpan(text: split > 0 ? dateTime.substring(split + 1) : dateTime),
         ],
       ),
-      maxLines: 1,
     );
   }
 }
@@ -168,19 +204,31 @@ class DetailRow extends StatelessWidget {
   final String title;
   final Widget? value;
   final String? copyText;
+  final TextStyle? titleStyle;
 
-  const DetailRow({super.key, required this.title, this.value, this.copyText});
+  const DetailRow({
+    super.key,
+    required this.title,
+    this.titleStyle,
+    this.value,
+    this.copyText,
+  });
 
   DetailRow.text({super.key, required this.title, required String value})
     : value = Text(value),
+      titleStyle = null,
       copyText = value;
 
   Future<void> _copy(BuildContext context, String text) async {
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      if (context.mounted) context.showNotifier(context.appLocalizations.copySuccess);
+      if (context.mounted) {
+        context.showNotifier(context.appLocalizations.copySuccess);
+      }
     } catch (_) {
-      if (context.mounted) context.showNotifier(context.appLocalizations.clipboardWriteFailed);
+      if (context.mounted) {
+        context.showNotifier(context.appLocalizations.clipboardWriteFailed);
+      }
     }
   }
 
@@ -188,37 +236,53 @@ class DetailRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = this.value;
     final copyText = this.copyText;
-    final label = Text(title);
-    final stacked = MediaQuery.textScalerOf(context).scale(14) >= 21;
-    final detail = value == null ? null : DefaultTextStyle.merge(
-      textAlign: stacked ? TextAlign.start : TextAlign.end,
-      style: context.textTheme.bodyMedium?.copyWith(
-        color: context.colorScheme.onSurfaceVariant,
-      ),
-      child: SelectionArea(child: value),
-    );
+    final label = Text(title, style: titleStyle);
     return Semantics(
       hint: copyText == null ? null : context.appLocalizations.copy,
       button: copyText == null ? null : true,
       child: DecorationListItem(
         onPressed: copyText == null ? null : () => _copy(context, copyText),
-        title: detail == null
-            ? label
-            : stacked
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [label, detail],
+        trailing: value == null && copyText != null
+            ? GlyphIcon(
+                AppGlyphs.copy,
+                size: 18,
+                color: context.colorScheme.onSurfaceVariant,
               )
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                spacing: 16,
-                children: [
-                  Flexible(child: label),
-                  Expanded(
-                    child: Align(alignment: AlignmentDirectional.centerEnd, child: detail),
-                  ),
-                ],
+            : null,
+        title: value == null
+            ? SelectionArea(child: label)
+            : LayoutBuilder(
+                builder: (context, constraints) {
+                  final scaled = MediaQuery.textScalerOf(context).scale(14);
+                  final stacked =
+                      scaled >= 18 || constraints.maxWidth < 320 * scaled / 14;
+                  final detail = DefaultTextStyle.merge(
+                    textAlign: stacked ? TextAlign.start : TextAlign.end,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: context.colorScheme.onSurfaceVariant,
+                    ),
+                    child: SelectionArea(child: value),
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [label, detail],
+                    );
+                  }
+                  return Row(
+                    spacing: 16,
+                    children: [
+                      Flexible(child: label),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: detail,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
       ),
     );

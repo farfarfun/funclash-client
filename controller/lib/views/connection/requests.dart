@@ -3,6 +3,7 @@ import 'package:funclash_controller/enum/enum.dart';
 import 'package:funclash_controller/features/features.dart';
 import 'package:funclash_controller/models/models.dart';
 import 'package:funclash_controller/remote/device.dart';
+import 'package:funclash_controller/views/panel_activity.dart';
 import 'package:funclash_controller/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,7 +21,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     with
         WidgetsBindingObserver,
         ActivePollingMixin<RequestsView>,
-        RouteMotionHoldMixin<RequestsView> {
+        RouteMotionHoldMixin<RequestsView>,
+        PanelActivity<RequestsView, TrackerInfo> {
   final _listController = TrackerInfoListController();
   late final ScrollController _scrollController;
   late final _physics = FollowEndScrollPhysics(
@@ -41,11 +43,19 @@ class _RequestsViewState extends ConsumerState<RequestsView>
   Duration get pollInterval => const Duration(seconds: 2);
 
   @override
-  Future<void> poll(PollGuard isCurrent) async {
-    final result = await panelCoreClient.connections('requests');
-    if (!isCurrent()) return;
-    _latest = result.reversed.toList();
-    updateWhenRouteSettled(() => _listController.setTrackerInfos(_latest));
+  Future<List<TrackerInfo>> readActivity(PollGuard current) =>
+      panelCoreClient.connections('requests');
+
+  @override
+  void clearActivity() {
+    _latest = const [];
+    _resume();
+  }
+
+  @override
+  void applyActivity(List<TrackerInfo> rows) {
+    _latest = rows.reversed.toList();
+    _listController.setTrackerInfos(_latest);
   }
 
   @override
@@ -56,6 +66,8 @@ class _RequestsViewState extends ConsumerState<RequestsView>
     }
     super.dispose();
   }
+
+  void _resume() => _listController.resumeAutoScrollToEnd(_latest);
 
   @override
   Widget build(BuildContext context) {
@@ -68,42 +80,52 @@ class _RequestsViewState extends ConsumerState<RequestsView>
         valueListenable: _listController,
         builder: (context, state, _) {
           final requests = _listController.visible;
-          return NullStatusSwitcher(
-            isEmpty: requests.isEmpty,
-            isSearching: state.isSearching,
-            nullStatus: NullStatus(
-              label: appLocalizations.nullTip(appLocalizations.requests),
-              illustration: NullStatusIllustration.requests,
-            ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: FloatingScrollbar(
-                controller: _scrollController,
-                hintBuilder: (fraction) {
-                  final index = (fraction * (requests.length - 1)).round();
-                  return requests[index].metadata.host;
-                },
-                child: ScrollToEndBox(
+          final failed = activityFailed || _listController.filterFailed;
+          final ready = activityReady && !failed && !_listController.filtering;
+          return ActivityStatus(
+            count: requests.length,
+            failed: failed,
+            onRetry: _listController.filterFailed
+                ? _listController.retryFilter
+                : restartPolling,
+            onResume: state.autoScrollToEnd ? null : _resume,
+            child: NullStatusSwitcher(
+              isEmpty: requests.isEmpty,
+              isSearching: ready && state.isSearching,
+              nullStatus: NullStatus(
+                label: ready
+                    ? appLocalizations.nullTip(appLocalizations.requests)
+                    : null,
+                illustration: NullStatusIllustration.requests,
+              ),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: FloatingScrollbar(
                   controller: _scrollController,
-                  enable: state.autoScrollToEnd,
-                  onCancelToEnd: () {
-                    _listController.setAutoScrollToEnd(false);
+                  hintBuilder: (fraction) {
+                    final index = (fraction * (requests.length - 1)).round();
+                    return requests[index].metadata.host;
                   },
-                  onResumeToEnd: () {
-                    _listController.resumeAutoScrollToEnd(_latest);
-                  },
-                  child: TrackerInfoList(
-                    reverse: true,
-                    shrinkWrap: true,
-                    physics: _physics,
+                  child: ScrollToEndBox(
                     controller: _scrollController,
-                    padding: EdgeInsets.only(
-                      top: context.contentTopPadding,
-                      bottom: 16 + BottomInsetScope.of(context),
-                    ),
-                    trackerInfos: requests,
-                    detailTitle: appLocalizations.details(
-                      appLocalizations.request,
+                    enable: state.autoScrollToEnd,
+                    onCancelToEnd: () {
+                      _listController.setAutoScrollToEnd(false);
+                    },
+                    onResumeToEnd: _resume,
+                    child: TrackerInfoList(
+                      reverse: true,
+                      shrinkWrap: true,
+                      physics: _physics,
+                      controller: _scrollController,
+                      padding: EdgeInsets.only(
+                        top: 8,
+                        bottom: 16 + BottomInsetScope.of(context),
+                      ),
+                      trackerInfos: requests,
+                      detailTitle: appLocalizations.details(
+                        appLocalizations.request,
+                      ),
                     ),
                   ),
                 ),

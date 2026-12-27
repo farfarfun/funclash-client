@@ -1,6 +1,7 @@
 export 'activate_box.dart';
 export 'motion_grid.dart';
 export 'active_polling.dart';
+export 'activity_status.dart';
 export 'animated_entries.dart';
 export 'animated_visibility.dart';
 export 'builder.dart';
