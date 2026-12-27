@@ -254,7 +254,11 @@ class CommonScaffoldState extends State<CommonScaffold> {
   void _handleClear() {
     if (_textController.text.isNotEmpty) {
       _handleClearInput();
-      _searchFocusNode.requestFocus();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_isFrontmost && _isSearch && _textController.text.isEmpty) {
+          _searchFocusNode.requestFocus();
+        }
+      });
       return;
     }
     _popAppBarLayer();
