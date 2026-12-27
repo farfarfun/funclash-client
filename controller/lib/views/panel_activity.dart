@@ -58,11 +58,12 @@ mixin PanelActivity<T extends StatefulWidget, E>
       }
       return;
     }
-    if (rows == null || !current()) return;
+    final result = rows;
+    if (result == null || !current()) return;
     updateWhenRouteSettled(() {
       if (!current()) return;
       if (!activityReady) setState(() => _succeeded = true);
-      applyActivity(rows);
+      applyActivity(result);
     });
   }
 

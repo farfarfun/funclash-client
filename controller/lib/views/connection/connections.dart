@@ -41,8 +41,9 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView>
   int _pages = 1;
 
   void _keywords(List<String> keywords) {
-    if (!mounted || listEquals(keywords, _listController.value.keywords))
+    if (!mounted || listEquals(keywords, _listController.value.keywords)) {
       return;
+    }
     _pages = 1;
     _listController.changeFilter(
       _listController.value.copyWith(
