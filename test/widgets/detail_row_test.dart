@@ -24,7 +24,12 @@ void main() {
     final text = tester.getRect(find.text(value));
     expect(text.height, greaterThan(label.height));
     expect(text.center.dy, moreOrLessEquals(label.center.dy, epsilon: 1));
-    expect(text.right, greaterThan(label.right));
+    final row = tester.getRect(find.byType(DetailRow));
+    expect(row.right - text.right, closeTo(label.left - row.left, 1));
+    final action = tester.getSemantics(find.byType(DetailRow));
+    expect(action, isSemantics(isButton: true, hasTapAction: true));
+    expect(action.getSemanticsData().label, contains('Source'));
+    expect(action.getSemanticsData().label, contains(value));
   });
 
   testWidgets('narrow or enlarged details give the value a whole line', (

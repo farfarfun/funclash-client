@@ -4,6 +4,7 @@ import 'package:funclash/common/common.dart';
 import 'package:funclash/core/controller.dart';
 import 'package:funclash/core/interface.dart';
 import 'package:funclash/models/models.dart';
+import 'package:funclash/providers/app.dart';
 import 'package:funclash/providers/database.dart';
 import 'package:funclash/state.dart';
 import 'package:funclash/views/connection/connections.dart';
@@ -62,7 +63,10 @@ void main() {
   setUp(() {
     reset(core);
     container = ProviderContainer(
-      overrides: [profilesProvider.overrideWith(TestProfiles.new)],
+      overrides: [
+        profilesProvider.overrideWith(TestProfiles.new),
+        viewSizeProvider.overrideWithBuild((_, _) => const Size(1400, 1000)),
+      ],
     );
     globalState.container = container;
   });
@@ -224,7 +228,7 @@ void main() {
       when(() => core.closeConnection('a')).thenAnswer((_) => closing.future);
       await pumpConnections(tester);
       await pumpPastArrivalHold(tester);
-      final close = find.byTooltip('Block connection · example.com:443');
+      final close = find.bySemanticsLabel('Block connection · example.com:443');
       await tester.tap(close);
       await tester.tap(close);
       await tester.pump();
@@ -262,8 +266,11 @@ void main() {
     await tester.pump(commonDuration);
     verifyNever(core.closeConnections);
     expect(
-      find.textContaining('including those hidden', findRichText: true),
-      findsWidgets,
+      tester
+          .widget<SelectableText>(find.byType(SelectableText))
+          .textSpan
+          ?.toPlainText(),
+      contains('including those hidden'),
     );
     await tester.tap(find.widgetWithText(TextButton, 'Close connections'));
     await tester.pump();

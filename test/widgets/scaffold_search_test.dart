@@ -163,6 +163,38 @@ void main() {
     );
   });
 
+  testWidgets('clearing an unfocused search lets typing resume immediately', (
+    tester,
+  ) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      TestApp(wrapInProviderScope: true, child: _page(onSearch: queries.add)),
+    );
+    await _sendFind(tester);
+    final field = tester.widget<TextField>(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'previous');
+    field.focusNode!.unfocus();
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isFalse);
+
+    final clear = find.byTooltip('Clear search');
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(field.focusNode!.hasFocus, isTrue);
+    expect(field.controller!.text, isEmpty);
+    tester.testTextInput.enterText('next');
+    await tester.pumpAndSettle();
+    expect(queries, ['previous', '', 'next']);
+    expect(field.controller!.text, 'next');
+
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Page'), findsOneWidget);
+  });
+
   testWidgets('the find shortcut leaves a page without search alone', (
     tester,
   ) async {

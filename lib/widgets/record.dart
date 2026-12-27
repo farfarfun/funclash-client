@@ -237,7 +237,7 @@ class DetailRow extends StatelessWidget {
     final value = this.value;
     final copyText = this.copyText;
     final label = Text(title, style: titleStyle);
-    return Semantics(
+    final row = Semantics(
       hint: copyText == null ? null : context.appLocalizations.copy,
       button: copyText == null ? null : true,
       child: DecorationListItem(
@@ -273,7 +273,7 @@ class DetailRow extends StatelessWidget {
                   return Row(
                     spacing: 16,
                     children: [
-                      Flexible(child: label),
+                      Expanded(child: label),
                       Expanded(
                         child: Align(
                           alignment: AlignmentDirectional.centerEnd,
@@ -286,5 +286,6 @@ class DetailRow extends StatelessWidget {
               ),
       ),
     );
+    return copyText == null ? row : MergeSemantics(child: row);
   }
 }

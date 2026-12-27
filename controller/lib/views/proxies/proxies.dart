@@ -212,7 +212,7 @@ class _ProxyResults extends ConsumerWidget {
                       ),
                     ),
                     Text('$count'),
-                    const GlyphIcon(AppGlyphs.close, size: 16),
+                    const GlyphIcon(AppGlyphs.close, size: 16, fill: 1),
                   ],
                 ),
               ),

@@ -254,6 +254,7 @@ class CommonScaffoldState extends State<CommonScaffold> {
   void _handleClear() {
     if (_textController.text.isNotEmpty) {
       _handleClearInput();
+      _searchFocusNode.requestFocus();
       return;
     }
     _popAppBarLayer();
