@@ -8,8 +8,15 @@ use tokio::{
 
 const MAX_FRAME: usize = 64 << 20;
 
-#[tokio::main]
-async fn main() -> Result<()> {
+fn main() -> Result<()> {
+    let runtime = tokio::runtime::Runtime::new()?;
+    let result = runtime.block_on(serve());
+    // A blocking task can outlive the IPC owner and keep Runtime::drop waiting indefinitely.
+    runtime.shutdown_timeout(std::time::Duration::from_secs(2));
+    result
+}
+
+async fn serve() -> Result<()> {
     let address = std::env::args_os().nth(1).context("missing IPC address")?;
     #[cfg(unix)]
     let socket = tokio::net::UnixStream::connect(address).await?;
